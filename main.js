@@ -3841,13 +3841,14 @@ function captureScreenshot() {
     var R = window.RENDER, A = window.ALGO;
     if (!A.kongWangCross) { tests.push(fail('KWZ 前置:kongWangCross 已挂载', '缺失')); return; }
 
-    // 单元：甲子/戊辰同旬(空戌亥)，戊戌属甲午旬(空辰巳)
+    // 单元：甲子/戊辰同旬(空戌亥)，戊戌属甲午旬(空辰巳)；在哪空=该柱旬空收了谁的支，在此空=该柱支落在谁的旬空
     var c1 = A.kongWangCross({ a:'甲子', b:'戊戌', c:'戊辰' });
-    tests.push(eq('KWZ T1:子不在它旬空→甲子在哪空=∅', c1.zaiNa.a.join(','), ''));
-    tests.push(eq('KWZ T1:戌在甲子/戊辰旬空→戊戌在哪空=a,c', c1.zaiNa.b.join(','), 'a,c'));
-    tests.push(eq('KWZ T1:甲子旬空收戌→甲子在此空=b', c1.zaiCi.a.join(','), 'b'));
-    tests.push(eq('KWZ T1:甲午旬空辰巳收辰→戊戌在此空=c', c1.zaiCi.b.join(','), 'c'));
-    tests.push(eq('KWZ T1:戊辰旬空收戌→戊辰在此空=b', c1.zaiCi.c.join(','), 'b'));
+    tests.push(eq('KWZ T1:甲子旬空戌亥收戌→甲子在哪空=b', c1.zaiNa.a.join(','), 'b'));
+    tests.push(eq('KWZ T1:戊戌旬空辰巳收辰→戊戌在哪空=c', c1.zaiNa.b.join(','), 'c'));
+    tests.push(eq('KWZ T1:戊辰旬空戌亥收戌→戊辰在哪空=b', c1.zaiNa.c.join(','), 'b'));
+    tests.push(eq('KWZ T1:子不在它旬空→甲子在此空=∅', c1.zaiCi.a.join(','), ''));
+    tests.push(eq('KWZ T1:戌在甲子/戊辰旬空→戊戌在此空=a,c', c1.zaiCi.b.join(','), 'a,c'));
+    tests.push(eq('KWZ T1:辰在戊戌旬空→戊辰在此空=b', c1.zaiCi.c.join(','), 'b'));
     var okT = true;
     Object.keys(c1.zaiNa).forEach(function(x) {
       Object.keys(c1.zaiCi).forEach(function(y) {

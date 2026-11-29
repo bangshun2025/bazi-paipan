@@ -433,8 +433,8 @@ function kongWangCross(pillars) {
   keys.forEach(function(x) {
     keys.forEach(function(y) {
       if (x === y) return;
-      if ((KONG_WANG[pillars[y]] || '').indexOf(pillars[x][1]) >= 0) zaiNa[x].push(y);
-      if ((KONG_WANG[pillars[x]] || '').indexOf(pillars[y][1]) >= 0) zaiCi[x].push(y);
+      if ((KONG_WANG[pillars[x]] || '').indexOf(pillars[y][1]) >= 0) zaiNa[x].push(y);
+      if ((KONG_WANG[pillars[y]] || '').indexOf(pillars[x][1]) >= 0) zaiCi[x].push(y);
     });
   });
   return { zaiNa: zaiNa, zaiCi: zaiCi };
