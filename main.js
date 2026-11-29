@@ -2567,8 +2567,8 @@ function captureScreenshot() {
     var tbl = firstChart(host);
     tests.push(eq('v0.29 T02:容器含 table.chart', !!tbl, true));
     if (tbl) {
-      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','kongwang','shensha'];
-      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','shensha'];
+      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
       var seq = typeSeq(tbl);
       tests.push(eq('v0.29 T02:主表+三垣行序（藏气→星曜→纳音）', seq.join(','), EXP_MAIN.concat(EXP_SY).join(',')));
       tests.push(eq('v0.29 T02:星曜行紧邻于纳音行之前', seq.indexOf('xingyao') === seq.indexOf('nayin') - 1, true));
@@ -3278,13 +3278,13 @@ function captureScreenshot() {
     tests.push(eq('点击后简分面板打开', lvPop && lvPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     tests.push(eq('面板五档按钮并排', String(lvPop.querySelectorAll('.clp-lv').length), '5'));
     tests.push(eq('五档首字=少', lvPop.querySelector('.clp-lv').textContent, '少'));
-    tests.push(eq('分组二十项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '20'));
-    tests.push(eq('基础组六项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐,空亡,神煞'));
+    tests.push(eq('分组廿二项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '22'));
+    tests.push(eq('基础组八项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐,空亡,在哪空,在此空,神煞'));
     tests.push(eq('转置组上行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
     tests.push(eq('转置组下行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
     tests.push(eq('两组间分隔行', lvPop.querySelector('.clp-sep') ? 'Y' : 'N', 'Y'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));
-    [].slice.call(lvPop.querySelectorAll('.clp-item input'))[8].click();
+    [].slice.call(lvPop.querySelectorAll('.clp-item input'))[10].click();
     tests.push(eq('手动勾主坐后对比卡行显示', (function(){ var r=document.querySelector('#cmpTrack tr[data-row-type~="zhuzuo"]'); return r && r.style.display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
     var mainT2 = document.querySelector('#output table.chart');
     tests.push(eq('主页表主坐行同步显示', mainT2 ? (mainT2.querySelector('tr[data-row-type~="zhuzuo"]').style.display !== 'none' ? 'Y' : 'N') : 'Y', 'Y'));
@@ -3830,8 +3830,90 @@ function captureScreenshot() {
     R.setRowVisible('zuonian', false);
 
     // 现场还原：勾选全关 + 清容器（_levelRows 不持久化，全关即出厂态）
-    var KEYS44 = ['xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','shensha'];
+    var KEYS44 = ['xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
     KEYS44.forEach(function(k) { R.setRowVisible(k, false); });
+    host.innerHTML = '';
+  })();
+
+  // ===== 空亡互见（在哪空/在此空，v0.104.0）：算法 + 渲染 + 简分勾选 + DL 整行重算 =====
+  tests.push({ section:'空亡互见(在哪空/在此空)' });
+  (function() {
+    var R = window.RENDER, A = window.ALGO;
+    if (!A.kongWangCross) { tests.push(fail('KWZ 前置:kongWangCross 已挂载', '缺失')); return; }
+
+    // 单元：甲子/戊辰同旬(空戌亥)，戊戌属甲午旬(空辰巳)
+    var c1 = A.kongWangCross({ a:'甲子', b:'戊戌', c:'戊辰' });
+    tests.push(eq('KWZ T1:子不在它旬空→甲子在哪空=∅', c1.zaiNa.a.join(','), ''));
+    tests.push(eq('KWZ T1:戌在甲子/戊辰旬空→戊戌在哪空=a,c', c1.zaiNa.b.join(','), 'a,c'));
+    tests.push(eq('KWZ T1:甲子旬空收戌→甲子在此空=b', c1.zaiCi.a.join(','), 'b'));
+    tests.push(eq('KWZ T1:甲午旬空辰巳收辰→戊戌在此空=c', c1.zaiCi.b.join(','), 'c'));
+    tests.push(eq('KWZ T1:戊辰旬空收戌→戊辰在此空=b', c1.zaiCi.c.join(','), 'b'));
+    var okT = true;
+    Object.keys(c1.zaiNa).forEach(function(x) {
+      Object.keys(c1.zaiCi).forEach(function(y) {
+        if ((c1.zaiNa[x].indexOf(y) >= 0) !== (c1.zaiCi[y].indexOf(x) >= 0)) okT = false;
+      });
+    });
+    tests.push(eq('KWZ T2:在哪空/在此空全矩阵互为转置', okT, true));
+
+    var host = document.getElementById('t104-kw');
+    if (!host) { host = document.createElement('div'); host.id = 't104-kw'; document.body.appendChild(host); }
+    var data104 = paipan('空互测试', '男', 1980, 1, 6, 12, 0);
+    var threw104 = false;
+    try { R.renderChart(data104, undefined, 't104-kw'); } catch (e) { threw104 = true; }
+    tests.push(eq('KWZ T3:renderChart 不抛', threw104, false));
+    var tbl = host.querySelector('table.chart');
+    tests.push(eq('KWZ T3:两行紧跟空亡行且居其下', (function(){
+      if (!tbl) return 'N';
+      var trs = [].slice.call(tbl.querySelectorAll('tr[data-row-type]'));
+      function idx(t) { for (var i = 0; i < trs.length; i++) { if ((trs[i].getAttribute('data-row-type') || '').split(' ')[0] === t) return i; } return -1; }
+      var ik = idx('kongwang'), iz = idx('zainakong'), ic = idx('zaicikong');
+      return (iz === ik + 1 && ic === iz + 1) ? 'Y' : 'N';
+    })(), 'Y'));
+    var zaRows = tbl.querySelectorAll('tr[data-row-type~="zainakong"]');
+    var ciRows = tbl.querySelectorAll('tr[data-row-type~="zaicikong"]');
+    tests.push(eq('KWZ T3:在哪空/在此空各2条(四柱区+三垣区)', zaRows.length + '/' + ciRows.length, '2/2'));
+    tests.push(eq('KWZ T3:行首标签', (zaRows[0] && ciRows[0]) ? zaRows[0].cells[0].textContent.trim() + '/' + ciRows[0].cells[0].textContent.trim() : '', '在哪空/在此空'));
+    tests.push(eq('KWZ T3:出厂态默认隐藏', (zaRows[0].style.display === 'none' && ciRows[0].style.display === 'none') ? 'Y' : 'N', 'Y'));
+
+    R.setRowVisible('zainakong', true);
+    R.setRowVisible('zaicikong', true);
+    tests.push(eq('KWZ T4:勾选后两行显示', (zaRows[0].style.display !== 'none' && ciRows[0].style.display !== 'none') ? 'Y' : 'N', 'Y'));
+    function pure104(td) { return pureCellText(td); }
+    var ln1R = tbl.querySelector('tr[data-row-type~="ln1"]'), dy2R = tbl.querySelector('tr[data-row-type~="dy2"]');
+    var pool = {
+      nian: data104.nian.gan + data104.nian.zhi, yue: data104.yue.gan + data104.yue.zhi,
+      ri: data104.ri.gan + data104.ri.zhi, shi: data104.shi.gan + data104.shi.zhi,
+      taiNian: data104.taiNian.gan + data104.taiNian.zhi, tai: data104.tai.gan + data104.tai.zhi,
+      ming: data104.ming.gan + data104.ming.zhi, shen: data104.shen.gan + data104.shen.zhi,
+      dy: pure104(ln1R.cells[5]) + pure104(dy2R.cells[5]), ln: pure104(ln1R.cells[6]) + pure104(dy2R.cells[6])
+    };
+    var cross = A.kongWangCross(pool);
+    var LB = { nian:'年', yue:'月', ri:'日', shi:'时', taiNian:'胎年', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
+    function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('<br>'); }
+    tests.push(eq('KWZ T4:在哪空年列', zaRows[0].cells[1].innerHTML, exp104(cross.zaiNa.nian, 'zai')));
+    tests.push(eq('KWZ T4:在哪空日列', zaRows[0].cells[3].innerHTML, exp104(cross.zaiNa.ri, 'zai')));
+    tests.push(eq('KWZ T4:在哪空大运列', zaRows[0].cells[5].innerHTML, exp104(cross.zaiNa.dy, 'zai')));
+    tests.push(eq('KWZ T4:在此空时列', ciRows[0].cells[4].innerHTML, exp104(cross.zaiCi.shi, 'ci')));
+    var zaSy = tbl.querySelectorAll('tr[data-row-type~="zainakong"]')[1];
+    tests.push(eq('KWZ T4:三垣在哪空胎元列', zaSy.cells[2].innerHTML, exp104(cross.zaiNa.tai, 'zai')));
+
+    // DL 值级刷新：运/流变更后两行整行重算（含三垣区行）
+    var kwBase = {};
+    ['nian','yue','ri','shi','taiNian','tai','ming','shen'].forEach(function(k) { kwBase[k] = data104[k].gan + data104[k].zhi; });
+    R._applyDLUpdates(tbl, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, { kwPillars: kwBase });
+    var pool2 = {}; Object.keys(kwBase).forEach(function(k) { pool2[k] = kwBase[k]; });
+    pool2.dy = '戊午'; pool2.ln = '壬子';
+    var cross2 = A.kongWangCross(pool2);
+    var za2 = tbl.querySelector('tr[data-row-type~="zainakong"]');
+    var ciSy2 = tbl.querySelectorAll('tr[data-row-type~="zaicikong"]')[1];
+    tests.push(eq('KWZ T5:DL后在哪空大运列=对新运重算', za2.cells[5].innerHTML, exp104(cross2.zaiNa.dy, 'zai')));
+    tests.push(eq('KWZ T5:DL后在哪空年列整行重算(旧运关系清除)', za2.cells[1].innerHTML, exp104(cross2.zaiNa.nian, 'zai')));
+    tests.push(eq('KWZ T5:DL后三垣在此空身宫列重算', ciSy2.cells[4].innerHTML, exp104(cross2.zaiCi.shen, 'ci')));
+
+    R.setRowVisible('zainakong', false);
+    R.setRowVisible('zaicikong', false);
+    tests.push(eq('KWZ T6:取消勾选后隐藏', (za2.style.display === 'none' && ciSy2.style.display === 'none') ? 'Y' : 'N', 'Y'));
     host.innerHTML = '';
   })();
 

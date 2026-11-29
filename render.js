@@ -90,6 +90,7 @@
   var cangGanLayers = ALGO.cangGanLayers;
   var fmtCGLayer = ALGO.fmtCGLayer;
   var kongWang = ALGO.kongWang;
+  var kongWangCross = ALGO.kongWangCross;
   var shenSha = ALGO.shenSha;
   var taiYuan = ALGO.taiYuan;
   var dzNum = ALGO.dzNum;
@@ -228,9 +229,9 @@
   var loadFromArchive = ARCHIVE.loadFromArchive;
 
 var LEVEL_LABELS = ['少','简','中','详','全'];
-var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','shensha'];
-var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', shensha:'神煞' };
-var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','zizuo','kongwang','shensha'];
+var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
+var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','zizuo','kongwang','zainakong','zaicikong','shensha'];
 var LEVEL_TZ_KEYS_A = ['nianzuo','yuezuo','zhuzuo','shizuo','taizuo','mingzuo','shenzuo'];
 var LEVEL_TZ_KEYS_B = ['zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen'];
 var LEVEL_PRESETS = (function() {
@@ -257,6 +258,42 @@ var ZUO_TOKEN = { nianzuo:'nz1', yuezuo:'nz2', shizuo:'nz3', taizuo:'nz4', mingz
 var SIT_MAIN_COL = { zuonian:'nian', zuoyue:'yue', zuori:'ri', zuoshi:'shi' };
 var SIT_SY_COL = { zuotai:'tai', zuoming:'ming', zuoshen:'shen' };
 var SIT_TOKEN = { zuonian:'sk1', zuoyue:'sk2', zuori:'sk3', zuoshi:'sk4' };
+
+// ===== v0.104.0 空亡互见两行（在哪空/在此空，简分勾选，默认关） =====
+// 在哪空[X] = X 支落在哪些柱的旬空里（X 在哪些柱空）；在此空[X] = X 的旬空收了哪些柱的支。
+// KW_POOL_ORDER 顺序即单元格内标签排序；kwPillars 随 _zuoRefs 快照供 _applyDLUpdates 整行重算。
+var KW_POOL_ORDER = ['nian','yue','ri','shi','taiNian','tai','ming','shen','dy','ln'];
+var KW_COL_LABEL = { nian:'年', yue:'月', ri:'日', shi:'时', taiNian:'胎年', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
+function kwPoolFrom(pAll, luck) {
+  var pool = {};
+  KW_POOL_ORDER.forEach(function(k) {
+    var c = k === 'dy' ? (luck && luck.dy) : (k === 'ln' ? luck && luck.ln : pAll[k]);
+    if (c && c.gan && c.zhi) pool[k] = c.gan + c.zhi;
+  });
+  return pool;
+}
+function kwCrossCellHtml(cross, k, which) {
+  var arr = (which === 'zai' ? cross.zaiNa : cross.zaiCi)[k] || [];
+  return arr.map(function(y) { return (which === 'zai' ? '在' : '') + KW_COL_LABEL[y] + (which === 'zai' ? '空' : '此空'); }).join('<br>');
+}
+function kwCrossRowHtml(cross, cols, which, type, secAttr, tailHtml) {
+  return '<tr class="rm"' + (secAttr ? ' ' + secAttr : '') + ' data-row-type="' + type + '"><td class="rl">' + (which === 'zai' ? '在哪空' : '在此空') + '</td>'
+    + cols.map(function(k) { return '<td>' + kwCrossCellHtml(cross, k, which) + '</td>'; }).join('')
+    + (tailHtml || '') + '</tr>';
+}
+function kwCrossRowsMain(pAll, luck) {
+  var cross = kongWangCross(kwPoolFrom(pAll, luck));
+  return ['zai', 'ci'].map(function(which) {
+    var tail = luck ? '<td class="sep col-dy">' + kwCrossCellHtml(cross, 'dy', which) + '</td><td class="col-ln">' + kwCrossCellHtml(cross, 'ln', which) + '</td>' : '';
+    return kwCrossRowHtml(cross, ['nian','yue','ri','shi'], which, which === 'zai' ? 'zainakong' : 'zaicikong', '', tail);
+  });
+}
+function kwCrossRowsSy(pAll, luck, tail) {
+  var cross = kongWangCross(kwPoolFrom(pAll, luck));
+  return ['zai', 'ci'].map(function(which) {
+    return kwCrossRowHtml(cross, ['taiNian','tai','ming','shen'], which, which === 'zai' ? 'zainakong' : 'zaicikong', 'data-sec="sanyuan"', tail ? '<td class="sep"></td><td class="col-ln"></td>' : '');
+  });
+}
 
 function insertAfterAnchor(arr, re, htmlArr) {
   for (var i = 0; i < arr.length; i++) {
@@ -956,6 +993,8 @@ function renderChart(data, twin, targetId, opts) {
   // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时（index-independent 锚点插入，自带 7 列）
   insertAfterAnchor(mainRows, /data-row-type="zhuzuo ln3"/, ZUO_GROUP.map(function(k){ return zuoRowMain(pAll, k, luckCols); }));
   insertAfterAnchor(mainRows, /data-row-type="zizuo dy5"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(pAll, k, luckCols); }));
+  // v0.104.0 空亡互见两行（在哪空/在此空）：空亡行后插入，自带 7 列
+  insertAfterAnchor(mainRows, /data-row-type="kongwang ln4"/, kwCrossRowsMain(pAll, luckCols));
   // 其他行（藏干4,5 等）使用 buildPillarRows 的 + suffix
   for (var fixI = 0; fixI < mainRows.length; fixI++) {
     if (mainRows[fixI] && mainRows[fixI].indexOf('sep col-dy') === -1) {
@@ -1003,6 +1042,8 @@ function renderChart(data, twin, targetId, opts) {
   insertAfterAnchor(syRows, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(pAll, k, true); }));
   insertAfterAnchor(syRows, /data-row-type="zizuo"/, SIT_MAIN_KEYS.map(function(k){ return sitRowSy(pAll, k, true, SIT_MAIN_COL); }));
   insertAfterAnchor(syRows, /data-row-type="zuoshi"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); }));
+  // v0.104.0 空亡互见两行（三垣区）：空亡行后插入，自带尾列（池含运/流，与四柱区同口径）
+  insertAfterAnchor(syRows, /data-sec="sanyuan" data-row-type="kongwang"/, kwCrossRowsSy(pAll, luckCols, true));
   // v0.65.0 三垣区组对应名并入天干单元（不再另起组名行）
   chartRows.push.apply(chartRows, syRows);
 
@@ -4179,6 +4220,14 @@ function _zuoRefs(d) {
   SIT_MAIN_KEYS.forEach(function(k) { var c = d[SIT_MAIN_COL[k]]; if (c && c.zhi) r[SIT_MAIN_COL[k] + 'Zhi'] = c.zhi; });
   // v0.53.0 十神组对应名行刷新需要十神参照干
   if (d.ri && d.ri.gan) r.riGan = d.ri.gan;
+  // v0.104.0 空亡互见两行整行重算需要各柱干支快照
+  var rKw = {};
+  KW_POOL_ORDER.forEach(function(k) {
+    if (k === 'dy' || k === 'ln') return;
+    var c = d[k];
+    if (c && c.gan && c.zhi) rKw[k] = c.gan + c.zhi;
+  });
+  r.kwPillars = rKw;
   return r;
 }
 function updateCardDyLnColumns(container, clickedEl, dyIdx, lnIdx) {
@@ -4245,8 +4294,12 @@ function _updateCardDyLnColumns(container, clickedEl, dyIdx, lnIdx) {
   }
 
   cards.forEach(function(c) {
+    var refsC = _zuoRefs(cardData);
     var ct = c.querySelector('.chart-wrap table.chart');
-    if (ct) _applyDLUpdates(ct, pDy, pLn, false, _zuoRefs(cardData), { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear });
+    if (ct) _applyDLUpdates(ct, pDy, pLn, false, refsC, { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear });
+    // v0.104.0 双胞胎三垣独立成表，不进 _applyDLUpdates（防误填占位空列），空亡互见行单独重算
+    var st = c.querySelector('.bz-sanyuan-area table.chart');
+    if (st && refsC && refsC.kwPillars) _applyKwCrossUpdates(st, refsC.kwPillars, pDy, pLn);
   });
 }
 
@@ -4254,6 +4307,26 @@ function _updateCardDyLnColumns(container, clickedEl, dyIdx, lnIdx) {
 
 // ============ v0.6.6 通用大运/流年列更新函数 ============
 // 双模式行映射：isSingle=true → 9行（藏气合并），isSingle=false → 11行（藏干分层）
+// v0.104.0 空亡互见两行整行重算：四柱/三垣列的内容含运/流关系，运流变更后不能只刷尾两格
+function _applyKwCrossUpdates(rootEl, poolBase, pDy, pLn) {
+  if (!rootEl || !poolBase) return;
+  var pool = {};
+  Object.keys(poolBase).forEach(function(k) { pool[k] = poolBase[k]; });
+  if (pDy && pDy.gan && pDy.zhi) pool.dy = pDy.gan + pDy.zhi;
+  if (pLn && pLn.gan && pLn.zhi) pool.ln = pLn.gan + pLn.zhi;
+  var cross = kongWangCross(pool);
+  var trs = rootEl.querySelectorAll('tr[data-row-type~="zainakong"],tr[data-row-type~="zaicikong"]');
+  for (var i = 0; i < trs.length; i++) {
+    var tr = trs[i];
+    var isSy = /(^|\s)sanyuan(\s|$)/.test(tr.getAttribute('data-sec') || '');
+    var which = /(^|\s)zaicikong(\s|$)/.test(tr.getAttribute('data-row-type') || '') ? 'ci' : 'zai';
+    var cols = isSy ? ['taiNian','tai','ming','shen'] : ['nian','yue','ri','shi','dy','ln'];
+    var tds = tr.querySelectorAll('td');
+    for (var j = 0; j < cols.length; j++) {
+      if (tds[j + 1]) tds[j + 1].innerHTML = kwCrossCellHtml(cross, cols[j], which);
+    }
+  }
+}
 function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
   // v0.10.4: 语义选择器替代硬编码行索引，宫位标签行不再影响数据定位
   var getRow = function(type) { return tableEl.querySelector('[data-row-type~="' + type + '"]'); };
@@ -4343,6 +4416,9 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
     if (u[5] !== undefined) tds[5].setAttribute('data-xy-gz', u[5]);
     if (u[6] !== undefined) tds[6].setAttribute('data-xy-gz', u[6]);
   });
+
+  // v0.104.0 空亡互见两行：运/流变更后整行重算（含三垣区行）
+  if (refs && refs.kwPillars) _applyKwCrossUpdates(tableEl, refs.kwPillars, pDy, pLn);
 
   // v0.56.0 运列表头年份同步（大运=该运起始年，运前无大运年份置空；流年=换算年份）
   if (yr) {
@@ -4855,6 +4931,8 @@ function buildCardHTML(data, options) {
     // v0.43.0 追加：三垣区主坐后插七坐组，自坐后插坐胎/坐命/坐身（si 循环自动补尾列）
     insertAfterAnchor(rows.sanyuan, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(p, k, false); }));
     insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }));
+    // v0.104.0 空亡互见两行（三垣区）：空亡行后插入，si 循环自动补尾列
+    insertAfterAnchor(rows.sanyuan, /data-row-type="kongwang"/, kwCrossRowsSy(p, { dy:pDy, ln:pLn }, false));
     for (var si = 1; si < rows.sanyuan.length; si++) {
       rows.sanyuan[si] = rows.sanyuan[si].replace('</tr>', emp('sep')+emp('col-ln')+'</tr>');
     }
@@ -4863,6 +4941,8 @@ function buildCardHTML(data, options) {
     // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时
     insertAfterAnchor(rows.main, /data-row-type="zhuzuo ln4"/, ZUO_GROUP.map(function(k){ return zuoRowMain(p, k, { dy:pDy, ln:pLn }); }));
     insertAfterAnchor(rows.main, /data-row-type="zizuo dy6"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, { dy:pDy, ln:pLn }); }));
+    // v0.104.0 空亡互见两行：空亡行(ln5)后插入，自带 7 列
+    insertAfterAnchor(rows.main, /data-row-type="kongwang ln5"/, kwCrossRowsMain(p, { dy:pDy, ln:pLn }));
   } else {
     // v0.29.0 星曜行（无大运/流年列，5 列）
     insertBeforeNayin(rows.main, xyRowMainNoLuck(p));
@@ -4872,6 +4952,9 @@ function buildCardHTML(data, options) {
     insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }));
     insertAfterAnchor(rows.main, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowMain(p, k, null); }));
     insertAfterAnchor(rows.main, /data-row-type="zizuo"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, null); }));
+    // v0.104.0 空亡互见两行：空亡行后插入（5 列，无大运/流年）
+    insertAfterAnchor(rows.main, /data-row-type="kongwang"/, kwCrossRowsMain(p, null));
+    insertAfterAnchor(rows.sanyuan, /data-row-type="kongwang"/, kwCrossRowsSy(p, null, false));
   }
 
   var titleHtml = relation ? label+'（'+relation+'）' : label;
