@@ -424,8 +424,8 @@ function kongWang(riGan, riZhi) {
   return KONG_WANG[riGan + riZhi] || '';
 }
 
-// 空亡互见：pillars = { key:'干支' }（按展示顺序传入）。
-// zaiNa[x]：x 支落在哪些柱的旬空里（x 在哪些柱空）；zaiCi[x]：x 的旬空收了哪些柱的支（哪些柱在 x 此空）。两表互为转置。
+// 空亡互见：pillars = { key:'干支' }（按展示顺序传入，池不含胎年）。
+// zaiNa[x]：x 的旬空收了哪些柱的支（x 空了谁）；zaiCi[x]：x 支落在哪些柱的旬空里（x 被谁的空收）。两表互为转置。
 function kongWangCross(pillars) {
   var keys = Object.keys(pillars);
   var zaiNa = {}, zaiCi = {};

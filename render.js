@@ -260,9 +260,10 @@ var SIT_SY_COL = { zuotai:'tai', zuoming:'ming', zuoshen:'shen' };
 var SIT_TOKEN = { zuonian:'sk1', zuoyue:'sk2', zuori:'sk3', zuoshi:'sk4' };
 
 // ===== v0.104.0 空亡互见两行（在哪空/在此空，简分勾选，默认关） =====
-// 在哪空[X] = X 支落在哪些柱的旬空里（X 在哪些柱空）；在此空[X] = X 的旬空收了哪些柱的支。
+// 在哪空[X] = X 的旬空收了哪些柱的支（X 空了谁）；在此空[X] = X 支落在哪些柱的旬空里（X 被谁的空收）。
+// v0.104.2 裁决（邦顺）：胎年出池——胎年是受胎年份标记不是盘柱，不参与互见（三垣区胎年格保留为空以对齐列）。
 // KW_POOL_ORDER 顺序即单元格内标签排序；kwPillars 随 _zuoRefs 快照供 _applyDLUpdates 整行重算。
-var KW_POOL_ORDER = ['nian','yue','ri','shi','taiNian','tai','ming','shen','dy','ln'];
+var KW_POOL_ORDER = ['nian','yue','ri','shi','tai','ming','shen','dy','ln'];
 var KW_COL_LABEL = { nian:'年', yue:'月', ri:'日', shi:'时', taiNian:'胎年', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
 function kwPoolFrom(pAll, luck) {
   var pool = {};

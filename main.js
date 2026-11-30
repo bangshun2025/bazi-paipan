@@ -3885,12 +3885,12 @@ function captureScreenshot() {
     var pool = {
       nian: data104.nian.gan + data104.nian.zhi, yue: data104.yue.gan + data104.yue.zhi,
       ri: data104.ri.gan + data104.ri.zhi, shi: data104.shi.gan + data104.shi.zhi,
-      taiNian: data104.taiNian.gan + data104.taiNian.zhi, tai: data104.tai.gan + data104.tai.zhi,
+      tai: data104.tai.gan + data104.tai.zhi,
       ming: data104.ming.gan + data104.ming.zhi, shen: data104.shen.gan + data104.shen.zhi,
       dy: pure104(ln1R.cells[5]) + pure104(dy2R.cells[5]), ln: pure104(ln1R.cells[6]) + pure104(dy2R.cells[6])
     };
     var cross = A.kongWangCross(pool);
-    var LB = { nian:'年', yue:'月', ri:'日', shi:'时', taiNian:'胎年', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
+    var LB = { nian:'年', yue:'月', ri:'日', shi:'时', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
     function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('<br>'); }
     tests.push(eq('KWZ T4:在哪空年列', zaRows[0].cells[1].innerHTML, exp104(cross.zaiNa.nian, 'zai')));
     tests.push(eq('KWZ T4:在哪空日列', zaRows[0].cells[3].innerHTML, exp104(cross.zaiNa.ri, 'zai')));
@@ -3899,9 +3899,16 @@ function captureScreenshot() {
     var zaSy = tbl.querySelectorAll('tr[data-row-type~="zainakong"]')[1];
     tests.push(eq('KWZ T4:三垣在哪空胎元列', zaSy.cells[2].innerHTML, exp104(cross.zaiNa.tai, 'zai')));
 
+    // v0.104.2 裁决：胎年出池——互见两行不得出现任何胎年标签，三垣胎年格保留为空
+    var ciSy104 = tbl.querySelectorAll('tr[data-row-type~="zaicikong"]')[1];
+    tests.push(eq('KWZ T7:三垣在哪空胎年格为空', zaSy.cells[1].innerHTML, ''));
+    tests.push(eq('KWZ T7:三垣在此空胎年格为空', ciSy104.cells[1].innerHTML, ''));
+    tests.push(eq('KWZ T7:主表在哪空行无胎年标签', zaRows[0].textContent.indexOf('胎年') >= 0, false));
+    tests.push(eq('KWZ T7:主表在此空行无胎年标签', ciRows[0].textContent.indexOf('胎年') >= 0, false));
+
     // DL 值级刷新：运/流变更后两行整行重算（含三垣区行）
     var kwBase = {};
-    ['nian','yue','ri','shi','taiNian','tai','ming','shen'].forEach(function(k) { kwBase[k] = data104[k].gan + data104[k].zhi; });
+    ['nian','yue','ri','shi','tai','ming','shen'].forEach(function(k) { kwBase[k] = data104[k].gan + data104[k].zhi; });
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, { kwPillars: kwBase });
     var pool2 = {}; Object.keys(kwBase).forEach(function(k) { pool2[k] = kwBase[k]; });
     pool2.dy = '戊午'; pool2.ln = '壬子';
