@@ -1819,6 +1819,7 @@ function collectRecNotes() {
 }
 
 // v0.100.6 备份补齐三类此前完全没进备份的内容：📝抽屉记录、✦Agent 会话、自动改写前的原值快照
+// v0.105.0 补齐分析维度配置：全局维度表 bz_dim_list_v1 + 每命盘显隐 bz_dim_vis_*（此前换机即丢维度）
 function buildBackup() {
   return {
     app: BACKUP_APP,
@@ -1828,7 +1829,8 @@ function buildBackup() {
     recNotes: collectRecNotes(),
     drawerNotes: collectPrefix('bz_note_'),
     agentConvs: collectPrefix('bz_agent_conv_'),
-    noteBackups: collectPrefix('bz_bak_note_')
+    noteBackups: collectPrefix('bz_bak_note_'),
+    dims: collectPrefix('bz_dim_')
   };
 }
 
@@ -1927,7 +1929,7 @@ function importBackup(obj) {
     if (cur.trim()) { res.keptNotes++; continue; }
     try { localStorage.setItem(k, String(notes[k] == null ? '' : notes[k])); res.addedNotes++; } catch (e) {}
   }
-  var extraBuckets = ['drawerNotes', 'agentConvs', 'noteBackups'];
+  var extraBuckets = ['drawerNotes', 'agentConvs', 'noteBackups', 'dims'];
   for (var b = 0; b < extraBuckets.length; b++) {
     var bucket = obj[extraBuckets[b]] || {};
     for (var ek in bucket) {
