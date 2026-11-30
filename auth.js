@@ -66,6 +66,11 @@
       };
       window.RENDER.__authGuarded = true;
     }
+    if (window.BZ_LOCAL) {
+      currentUser = { id: 'local', email: 'local', user_metadata: { name: '本地版' } };
+      hideLoginScreen();
+      return;
+    }
     if (!window.supabase) {
       console.error('[auth] supabase-js CDN 未加载');
       if (!isTestMode()) showLoginScreen();
@@ -117,7 +122,7 @@
   }
 
   // ===== 状态查询 =====
-  function isLoggedIn() { return !!currentUser && !!sb; }
+  function isLoggedIn() { if (window.BZ_LOCAL) return true; return !!currentUser && !!sb; }
   function getUser() { return currentUser; }
   function getClient() { return sb; }
 
@@ -190,6 +195,7 @@
   // ===== 登录/注册表单 UI =====
   function showLoginScreen() {
     if (isTestMode()) return; // 回归测试模式不显示登录遮罩
+    if (window.BZ_LOCAL) return; // 本地版无登录概念
     var overlay = document.getElementById('authOverlay');
     if (overlay) overlay.style.display = 'flex';
     var page = document.querySelector('.page');
