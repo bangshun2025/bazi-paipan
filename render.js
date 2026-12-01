@@ -1216,6 +1216,7 @@ ${recPanelHtml}
   // 此前只有 doPaipan/renderCmpTrack/applyTaiji 显式补挂，十神/十干面板的 refresh() 漏挂，
   // 表现为勾选/清空十神十干后宫位标签行消失（勾选数据本身未丢）
   if (window.GONGWEI && typeof GONGWEI.updateGongWeiTags === 'function') GONGWEI.updateGongWeiTags();
+  var _ct = document.getElementById('chartTools'); if (_ct) _ct.classList.add('on');
 }
 
 // ===== v0.43.6 分析记录：记录区占运流区原位，运流移左下；写入即存 localStorage =====

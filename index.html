@@ -142,18 +142,40 @@
   body.bz-ag-push .page { border-right:0; border-radius:2px 0 0 2px; }
 
   /* ===== 输入表单 ===== */
-  .input-section { margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--c-line); }
+  .input-section { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--c-line); }
   .input-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:relative; }
+  .input-row.main-row { flex-wrap:nowrap; }
+  .row-spacer { flex:1; min-width:8px; }
+  .more-row { margin-top:10px; padding-top:10px; border-top:1px dashed var(--c-line); }
   .input-row label { font-size:13px; color:var(--c-gray); white-space:nowrap; }
   .input-row input, .input-row select { font-family:var(--font-display); font-size:14px; padding:4px 8px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); color:var(--c-ink); }
   .input-row input[type=number] { width:58px; text-align:center; }
   .input-row .btn { padding:5px 16px; background:var(--c-ink); color:var(--c-paper); border:none; border-radius:2px; cursor:pointer; font-size:13px; letter-spacing:.1em; font-family:var(--font-display); }
   .input-row .btn:hover { background:var(--c-red); }
+  .input-row .btn-paipan { padding:5px 18px; background:var(--c-ink); color:var(--c-paper); border:none; }
+  .input-row .btn-paipan:hover { background:var(--c-red); }
+  .input-row .btn:not(.btn-paipan):not(.btn-privacy) { background:transparent; color:var(--c-ink); border:1px solid var(--c-line); padding:4px 12px; }
+  .input-row .btn:not(.btn-paipan):not(.btn-privacy):hover { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
   .btn-privacy.privacy-on { background:var(--c-red); color:var(--c-paper); border-color:var(--c-red); }
+  .btn-more { font-size:13px; padding:4px 10px; background:transparent; color:var(--c-gray); border:1px solid transparent; border-radius:2px; cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
+  .btn-more:hover { color:var(--c-ink); }
+  .btn-menu { font-size:15px; line-height:1; padding:4px 10px 6px; background:transparent; color:var(--c-gray); border:1px solid transparent; border-radius:2px; cursor:pointer; letter-spacing:.15em; }
+  .btn-menu:hover { color:var(--c-ink); }
+  .menu-wrap { position:relative; display:inline-block; }
+  .menu-pop { position:absolute; right:0; top:calc(100% + 4px); background:var(--c-paper); border:1px solid var(--c-line); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:4px; z-index:600; min-width:132px; }
+  .menu-pop button { display:flex; width:100%; align-items:center; gap:6px; text-align:left; padding:7px 12px; border:none; background:none; font-size:13px; font-family:var(--font-body); color:var(--c-ink); border-radius:4px; cursor:pointer; white-space:nowrap; }
+  .menu-pop button:hover { background:rgba(0,0,0,.05); }
+  .menu-pop hr { border:none; border-top:1px solid var(--c-line); margin:4px 6px; }
+  .menu-pop .gen-lib-num { margin-left:auto; font-size:11px; color:var(--c-gray); }
+  .chart-tools { display:none; justify-content:flex-end; align-items:center; gap:8px; margin:0 0 10px; }
+  .chart-tools.on { display:flex; }
+  .chart-tools .btn { padding:3px 10px; font-size:12px; letter-spacing:.04em; background:transparent; color:var(--c-gray); border:1px solid var(--c-line); border-radius:2px; cursor:pointer; font-family:var(--font-display); }
+  .chart-tools .btn:hover { color:var(--c-ink); border-color:var(--c-gray); }
+  .chart-tools .btn-privacy.privacy-on { background:var(--c-red); color:var(--c-paper); border-color:var(--c-red); }
   .btn-arch { font-size:14px; padding:2px 6px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); cursor:pointer; line-height:1; }
   .btn-arch:hover { background:var(--c-ink); }
-  .btn-ai { font-size:12px; padding:4px 10px; border:1px dashed var(--c-gray); border-radius:2px; background:var(--c-paper); cursor:pointer; font-family:var(--font-body); color:var(--c-gray); white-space:nowrap; }
-  .btn-ai:hover { border-color:var(--c-red); color:var(--c-red); }
+  .btn-ai { font-size:12px; padding:4px 10px; border:1px dashed transparent; border-radius:2px; background:transparent; cursor:pointer; font-family:var(--font-body); color:var(--c-gray); white-space:nowrap; }
+  .btn-ai:hover { border-color:var(--c-line); color:var(--c-ink); background:rgba(0,0,0,.03); }
 
   /* AI录入弹窗 */
   .ai-overlay { display:none; position:fixed; top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.35);z-index:999;justify-content:center;align-items:center; }
@@ -1271,13 +1293,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
   <!-- ===== 输入表单 ===== -->
   <div class="input-section">
-    <div class="input-row">
-      <label>小名</label><input type="text" id="inNickname" placeholder="小名" style="width:64px;">
-      <label>艺名</label><input type="text" id="inYiming" placeholder="艺名（选填）" style="width:64px;">
-      <label>姓名</label><input type="text" id="inName" value="邦顺" style="width:80px;">
-      <label id="inGenderLabel" for="inGender">性别</label><select id="inGender"><option value="男" selected>男</option><option value="女">女</option></select>
+    <div class="input-row main-row">
+      <input type="text" id="inName" value="邦顺" placeholder="姓名" title="姓名" style="width:88px;">
+      <select id="inGender" title="性别"><option value="男" selected>男</option><option value="女">女</option></select>
       <span id="inGender2Group" style="display:none;"><label for="inGender2">老二</label><select id="inGender2"><option value="男">男</option><option value="女" selected>女</option></select></span>
-      <span style="margin-left:4px;">
+      <span class="cal-switch">
         <label style="cursor:pointer;"><input type="radio" name="calType" id="calSolar" checked onchange="APP.toggleCalendar('solar', true)">新历</label>
         <label style="cursor:pointer;"><input type="radio" name="calType" id="calLunar" onchange="APP.toggleCalendar('lunar', true)">农历</label>
       </span>
@@ -1287,28 +1307,36 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       <span id="inLeapGroup" style="display:none;"><label style="font-size:12px;"><input type="checkbox" id="inLeap">闰月</label></span>
       <input type="number" id="inHour" value="5" min="0" max="23" style="width:48px;"> <span style="font-size:13px;">时</span>
       <input type="number" id="inMin" value="1" min="0" max="59" style="width:48px;"> <span style="font-size:13px;">分</span>
+      <button class="btn btn-paipan" onclick="APP.doPaipan()">排 盘</button>
+      <span class="row-spacer"></span>
+      <button class="btn-ai" onclick="APP.showAiInput()">AI 录入</button>
+      <button class="btn-ai" onclick="APP.showGenChart()" title="按干支特征生成示例命盘">造盘</button>
+      <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" title="隐藏姓名等隐私信息">隐私</button>
+      <button class="btn" onclick="ARCHIVE.openArchivePanel()">档案</button>
+      <button class="btn-more" id="btnMoreFields" onclick="toggleMoreFields()">更多 ▾</button>
+      <div class="menu-wrap">
+        <button class="btn-menu" id="btnMoreMenu" title="更多功能" onclick="toggleMoreMenu(event)">⋯</button>
+        <div class="menu-pop" id="moreMenu" style="display:none;">
+          <button id="btnMyRecords" onclick="window.RECORDS.openRecordsPanel(); closeMoreMenu();">我的排盘</button>
+          <button onclick="APP.showGenLib(); closeMoreMenu();" title="造盘结果都存在这里，不进档案">示例盘<span class="gen-lib-num" id="genLibNum"></span></button>
+          <button onclick="ARCHIVE.showTrash(); closeMoreMenu();">回收站</button>
+          <hr>
+          <button id="btnLogout" onclick="window.AUTH.doLogout();">登出</button>
+        </div>
+      </div>
+    </div>
+    <div class="input-row more-row" id="moreRow" style="display:none;">
+      <input type="text" id="inNickname" placeholder="小名" title="小名" style="width:72px;">
+      <input type="text" id="inYiming" placeholder="艺名（选填）" style="width:96px;">
       <label style="cursor:pointer;user-select:none;" title="勾选后输入的西历日期按儒略历解读（1582-10-04 及更早的史学界惯例），自动换算为格里历再排盘"><input type="checkbox" id="useJulian" style="vertical-align:middle;margin-right:2px;">儒历</label>
+      <label style="margin-left:8px;">双胞</label><select id="inTwin"><option value="0">无</option><option value="1">同性</option><option value="2">龙凤</option></select>
       <label style="cursor:pointer;user-select:none;"><input type="checkbox" id="useSolar" onchange="APP.toggleSolar()" style="vertical-align:middle;margin-right:2px;">真太阳时</label>
       <span id="solarGroup" style="display:none;">
-      <label>省</label><select id="inProv" onchange="APP.onProvChange()" style="width:80px;"><option value="">—</option></select>
-      <label>市</label><select id="inCity" onchange="APP.onCityChange()" style="width:96px;"><option value="">—</option></select>
-      <label>区县</label><select id="inDist" style="width:96px;"><option value="">—</option></select>
-      <span id="liveSolar" style="font-size:11px;color:var(--c-gray);margin:0 6px;white-space:nowrap;font-family:var(--font-display);"></span>
+        <select id="inProv" onchange="APP.onProvChange()" style="width:80px;"><option value="">省</option></select>
+        <select id="inCity" onchange="APP.onCityChange()" style="width:96px;"><option value="">市</option></select>
+        <select id="inDist" style="width:96px;"><option value="">区县</option></select>
+        <span id="liveSolar" style="font-size:11px;color:var(--c-gray);margin:0 6px;white-space:nowrap;font-family:var(--font-display);"></span>
       </span>
-      <button class="btn" onclick="APP.doPaipan()">排 盘</button>
-      <button class="btn btn-privacy" id="btnScreenshot" onclick="APP.captureScreenshot()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📷 截图</button>
-      <button class="btn btn-privacy" id="btnCopyChart" onclick="RENDER.copyChartForAi()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📋 复制盘面</button>
-      <button class="btn btn-privacy" id="btnSaveCloud" onclick="window.RECORDS.saveCurrentPaipan()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">💾 保存云端</button>
-      <button class="btn btn-privacy" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">☰ 多选岁运</button>
-      <button class="btn btn-privacy" id="btnMyRecords" onclick="window.RECORDS.openRecordsPanel()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">☁️ 我的排盘</button>
-      <button class="btn btn-privacy" id="btnLogout" onclick="window.AUTH.doLogout()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-gray);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">🚪 登出</button>
-      <button class="btn" onclick="ARCHIVE.openArchivePanel()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📋 档案</button>
-      <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">🔒 隐私</button>
-      <button class="btn-arch" onclick="ARCHIVE.showTrash()" title="回收站">♻️</button>
-      <label style="margin-left:8px;">双胞</label><select id="inTwin"><option value="0">无</option><option value="1">同性</option><option value="2">龙凤</option></select>
-      <button class="btn-ai" onclick="APP.showAiInput()">🤖 AI录入</button>
-      <button class="btn-ai" onclick="APP.showGenChart()" title="按干支特征生成示例命盘">🧩 造盘</button>
-      <button class="btn-ai" onclick="APP.showGenLib()" title="示例盘：造盘结果都存在这里，不进档案">📚 示例盘<span class="gen-lib-num" id="genLibNum"></span></button>
     </div>
   </div>
 
@@ -1375,6 +1403,33 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   </div>
   <!-- ===== v0.97.0 造盘特征横幅（示例盘证据，不写档案） ===== -->
   <div id="genBanner"></div>
+  <div class="chart-tools" id="chartTools">
+    <button class="btn btn-privacy" id="btnScreenshot" onclick="APP.captureScreenshot()" title="把当前盘面截成图片">截图</button>
+    <button class="btn btn-privacy" id="btnCopyChart" onclick="RENDER.copyChartForAi()" title="复制盘面文字（给 AI 用）">复制盘面</button>
+    <button class="btn btn-privacy" id="btnSaveCloud" onclick="window.RECORDS.saveCurrentPaipan()" title="保存这次排盘到云端记录">保存云端</button>
+    <button class="btn btn-privacy" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button>
+  </div>
+  <script>
+  // 录入栏「更多字段」行与功能菜单的显隐（UI 粘合，不进模块同步体系）
+  (function() {
+    var row = document.getElementById('moreRow');
+    var btn = document.getElementById('btnMoreFields');
+    var menu = document.getElementById('moreMenu');
+    window.toggleMoreFields = function() {
+      var show = row.style.display === 'none';
+      row.style.display = show ? 'flex' : 'none';
+      btn.textContent = show ? '收起 \u25b4' : '更多 \u25be';
+    };
+    window.toggleMoreMenu = function(ev) {
+      if (ev) ev.stopPropagation();
+      menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+    };
+    window.closeMoreMenu = function() { menu.style.display = 'none'; };
+    document.addEventListener('click', function(ev) {
+      if (menu.style.display !== 'none' && !ev.target.closest('.menu-wrap')) menu.style.display = 'none';
+    });
+  })();
+  </script>
   <div id="output"><div class="loading">输入出生时间，点击「排盘」</div></div>
 
   <!-- ===== v0.37.0 盘面对比 ===== -->
@@ -14079,6 +14134,7 @@ ${recPanelHtml}
   // 此前只有 doPaipan/renderCmpTrack/applyTaiji 显式补挂，十神/十干面板的 refresh() 漏挂，
   // 表现为勾选/清空十神十干后宫位标签行消失（勾选数据本身未丢）
   if (window.GONGWEI && typeof GONGWEI.updateGongWeiTags === 'function') GONGWEI.updateGongWeiTags();
+  var _ct = document.getElementById('chartTools'); if (_ct) _ct.classList.add('on');
 }
 
 // ===== v0.43.6 分析记录：记录区占运流区原位，运流移左下；写入即存 localStorage =====
@@ -29619,7 +29675,7 @@ function captureScreenshot() {
 
       // UI 接线
       tests.push(eq(sec + ' 34: 示例盘入口/弹窗/列表齐备',
-        !!(document.querySelector('[onclick="APP.showGenLib()"]') &&
+        !!(document.querySelector('[onclick*="APP.showGenLib()"]') &&
            document.getElementById('genLibOverlay') && document.getElementById('genLibList')), true));
       tests.push(eq(sec + ' 35: 换一张/建议/可听懂清单接线',
         !!(document.querySelector('[onclick="APP.genReroll()"]') &&

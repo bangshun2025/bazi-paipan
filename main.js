@@ -7589,7 +7589,7 @@ function captureScreenshot() {
 
       // UI 接线
       tests.push(eq(sec + ' 34: 示例盘入口/弹窗/列表齐备',
-        !!(document.querySelector('[onclick="APP.showGenLib()"]') &&
+        !!(document.querySelector('[onclick*="APP.showGenLib()"]') &&
            document.getElementById('genLibOverlay') && document.getElementById('genLibList')), true));
       tests.push(eq(sec + ' 35: 换一张/建议/可听懂清单接线',
         !!(document.querySelector('[onclick="APP.genReroll()"]') &&
