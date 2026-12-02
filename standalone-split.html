@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.111.1 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.112.0 | 2026-12-02 -->
 <!-- v0.102.2: 全局「AI 设置」面板 —— 模型选择与参考文件夹搬出 Agent 抽屉：顶栏「⚙ AI 设置」入口，模型改下拉（「跟随欢喜默认」+ GET /models 段级 id 列表缓存 bz_ai_models + 刷新按钮 + 不可用自动回落守门），参考文件夹行列表（句柄存 IndexedDB bz_agent_ref，.md/.txt 按预算注入【参考文件夹】上下文）；Agent 抽屉瘦身只消费全局配置。断言 +5（AGP T24~T28）。 -->
 <!-- v0.102.1: 弹窗让位 —— 挤压态下 11 个全屏居中层（档案/记录/记录详情/对比/AI分析/AI配置/六爻设置/干支设置/干支编辑/编辑/登录）收窄到抽屉左侧，内容不再被 ✦Agent 抽屉盖住；≤1080px 小屏抽屉为浮层时回退全宽。断言 +3（AGP T21/T22/T23）。（修复在 index/standalone 静态 CSS，split 版见外部 render/main 引用与本文件 124 行区规则；外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud） -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud。 -->
@@ -1223,7 +1223,7 @@
   .bz-tab:hover { background:rgba(139,126,106,.14); color:var(--c-ink); }
   .bz-tab.on { background:var(--c-paper); color:var(--c-ink); z-index:2; }
   .bz-tab.on::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:var(--c-paper); }
-  .bz-tab-t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
+  .bz-tab-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
   .bz-tab-x { width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; line-height:1; border-radius:4px; opacity:0; transition:opacity .12s; }
   .bz-tab:hover .bz-tab-x, .bz-tab.on .bz-tab-x { opacity:.55; }
   .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
@@ -1231,6 +1231,13 @@
   .bz-tab-new:hover { background:rgba(139,126,106,.16); color:var(--c-ink); }
     .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
   .bz-tab.on .bz-tab-x:hover { background:rgba(255,255,255,.2); }
+  /* v0.112.0 对比卡工作台：卡内分析记录/录音区展开态适配（原 sticky 右栏样式在窄卡内不适用） */
+  .cmp-card .record-panel { position:static; min-width:0; width:auto; margin-top:10px; }
+  .cmp-card .record-panel.open { display:flex; flex-direction:column; max-height:460px; }
+  .cmp-card .record-panel.open .rec-text { max-height:220px; overflow:auto; }
+  .cmp-card-rec, .cmp-card-open { border:1px solid var(--c-line); background:transparent; border-radius:3px; font-size:11px; padding:1px 7px; cursor:pointer; color:var(--c-gray); white-space:nowrap; }
+  .cmp-card-rec:hover, .cmp-card-open:hover { color:var(--c-ink); background:rgba(139,126,106,.12); }
+  .cmp-card-rec.on { color:var(--c-ink); background:rgba(139,126,106,.16); }
 </style>
   <!-- v0.25.0 Supabase 账号功能：supabase-js v2（本地化，摆脱 CDN 依赖） -->
   <script src="supabase.min.js"></script>

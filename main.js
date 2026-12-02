@@ -1542,6 +1542,7 @@ function captureScreenshot() {
   // 仅当 output 是完整盘面时才落快照（空白提示/错误信息不算）
   function snapshot() {
     if (active < 0 || !tabs[active]) return;
+    if (tabs[active].kind === 'compare') return;
     if (hasChart()) tabs[active].html = el('output').innerHTML;
     else tabs[active].html = null;
     tabs[active].form = ARCHIVE.getFormData();
@@ -1551,15 +1552,19 @@ function captureScreenshot() {
   function showTab(i) {
     var t = tabs[i];
     if (!t) return;
+    if (t.kind === 'compare') {
+      if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
+      return;
+    }
     el('output').innerHTML = t.html || blankHtml();
     if (t.form) ARCHIVE.setFormData(t.form);
     if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
   }
 
-  function newTab(title) {
-    tabs.push({ id: ++seq, title: title || '新标签', form: null, html: null });
+  function newTab(title, kind) {
+    tabs.push({ id: ++seq, title: title || '新标签', form: null, html: null, kind: kind || null });
     active = tabs.length - 1;
-    el('output').innerHTML = '';
+    if (!kind) el('output').innerHTML = '';
     renderBar();
     return tabs[active];
   }
@@ -1575,12 +1580,14 @@ function captureScreenshot() {
 
   function close(i) {
     if (!tabs[i]) return;
+    var wasCompare = tabs[i].kind === 'compare';
     tabs.splice(i, 1);
     if (active === i) active = (i < tabs.length) ? i : tabs.length - 1;
     else if (i < active) active--;
     if (!tabs.length) {
       active = -1;
       el('output').innerHTML = blankHtml();
+      if (wasCompare && window.COMPARE && typeof COMPARE.close === 'function') COMPARE.close();
       renderBar();
       persist();
       return;
@@ -1593,7 +1600,30 @@ function captureScreenshot() {
   // 仅落盘面 html，不动 form——切标签前的快照若连 form 一起落，会把用户改了还没排的新表单写进旧标签
   function snapshotHtml() {
     if (active < 0 || !tabs[active]) return;
+    if (tabs[active].kind === 'compare') return;
     tabs[active].html = hasChart() ? el('output').innerHTML : null;
+  }
+
+  // 对比页 ↔ 标签联动：开对比时补一个常驻「盘面对比」标签，关对比时切回普通标签。
+  // 对比标签不入持久化（persist 过滤），仅会话内存在；重开时选择状态由 bz_cmp 状态键恢复
+  function syncCompare(open) {
+    var idx = -1;
+    for (var i = 0; i < tabs.length; i++) if (tabs[i].kind === 'compare') idx = i;
+    if (open) {
+      if (idx < 0) {
+        newTab('盘面对比', 'compare');
+        persist();
+        if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
+      }
+      else if (active !== idx) activate(idx);
+      return;
+    }
+    if (idx >= 0 && active === idx) {
+      var j = -1, k;
+      for (k = idx - 1; k >= 0; k--) if (!tabs[k].kind) { j = k; break; }
+      if (j < 0) for (k = idx + 1; k < tabs.length; k++) if (!tabs[k].kind) { j = k; break; }
+      if (j >= 0) activate(j);
+    }
   }
 
   // 主表单「排 盘」按钮：当前标签已有盘面 → 快照后开新标签；空白标签原地排
@@ -1623,8 +1653,13 @@ function captureScreenshot() {
   function persist() {
     try {
       var data = [];
-      for (var i = 0; i < tabs.length; i++) data.push({ title: tabs[i].title, form: tabs[i].form || null });
-      localStorage.setItem(TAB_KEY, JSON.stringify({ tabs: data, active: active }));
+      for (var i = 0; i < tabs.length; i++) if (!tabs[i].kind) data.push({ title: tabs[i].title, form: tabs[i].form || null });
+      var ai = -1;
+      if (active >= 0 && tabs[active] && !tabs[active].kind) {
+        ai = 0;
+        for (var j = 0; j < active; j++) if (!tabs[j].kind) ai++;
+      }
+      localStorage.setItem(TAB_KEY, JSON.stringify({ tabs: data, active: ai }));
     } catch (e) {}
   }
 
@@ -1674,7 +1709,7 @@ function captureScreenshot() {
     el('output').innerHTML = blankHtml();
     persist();
   }
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank };
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -3635,7 +3670,7 @@ function captureScreenshot() {
     var mSil = ARCHIVE.getFormData();
     tests.push(eq('司令文本与算法一致', sil.textContent, ALGO.renYuanSiLing(mSil.year, mSil.month, mSil.day, mSil.hour, mSil.min || 0)));
     var headEl = sil.closest('.cmp-card-head');
-    tests.push(eq('司令并入生辰一行', headEl && headEl.querySelector('.cmp-card-meta').nextElementSibling === sil && sil.nextElementSibling.classList.contains('cmp-card-close') ? 'Y' : 'N', 'Y'));
+    tests.push(eq('司令并入生辰一行', headEl && headEl.querySelector('.cmp-card-meta').nextElementSibling === sil && sil.nextElementSibling.classList.contains('cmp-card-rec') && headEl.lastElementChild.classList.contains('cmp-card-close') ? 'Y' : 'N', 'Y'));
     var lvBtn = document.getElementById('btnCmpLevel');
     tests.push(eq('级别按钮存在', lvBtn ? 'Y' : 'N', 'Y'));
     tests.push(eq('按钮初始文本=简分：少', lvBtn.textContent, '简分：少'));
@@ -3714,6 +3749,26 @@ function captureScreenshot() {
     tests.push(eq('缩放持久化', localStorage.getItem('bz_cmp_zoom'), '120'));
     tests.push(eq('百分数显示', document.getElementById('cmpZoomVal').textContent, '120%'));
     C.setZoom(100);
+    tests.push(eq('对比卡工作台按钮齐', (function(){
+      var card = document.querySelector('.cmp-card');
+      if (!card) return 'N';
+      return card.querySelector('.cmp-card-rec') && card.querySelector('.cmp-card-open') ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('对比卡记录区默认收起', (function(){
+      var rp = document.querySelector('.cmp-card .record-panel');
+      return rp && !rp.classList.contains('open') ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('对比卡展开记录区含录音', (function(){
+      var card = document.querySelector('.cmp-card');
+      var btn = card.querySelector('.cmp-card-rec');
+      btn.click();
+      var rp = card.querySelector('.record-panel');
+      var open = rp.classList.contains('open');
+      var ta = rp.querySelector('.rec-text');
+      var audio = rp.querySelector('.rec-audio');
+      btn.click();
+      return open && ta && audio ? 'Y' : 'N';
+    })(), 'Y'));
     tests.push(eq('对比页宫位面板已注入', document.querySelector('#cmpGzPanel .gz-popover') ? 'Y' : 'N', 'Y'));
     var gzBtn2 = document.querySelector('#cmpGzPanel .gz-trigger');
     gzBtn2.click();
@@ -8375,6 +8430,38 @@ function captureScreenshot() {
       tests.push(eq('标签:TB15 非激活标签关闭钮隐藏', xOff && parseFloat(getComputedStyle(xOff).opacity) < 0.05, true));
       tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 8, true));
       tests.push(eq('标签:TB17 加号新建空白标签', (function(){ var c0 = TB.info().count; TB.newBlank(); var inf = TB.info(); var ok = inf.count === c0 + 1 && inf.active === inf.count - 1 && inf.titles[inf.count - 1] === '新标签'; TB.close(inf.count - 1); return ok; })(), true));
+      tests.push(eq('标签:TB18 关闭钮贴标签右缘', (function(){
+        var tabEl = barEl2.querySelector('.bz-tab.on');
+        var xe = tabEl ? tabEl.querySelector('.bz-tab-x') : null;
+        if (!tabEl || !xe) return false;
+        var tr = tabEl.getBoundingClientRect(), xr = xe.getBoundingClientRect();
+        return (tr.right - xr.right) <= 12 && xr.right <= tr.right;
+      })(), true));
+      tests.push(eq('标签:TB19 开对比自动出对比标签', (function(){
+        var c0 = TB.info().count;
+        TB.syncCompare(true);
+        var inf = TB.info();
+        var i = inf.titles.indexOf('盘面对比');
+        var ok = inf.count === c0 + 1 && i >= 0 && inf.active === i && document.getElementById('cmpOverlay').classList.contains('show');
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TB20 关对比切回普通标签', (function(){
+        var inf0 = TB.info();
+        var ci = inf0.titles.indexOf('盘面对比');
+        window.COMPARE.close();
+        TB.syncCompare(false);
+        var inf = TB.info();
+        var ci2 = inf.titles.indexOf('盘面对比');
+        var ov = document.getElementById('cmpOverlay');
+        return inf.active !== ci2 && ov && !ov.classList.contains('show');
+      })(), true));
+      tests.push(eq('标签:TB21 关对比标签清理干净', (function(){
+        var inf0 = TB.info();
+        var ci = inf0.titles.indexOf('盘面对比');
+        if (ci < 0) return true;
+        TB.close(ci);
+        return TB.info().titles.indexOf('盘面对比') < 0;
+      })(), true));
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
     } finally {

@@ -5778,6 +5778,8 @@ function _cmpCardHtml(meta, idx) {
     + '<span class="sex-tag">' + (meta.gender === '男' ? '乾造' : '坤造') + '</span>'
     + '<span class="cmp-card-meta">' + bzMetaDate(meta.year, meta.month, meta.day, meta.hour, meta.min || 0) + '</span>'
     + (meta.siLing ? '<span class="cmp-card-siling">' + _cmpEsc(meta.siLing) + '</span>' : '')
+    + '<button class="cmp-card-rec" onclick="COMPARE.cmpToggleRec(this)" title="展开/收起该盘的分析记录与录音">📝 记录</button>'
+    + '<button class="cmp-card-open" onclick="COMPARE.openInTab(' + idx + ')" title="在主页面新标签完整打开该盘（含录音与 AI 交互）">🗗 标签</button>'
     + '<button class="cmp-card-close" onclick="COMPARE.removeAt(' + idx + ')" title="移除此盘">✕ 移除</button>'
     + '</div>'
     + '<div class="cmp-card-body"></div>'
@@ -5821,6 +5823,24 @@ function renderCmpTrack() {
   _cmpApplyZoom();
   renderCmpBar();
   if (_hl) _cmpHlApply();
+}
+
+// v0.112.0 对比卡工作台：展开/收起卡内分析记录+录音（记录区模板本就在卡内，只差开关）；或整盘转到主标签
+function cmpToggleRec(btn) {
+  var card = btn.closest ? btn.closest('.cmp-card') : null;
+  if (!card) return;
+  var rp = card.querySelector('.record-panel');
+  if (!rp) return;
+  rp.classList.toggle('open');
+  btn.classList.toggle('on', rp.classList.contains('open'));
+}
+
+function cmpOpenInTab(idx) {
+  var entries = _cmpEntries();
+  var e = entries[idx];
+  if (!e || e.type !== 'arch') return;
+  var a = _cmpArchById(e.id);
+  if (a && window.BZ_TABS && typeof BZ_TABS.openFromArchive === 'function') BZ_TABS.openFromArchive(a);
 }
 
 function _cmpBindCard(card) {
@@ -6069,6 +6089,8 @@ function cmpOpen() {
   _cmpApplyCols();
   _cmpApplyFocus();
   renderCmpTrack();
+  // 测试模式短路：harness 的 CMP 段反复开关对比页，不保留常驻标签联动（TB 系列另直测 syncCompare）
+  if (!/[\?&]test=1(&|$)/.test(location.search) && window.BZ_TABS && typeof BZ_TABS.syncCompare === 'function') BZ_TABS.syncCompare(true);
 }
 
 function cmpClose() {
@@ -6077,6 +6099,7 @@ function cmpClose() {
   _cmpHlClearAll();
   cmpClosePicker();
   closeAllLevelPops();
+  if (!/[\?&]test=1(&|$)/.test(location.search) && window.BZ_TABS && typeof BZ_TABS.syncCompare === 'function') BZ_TABS.syncCompare(false);
 }
 
 function cmpIsOpen() {
@@ -6883,6 +6906,8 @@ function cmpSetState(entries) {
     setCols: cmpSetCols,
     toggleBar: cmpToggleBar,
     toggleFocus: cmpToggleFocus,
+    openInTab: cmpOpenInTab,
+    cmpToggleRec: cmpToggleRec,
     _setState: cmpSetState,
     hlRelSet: _cmpHlRelSet,
     hlClear: _cmpHlClearAll,

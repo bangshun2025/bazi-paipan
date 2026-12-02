@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.111.1 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.112.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -136,17 +136,25 @@
   body.bz-ag-push #recordDetailOverlay { width:calc(100% - var(--bz-ag-w)) !important; }
   body.bz-ag-drag, body.bz-ag-drag .bz-ag-drawer { transition:none !important; }
   .page { width:100%; max-width:1680px; min-height:calc(100vh - var(--bz-ag-gap) * 2); background:var(--c-paper); border:1.5px solid var(--c-line); border-radius:2px; padding:14px 16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08); }
-  /* v0.110.0 盘面标签页条（Chrome 浏览器式：宽标签贴顶、激活同纸融合、右端加号；关闭钮命中区仍≤16px） */
-  #bzTabBar { display:none; align-items:flex-end; gap:1px; padding:2px 14px 0; max-width:1680px; margin:0 auto; width:100%; box-sizing:border-box; }
-  .bz-tab { display:inline-flex; align-items:center; gap:6px; flex:0 1 190px; min-width:88px; height:30px; padding:0 8px 0 12px; border-radius:8px 8px 0 0; background:transparent; cursor:pointer; font-size:12.5px; color:var(--c-ink); user-select:none; box-sizing:border-box; }
-  .bz-tab:hover { background:rgba(0,0,0,.05); }
-  .bz-tab.on { background:var(--c-paper); }
-  .bz-tab-t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
-  .bz-tab-x { width:14px; height:14px; display:inline-flex; align-items:center; justify-content:center; font-size:11px; line-height:1; border-radius:3px; opacity:0; transition:opacity .12s; }
+  /* v0.111.0 盘面标签页条（Chrome式三层：浅暖灰条 / 标签 / 激活连纸断线） */
+  #bzTabBar { display:none; align-items:flex-end; gap:2px; padding:6px 12px 0; margin:0 -16px; background:rgba(139,126,106,.10); border-bottom:1px solid var(--c-line); }
+  .bz-tab { position:relative; display:inline-flex; align-items:center; gap:7px; flex:0 1 220px; min-width:100px; height:34px; padding:0 10px 0 14px; border-radius:8px 8px 0 0; background:transparent; cursor:pointer; font-size:13px; color:var(--c-gray); user-select:none; box-sizing:border-box; margin-bottom:-1px; }
+  .bz-tab:hover { background:rgba(139,126,106,.14); color:var(--c-ink); }
+  .bz-tab.on { background:var(--c-paper); color:var(--c-ink); z-index:2; }
+  .bz-tab.on::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:var(--c-paper); }
+  .bz-tab-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
+  .bz-tab-x { width:16px; height:16px; display:inline-flex; align-items:center; justify-content:center; font-size:12px; line-height:1; border-radius:4px; opacity:0; transition:opacity .12s; }
   .bz-tab:hover .bz-tab-x, .bz-tab.on .bz-tab-x { opacity:.55; }
   .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
-  .bz-tab-new { flex:0 0 26px; width:26px; height:26px; margin:0 0 2px 4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:15px; color:var(--c-gray); cursor:pointer; user-select:none; }
-  .bz-tab-new:hover { background:rgba(0,0,0,.06); }
+  .bz-tab-new { flex:0 0 28px; width:28px; height:28px; margin:0 2px 3px 8px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:17px; color:var(--c-gray); cursor:pointer; user-select:none; }
+  .bz-tab-new:hover { background:rgba(139,126,106,.16); color:var(--c-ink); }
+  /* v0.112.0 对比卡工作台：卡内分析记录/录音区展开态适配（原 sticky 右栏样式在窄卡内不适用） */
+  .cmp-card .record-panel { position:static; min-width:0; width:auto; margin-top:10px; }
+  .cmp-card .record-panel.open { display:flex; flex-direction:column; max-height:460px; }
+  .cmp-card .record-panel.open .rec-text { max-height:220px; overflow:auto; }
+  .cmp-card-rec, .cmp-card-open { border:1px solid var(--c-line); background:transparent; border-radius:3px; font-size:11px; padding:1px 7px; cursor:pointer; color:var(--c-gray); white-space:nowrap; }
+  .cmp-card-rec:hover, .cmp-card-open:hover { color:var(--c-ink); background:rgba(139,126,106,.12); }
+  .cmp-card-rec.on { color:var(--c-ink); background:rgba(139,126,106,.16); }
   /* ===== v0.101.0 挤压态：版心右缘交出收边权 ===== */
   /* 抽屉贴住窗口右/底之后，接缝处若还留着版心的右边框和圆角，就会读成两张纸拼在一起。
      这里让版心只留左侧的纸边，右缘变成一条直角，由抽屉那条竖线做唯一分界。 */
@@ -18813,6 +18821,8 @@ function _cmpCardHtml(meta, idx) {
     + '<span class="sex-tag">' + (meta.gender === '男' ? '乾造' : '坤造') + '</span>'
     + '<span class="cmp-card-meta">' + bzMetaDate(meta.year, meta.month, meta.day, meta.hour, meta.min || 0) + '</span>'
     + (meta.siLing ? '<span class="cmp-card-siling">' + _cmpEsc(meta.siLing) + '</span>' : '')
+    + '<button class="cmp-card-rec" onclick="COMPARE.cmpToggleRec(this)" title="展开/收起该盘的分析记录与录音">📝 记录</button>'
+    + '<button class="cmp-card-open" onclick="COMPARE.openInTab(' + idx + ')" title="在主页面新标签完整打开该盘（含录音与 AI 交互）">🗗 标签</button>'
     + '<button class="cmp-card-close" onclick="COMPARE.removeAt(' + idx + ')" title="移除此盘">✕ 移除</button>'
     + '</div>'
     + '<div class="cmp-card-body"></div>'
@@ -18856,6 +18866,24 @@ function renderCmpTrack() {
   _cmpApplyZoom();
   renderCmpBar();
   if (_hl) _cmpHlApply();
+}
+
+// v0.112.0 对比卡工作台：展开/收起卡内分析记录+录音（记录区模板本就在卡内，只差开关）；或整盘转到主标签
+function cmpToggleRec(btn) {
+  var card = btn.closest ? btn.closest('.cmp-card') : null;
+  if (!card) return;
+  var rp = card.querySelector('.record-panel');
+  if (!rp) return;
+  rp.classList.toggle('open');
+  btn.classList.toggle('on', rp.classList.contains('open'));
+}
+
+function cmpOpenInTab(idx) {
+  var entries = _cmpEntries();
+  var e = entries[idx];
+  if (!e || e.type !== 'arch') return;
+  var a = _cmpArchById(e.id);
+  if (a && window.BZ_TABS && typeof BZ_TABS.openFromArchive === 'function') BZ_TABS.openFromArchive(a);
 }
 
 function _cmpBindCard(card) {
@@ -19104,6 +19132,8 @@ function cmpOpen() {
   _cmpApplyCols();
   _cmpApplyFocus();
   renderCmpTrack();
+  // 测试模式短路：harness 的 CMP 段反复开关对比页，不保留常驻标签联动（TB 系列另直测 syncCompare）
+  if (!/[\?&]test=1(&|$)/.test(location.search) && window.BZ_TABS && typeof BZ_TABS.syncCompare === 'function') BZ_TABS.syncCompare(true);
 }
 
 function cmpClose() {
@@ -19112,6 +19142,7 @@ function cmpClose() {
   _cmpHlClearAll();
   cmpClosePicker();
   closeAllLevelPops();
+  if (!/[\?&]test=1(&|$)/.test(location.search) && window.BZ_TABS && typeof BZ_TABS.syncCompare === 'function') BZ_TABS.syncCompare(false);
 }
 
 function cmpIsOpen() {
@@ -19918,6 +19949,8 @@ function cmpSetState(entries) {
     setCols: cmpSetCols,
     toggleBar: cmpToggleBar,
     toggleFocus: cmpToggleFocus,
+    openInTab: cmpOpenInTab,
+    cmpToggleRec: cmpToggleRec,
     _setState: cmpSetState,
     hlRelSet: _cmpHlRelSet,
     hlClear: _cmpHlClearAll,
@@ -23812,6 +23845,7 @@ function captureScreenshot() {
   // 仅当 output 是完整盘面时才落快照（空白提示/错误信息不算）
   function snapshot() {
     if (active < 0 || !tabs[active]) return;
+    if (tabs[active].kind === 'compare') return;
     if (hasChart()) tabs[active].html = el('output').innerHTML;
     else tabs[active].html = null;
     tabs[active].form = ARCHIVE.getFormData();
@@ -23821,15 +23855,19 @@ function captureScreenshot() {
   function showTab(i) {
     var t = tabs[i];
     if (!t) return;
+    if (t.kind === 'compare') {
+      if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
+      return;
+    }
     el('output').innerHTML = t.html || blankHtml();
     if (t.form) ARCHIVE.setFormData(t.form);
     if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
   }
 
-  function newTab(title) {
-    tabs.push({ id: ++seq, title: title || '新标签', form: null, html: null });
+  function newTab(title, kind) {
+    tabs.push({ id: ++seq, title: title || '新标签', form: null, html: null, kind: kind || null });
     active = tabs.length - 1;
-    el('output').innerHTML = '';
+    if (!kind) el('output').innerHTML = '';
     renderBar();
     return tabs[active];
   }
@@ -23845,12 +23883,14 @@ function captureScreenshot() {
 
   function close(i) {
     if (!tabs[i]) return;
+    var wasCompare = tabs[i].kind === 'compare';
     tabs.splice(i, 1);
     if (active === i) active = (i < tabs.length) ? i : tabs.length - 1;
     else if (i < active) active--;
     if (!tabs.length) {
       active = -1;
       el('output').innerHTML = blankHtml();
+      if (wasCompare && window.COMPARE && typeof COMPARE.close === 'function') COMPARE.close();
       renderBar();
       persist();
       return;
@@ -23863,7 +23903,30 @@ function captureScreenshot() {
   // 仅落盘面 html，不动 form——切标签前的快照若连 form 一起落，会把用户改了还没排的新表单写进旧标签
   function snapshotHtml() {
     if (active < 0 || !tabs[active]) return;
+    if (tabs[active].kind === 'compare') return;
     tabs[active].html = hasChart() ? el('output').innerHTML : null;
+  }
+
+  // 对比页 ↔ 标签联动：开对比时补一个常驻「盘面对比」标签，关对比时切回普通标签。
+  // 对比标签不入持久化（persist 过滤），仅会话内存在；重开时选择状态由 bz_cmp 状态键恢复
+  function syncCompare(open) {
+    var idx = -1;
+    for (var i = 0; i < tabs.length; i++) if (tabs[i].kind === 'compare') idx = i;
+    if (open) {
+      if (idx < 0) {
+        newTab('盘面对比', 'compare');
+        persist();
+        if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
+      }
+      else if (active !== idx) activate(idx);
+      return;
+    }
+    if (idx >= 0 && active === idx) {
+      var j = -1, k;
+      for (k = idx - 1; k >= 0; k--) if (!tabs[k].kind) { j = k; break; }
+      if (j < 0) for (k = idx + 1; k < tabs.length; k++) if (!tabs[k].kind) { j = k; break; }
+      if (j >= 0) activate(j);
+    }
   }
 
   // 主表单「排 盘」按钮：当前标签已有盘面 → 快照后开新标签；空白标签原地排
@@ -23893,8 +23956,13 @@ function captureScreenshot() {
   function persist() {
     try {
       var data = [];
-      for (var i = 0; i < tabs.length; i++) data.push({ title: tabs[i].title, form: tabs[i].form || null });
-      localStorage.setItem(TAB_KEY, JSON.stringify({ tabs: data, active: active }));
+      for (var i = 0; i < tabs.length; i++) if (!tabs[i].kind) data.push({ title: tabs[i].title, form: tabs[i].form || null });
+      var ai = -1;
+      if (active >= 0 && tabs[active] && !tabs[active].kind) {
+        ai = 0;
+        for (var j = 0; j < active; j++) if (!tabs[j].kind) ai++;
+      }
+      localStorage.setItem(TAB_KEY, JSON.stringify({ tabs: data, active: ai }));
     } catch (e) {}
   }
 
@@ -23944,7 +24012,7 @@ function captureScreenshot() {
     el('output').innerHTML = blankHtml();
     persist();
   }
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank };
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -25905,7 +25973,7 @@ function captureScreenshot() {
     var mSil = ARCHIVE.getFormData();
     tests.push(eq('司令文本与算法一致', sil.textContent, ALGO.renYuanSiLing(mSil.year, mSil.month, mSil.day, mSil.hour, mSil.min || 0)));
     var headEl = sil.closest('.cmp-card-head');
-    tests.push(eq('司令并入生辰一行', headEl && headEl.querySelector('.cmp-card-meta').nextElementSibling === sil && sil.nextElementSibling.classList.contains('cmp-card-close') ? 'Y' : 'N', 'Y'));
+    tests.push(eq('司令并入生辰一行', headEl && headEl.querySelector('.cmp-card-meta').nextElementSibling === sil && sil.nextElementSibling.classList.contains('cmp-card-rec') && headEl.lastElementChild.classList.contains('cmp-card-close') ? 'Y' : 'N', 'Y'));
     var lvBtn = document.getElementById('btnCmpLevel');
     tests.push(eq('级别按钮存在', lvBtn ? 'Y' : 'N', 'Y'));
     tests.push(eq('按钮初始文本=简分：少', lvBtn.textContent, '简分：少'));
@@ -25984,6 +26052,26 @@ function captureScreenshot() {
     tests.push(eq('缩放持久化', localStorage.getItem('bz_cmp_zoom'), '120'));
     tests.push(eq('百分数显示', document.getElementById('cmpZoomVal').textContent, '120%'));
     C.setZoom(100);
+    tests.push(eq('对比卡工作台按钮齐', (function(){
+      var card = document.querySelector('.cmp-card');
+      if (!card) return 'N';
+      return card.querySelector('.cmp-card-rec') && card.querySelector('.cmp-card-open') ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('对比卡记录区默认收起', (function(){
+      var rp = document.querySelector('.cmp-card .record-panel');
+      return rp && !rp.classList.contains('open') ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('对比卡展开记录区含录音', (function(){
+      var card = document.querySelector('.cmp-card');
+      var btn = card.querySelector('.cmp-card-rec');
+      btn.click();
+      var rp = card.querySelector('.record-panel');
+      var open = rp.classList.contains('open');
+      var ta = rp.querySelector('.rec-text');
+      var audio = rp.querySelector('.rec-audio');
+      btn.click();
+      return open && ta && audio ? 'Y' : 'N';
+    })(), 'Y'));
     tests.push(eq('对比页宫位面板已注入', document.querySelector('#cmpGzPanel .gz-popover') ? 'Y' : 'N', 'Y'));
     var gzBtn2 = document.querySelector('#cmpGzPanel .gz-trigger');
     gzBtn2.click();
@@ -30645,6 +30733,38 @@ function captureScreenshot() {
       tests.push(eq('标签:TB15 非激活标签关闭钮隐藏', xOff && parseFloat(getComputedStyle(xOff).opacity) < 0.05, true));
       tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 8, true));
       tests.push(eq('标签:TB17 加号新建空白标签', (function(){ var c0 = TB.info().count; TB.newBlank(); var inf = TB.info(); var ok = inf.count === c0 + 1 && inf.active === inf.count - 1 && inf.titles[inf.count - 1] === '新标签'; TB.close(inf.count - 1); return ok; })(), true));
+      tests.push(eq('标签:TB18 关闭钮贴标签右缘', (function(){
+        var tabEl = barEl2.querySelector('.bz-tab.on');
+        var xe = tabEl ? tabEl.querySelector('.bz-tab-x') : null;
+        if (!tabEl || !xe) return false;
+        var tr = tabEl.getBoundingClientRect(), xr = xe.getBoundingClientRect();
+        return (tr.right - xr.right) <= 12 && xr.right <= tr.right;
+      })(), true));
+      tests.push(eq('标签:TB19 开对比自动出对比标签', (function(){
+        var c0 = TB.info().count;
+        TB.syncCompare(true);
+        var inf = TB.info();
+        var i = inf.titles.indexOf('盘面对比');
+        var ok = inf.count === c0 + 1 && i >= 0 && inf.active === i && document.getElementById('cmpOverlay').classList.contains('show');
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TB20 关对比切回普通标签', (function(){
+        var inf0 = TB.info();
+        var ci = inf0.titles.indexOf('盘面对比');
+        window.COMPARE.close();
+        TB.syncCompare(false);
+        var inf = TB.info();
+        var ci2 = inf.titles.indexOf('盘面对比');
+        var ov = document.getElementById('cmpOverlay');
+        return inf.active !== ci2 && ov && !ov.classList.contains('show');
+      })(), true));
+      tests.push(eq('标签:TB21 关对比标签清理干净', (function(){
+        var inf0 = TB.info();
+        var ci = inf0.titles.indexOf('盘面对比');
+        if (ci < 0) return true;
+        TB.close(ci);
+        return TB.info().titles.indexOf('盘面对比') < 0;
+      })(), true));
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
     } finally {
