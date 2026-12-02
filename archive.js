@@ -439,8 +439,11 @@ function setFormData(d) {
   document.getElementById('inGender').value = d.gender;
   document.getElementById('inYear').value = d.year;
   if (calType === 'lunar') {
-    document.getElementById('inMonthSelect').value = d.lunarMonth || d.month;
-    document.getElementById('inLeap').checked = !!d.isLeap;
+    // v0.111.1 启动恢复时农历控件尚未由 toggleCalendar 创建，置空跳过赋值防炸断主脚本
+    var ms = document.getElementById('inMonthSelect');
+    if (ms) ms.value = d.lunarMonth || d.month;
+    var lk = document.getElementById('inLeap');
+    if (lk) lk.checked = !!d.isLeap;
   } else {
     document.getElementById('inMonth').value = d.month;
   }

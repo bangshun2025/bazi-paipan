@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.111.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.111.1 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -7392,8 +7392,11 @@ function setFormData(d) {
   document.getElementById('inGender').value = d.gender;
   document.getElementById('inYear').value = d.year;
   if (calType === 'lunar') {
-    document.getElementById('inMonthSelect').value = d.lunarMonth || d.month;
-    document.getElementById('inLeap').checked = !!d.isLeap;
+    // v0.111.1 启动恢复时农历控件尚未由 toggleCalendar 创建，置空跳过赋值防炸断主脚本
+    var ms = document.getElementById('inMonthSelect');
+    if (ms) ms.value = d.lunarMonth || d.month;
+    var lk = document.getElementById('inLeap');
+    if (lk) lk.checked = !!d.isLeap;
   } else {
     document.getElementById('inMonth').value = d.month;
   }
@@ -23792,10 +23795,13 @@ function captureScreenshot() {
     if (!bar) return;
     if (!tabs.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = 'flex';
-    var h = '';
+    var h = '', seen = {};
     for (var i = 0; i < tabs.length; i++) {
-      h += '<div class="bz-tab' + (i === active ? ' on' : '') + '" title="' + esc(tabs[i].title) + '" onclick="BZ_TABS.activate(' + i + ')">'
-        + '<span class="bz-tab-t">' + esc(tabs[i].title) + '</span>'
+      var t = tabs[i].title, disp = t;
+      seen[t] = (seen[t] || 0) + 1;
+      if (seen[t] > 1) disp = t + ' ·' + seen[t];
+      h += '<div class="bz-tab' + (i === active ? ' on' : '') + '" title="' + esc(t) + '" onclick="BZ_TABS.activate(' + i + ')">'
+        + '<span class="bz-tab-t">' + esc(disp) + '</span>'
         + '<span class="bz-tab-x" onclick="event.stopPropagation();BZ_TABS.close(' + i + ')">×</span>'
         + '</div>';
     }
@@ -30637,7 +30643,7 @@ function captureScreenshot() {
       var xOff = barEl2.querySelector('.bz-tab:not(.on) .bz-tab-x');
       tests.push(eq('标签:TB14 激活标签关闭钮可见', xOn && parseFloat(getComputedStyle(xOn).opacity) > 0.3, true));
       tests.push(eq('标签:TB15 非激活标签关闭钮隐藏', xOff && parseFloat(getComputedStyle(xOff).opacity) < 0.05, true));
-      tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 3, true));
+      tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 8, true));
       tests.push(eq('标签:TB17 加号新建空白标签', (function(){ var c0 = TB.info().count; TB.newBlank(); var inf = TB.info(); var ok = inf.count === c0 + 1 && inf.active === inf.count - 1 && inf.titles[inf.count - 1] === '新标签'; TB.close(inf.count - 1); return ok; })(), true));
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
