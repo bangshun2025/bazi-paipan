@@ -450,14 +450,20 @@ function setSecVisible(k, v) {
 }
 
 // ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
-var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
-var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true };
+var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区'], ['sanyuan', '三垣区'], ['jieqi', '节气区'], ['recai', '录音及AI']];
+var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: true, recai: true };
 
 function applyChartSecs() {
   var out = document.getElementById('output');
   if (!out) return;
   for (var i = 0; i < CHART_SEC_DEFS.length; i++) {
     out.classList.toggle('sec-' + CHART_SEC_DEFS[i][0] + '-off', !_chartSecs[CHART_SEC_DEFS[i][0]]);
+  }
+  var recaiOff = !_chartSecs.recai;
+  document.body.classList.toggle('bz-recai-off', recaiOff);
+  if (recaiOff && window.AGENT) {
+    var dr = document.getElementById('bzAgentDrawer');
+    if (dr && dr.classList.contains('open')) window.AGENT.close();
   }
 }
 

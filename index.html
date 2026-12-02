@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.123.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.124.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1236,6 +1236,10 @@
   #output.sec-cangqi-off tr[data-sec~="cangqi"] { display:none !important; }
   #output.sec-yunxiang-off .col-dy, #output.sec-yunxiang-off .col-dy2, #output.sec-yunxiang-off .col-ln { display:none !important; }
   #output.sec-yunliu-off .luck-section, #output.sec-yunliu-off .luck-head { display:none !important; }
+  #output.sec-sanyuan-off tr[data-sec~="sanyuan"] { display:none !important; }
+  #output.sec-jieqi-off .jieqi-section { display:none !important; }
+  #output.sec-recai-off .record-panel, #output.sec-recai-off .rz-toggle, #output.sec-recai-off .rec-zone { display:none !important; }
+  body.bz-recai-off .agent-trigger { display:none !important; }
   .cmp-track { flex:1 1 auto; display:flex; flex-wrap:wrap; gap:14px; overflow-x:auto; overflow-y:auto; padding:14px 16px; align-items:flex-start; align-content:flex-start; }
   .cmp-card { flex:0 0 auto; width:calc((100% - (var(--cmp-cols,3) - 1) * 14px) / var(--cmp-cols,3)); min-width:0; overflow-x:auto; background:var(--bz-card-bg); border:1px solid var(--c-line); border-radius:4px; padding:10px 12px; box-shadow:var(--bz-card-shadow); }
   .cmp-card tr[data-sec~="cangqi"] td { height:calc(4.8em + 11px); }
@@ -13543,14 +13547,20 @@ function setSecVisible(k, v) {
 }
 
 // ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
-var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
-var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true };
+var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区'], ['sanyuan', '三垣区'], ['jieqi', '节气区'], ['recai', '录音及AI']];
+var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: true, recai: true };
 
 function applyChartSecs() {
   var out = document.getElementById('output');
   if (!out) return;
   for (var i = 0; i < CHART_SEC_DEFS.length; i++) {
     out.classList.toggle('sec-' + CHART_SEC_DEFS[i][0] + '-off', !_chartSecs[CHART_SEC_DEFS[i][0]]);
+  }
+  var recaiOff = !_chartSecs.recai;
+  document.body.classList.toggle('bz-recai-off', recaiOff);
+  if (recaiOff && window.AGENT) {
+    var dr = document.getElementById('bzAgentDrawer');
+    if (dr && dr.classList.contains('open')) window.AGENT.close();
   }
 }
 
@@ -26694,8 +26704,8 @@ function captureScreenshot() {
     var mPop = document.querySelector('#output .cmp-level-pop');
     tests.push(eq('主页简分面板打开', mPop && mPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     var mSecCks = [].slice.call(mPop.querySelectorAll('input[data-csec]'));
-    tests.push(eq('主页面板区块四勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu'));
-    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111'));
+    tests.push(eq('主页面板区块七勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu,sanyuan,jieqi,recai'));
+    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111111'));
     tests.push(eq('主页output无off类', document.getElementById('output').className.indexOf('sec-') < 0 ? 'Y' : 'N', 'Y'));
     var gwRow0 = document.createElement('tr');
     gwRow0.className = 'gz-tags';
@@ -26725,7 +26735,7 @@ function captureScreenshot() {
     tests.push(eq('勾运流区后起运行隐藏', (function(){ var h0=document.querySelector('#output .luck-head'); return h0 && getComputedStyle(h0).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
     mPop.querySelector('input[data-csec="yunliu"]').click();
     tests.push(eq('取消运流区后luck区恢复', (function(){ var s0=document.querySelector('#output .luck-section'); return s0 && getComputedStyle(s0).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
-    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '4'));
+    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '7'));
     document.body.click();
     tests.push(eq('点面板外关闭面板', lvPop.classList.contains('open') ? 'N' : 'Y', 'Y'));
     tests.push(eq('缩放滑条存在', document.getElementById('cmpZoom') ? 'Y' : 'N', 'Y'));
@@ -29009,6 +29019,49 @@ function captureScreenshot() {
       R.closeLnNoteModal();
       if (tstM.parentNode) tstM.parentNode.removeChild(tstM);
       tests.push(eq('MS 现场还原: 容器与弹层已清理', !document.getElementById('tst-ms') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
+    }
+  })();
+
+  // ===== v0.124.0 简分新区勾选（三垣/节气/录音及AI，主盘面 #output） =====
+  (function() {
+    tests.push({ section:'简分新区显隐(v0.124.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.setChartSecVisible !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('SR 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    ['gongwei','cangqi','yunxiang','yunliu','sanyuan','jieqi','recai'].forEach(function(k) { R.setChartSecVisible(k, true); });
+    var out = document.getElementById('output');
+    var prevHtml = out.innerHTML;
+    try {
+      var pdS = paipan('简分区显隐测试', '男', 1982, 10, 18, 5, 1);
+      R.renderChart(pdS, undefined, 'output');
+      var syTr = out.querySelector('tr[data-sec~="sanyuan"]');
+      var jqSec = out.querySelector('.jieqi-section');
+      var recPn = out.querySelector('.record-panel');
+      var agBtn = document.querySelector('.agent-trigger');
+      tests.push(eq('SR01: 默认三垣行可见', syTr && getComputedStyle(syTr).display !== 'none' ? 'Y' : 'N', 'Y'));
+      tests.push(eq('SR01b: 默认节气区可见', jqSec && getComputedStyle(jqSec).display !== 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('sanyuan', false);
+      tests.push(eq('SR02: 关三垣后行隐藏', syTr && getComputedStyle(syTr).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('sanyuan', true);
+      R.setChartSecVisible('jieqi', false);
+      tests.push(eq('SR03: 关节气后区隐藏', jqSec && getComputedStyle(jqSec).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('jieqi', true);
+      R.setChartSecVisible('recai', false);
+      tests.push(eq('SR04: 关录音及AI后面板隐藏', recPn && getComputedStyle(recPn).display === 'none' ? 'Y' : 'N', 'Y'));
+      tests.push(eq('SR05: 关录音及AI后入口隐藏且body带标记', document.body.classList.contains('bz-recai-off') && agBtn && getComputedStyle(agBtn).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('recai', true);
+      tests.push(eq('SR06: 勾回后入口恢复', !document.body.classList.contains('bz-recai-off') && agBtn && getComputedStyle(agBtn).display !== 'none' ? 'Y' : 'N', 'Y'));
+      var lvBtn = out.querySelector('.cmp-level-wrap > .btn-simple');
+      lvBtn.click();
+      var pop = out.querySelector('.cmp-level-pop');
+      var secCbs = [].slice.call(pop.querySelectorAll('input[data-csec]'));
+      tests.push(eq('SR07: 简分面板勾选项=7', String(secCbs.length), '7'));
+      tests.push(eq('SR08: 勾选顺序运流区后接三垣节气录音AI', String(secCbs.map(function(i){ return i.getAttribute('data-csec'); })), String(['gongwei','cangqi','yunxiang','yunliu','sanyuan','jieqi','recai'])));
+    } finally {
+      out.innerHTML = prevHtml;
+      tests.push(eq('SR 现场还原: 主盘面已恢复', true, true));
     }
   })();
 

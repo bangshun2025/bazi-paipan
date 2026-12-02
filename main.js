@@ -4059,8 +4059,8 @@ function captureScreenshot() {
     var mPop = document.querySelector('#output .cmp-level-pop');
     tests.push(eq('主页简分面板打开', mPop && mPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     var mSecCks = [].slice.call(mPop.querySelectorAll('input[data-csec]'));
-    tests.push(eq('主页面板区块四勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu'));
-    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111'));
+    tests.push(eq('主页面板区块七勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu,sanyuan,jieqi,recai'));
+    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111111'));
     tests.push(eq('主页output无off类', document.getElementById('output').className.indexOf('sec-') < 0 ? 'Y' : 'N', 'Y'));
     var gwRow0 = document.createElement('tr');
     gwRow0.className = 'gz-tags';
@@ -4090,7 +4090,7 @@ function captureScreenshot() {
     tests.push(eq('勾运流区后起运行隐藏', (function(){ var h0=document.querySelector('#output .luck-head'); return h0 && getComputedStyle(h0).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
     mPop.querySelector('input[data-csec="yunliu"]').click();
     tests.push(eq('取消运流区后luck区恢复', (function(){ var s0=document.querySelector('#output .luck-section'); return s0 && getComputedStyle(s0).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
-    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '4'));
+    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '7'));
     document.body.click();
     tests.push(eq('点面板外关闭面板', lvPop.classList.contains('open') ? 'N' : 'Y', 'Y'));
     tests.push(eq('缩放滑条存在', document.getElementById('cmpZoom') ? 'Y' : 'N', 'Y'));
@@ -6374,6 +6374,49 @@ function captureScreenshot() {
       R.closeLnNoteModal();
       if (tstM.parentNode) tstM.parentNode.removeChild(tstM);
       tests.push(eq('MS 现场还原: 容器与弹层已清理', !document.getElementById('tst-ms') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
+    }
+  })();
+
+  // ===== v0.124.0 简分新区勾选（三垣/节气/录音及AI，主盘面 #output） =====
+  (function() {
+    tests.push({ section:'简分新区显隐(v0.124.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.setChartSecVisible !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('SR 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    ['gongwei','cangqi','yunxiang','yunliu','sanyuan','jieqi','recai'].forEach(function(k) { R.setChartSecVisible(k, true); });
+    var out = document.getElementById('output');
+    var prevHtml = out.innerHTML;
+    try {
+      var pdS = paipan('简分区显隐测试', '男', 1982, 10, 18, 5, 1);
+      R.renderChart(pdS, undefined, 'output');
+      var syTr = out.querySelector('tr[data-sec~="sanyuan"]');
+      var jqSec = out.querySelector('.jieqi-section');
+      var recPn = out.querySelector('.record-panel');
+      var agBtn = document.querySelector('.agent-trigger');
+      tests.push(eq('SR01: 默认三垣行可见', syTr && getComputedStyle(syTr).display !== 'none' ? 'Y' : 'N', 'Y'));
+      tests.push(eq('SR01b: 默认节气区可见', jqSec && getComputedStyle(jqSec).display !== 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('sanyuan', false);
+      tests.push(eq('SR02: 关三垣后行隐藏', syTr && getComputedStyle(syTr).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('sanyuan', true);
+      R.setChartSecVisible('jieqi', false);
+      tests.push(eq('SR03: 关节气后区隐藏', jqSec && getComputedStyle(jqSec).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('jieqi', true);
+      R.setChartSecVisible('recai', false);
+      tests.push(eq('SR04: 关录音及AI后面板隐藏', recPn && getComputedStyle(recPn).display === 'none' ? 'Y' : 'N', 'Y'));
+      tests.push(eq('SR05: 关录音及AI后入口隐藏且body带标记', document.body.classList.contains('bz-recai-off') && agBtn && getComputedStyle(agBtn).display === 'none' ? 'Y' : 'N', 'Y'));
+      R.setChartSecVisible('recai', true);
+      tests.push(eq('SR06: 勾回后入口恢复', !document.body.classList.contains('bz-recai-off') && agBtn && getComputedStyle(agBtn).display !== 'none' ? 'Y' : 'N', 'Y'));
+      var lvBtn = out.querySelector('.cmp-level-wrap > .btn-simple');
+      lvBtn.click();
+      var pop = out.querySelector('.cmp-level-pop');
+      var secCbs = [].slice.call(pop.querySelectorAll('input[data-csec]'));
+      tests.push(eq('SR07: 简分面板勾选项=7', String(secCbs.length), '7'));
+      tests.push(eq('SR08: 勾选顺序运流区后接三垣节气录音AI', String(secCbs.map(function(i){ return i.getAttribute('data-csec'); })), String(['gongwei','cangqi','yunxiang','yunliu','sanyuan','jieqi','recai'])));
+    } finally {
+      out.innerHTML = prevHtml;
+      tests.push(eq('SR 现场还原: 主盘面已恢复', true, true));
     }
   })();
 
