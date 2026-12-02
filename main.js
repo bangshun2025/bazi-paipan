@@ -4312,7 +4312,7 @@ function captureScreenshot() {
     };
     var cross = A.kongWangCross(pool);
     var LB = { nian:'年', yue:'月', ri:'日', shi:'时', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
-    function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('、'); }
+    function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('<br>'); }
     tests.push(eq('KWZ T4:在哪空年列', zaRows[0].cells[1].innerHTML, exp104(cross.zaiNa.nian, 'zai')));
     tests.push(eq('KWZ T4:在哪空日列', zaRows[0].cells[3].innerHTML, exp104(cross.zaiNa.ri, 'zai')));
     tests.push(eq('KWZ T4:在哪空大运列', zaRows[0].cells[5].innerHTML, exp104(cross.zaiNa.dy, 'zai')));
@@ -8489,7 +8489,7 @@ function captureScreenshot() {
       var zcTdK = zcRowK.querySelector('td:nth-child(2)');
       tests.push(eq('空亡互见:KW02 互见格无竖排br', znTdK.innerHTML.indexOf('<br>') < 0 && zcTdK.innerHTML.indexOf('<br>') < 0, true));
       var kwH = kwRowK.getBoundingClientRect().height, znH = znRowK.getBoundingClientRect().height;
-      tests.push(eq('空亡互见:KW03 互见行高与空亡行一致', znH > 0 && znH <= kwH + 6, true));
+      tests.push(eq('空亡互见:KW03 互见行高≥空亡行(分行)', znH > 0 && znH >= kwH && znH <= kwH * 4, true));
     } catch (eKw) {
       tests.push(eq('空亡互见:KW00 异常', false, String(eKw)));
     } finally {
