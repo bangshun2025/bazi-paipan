@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.116.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.117.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -14266,6 +14266,7 @@ ${!recOn && bodyCls === 'body-cols' ? '<div class="bz-split" title="拖动调整
 ${recOn ? '' : luckColHtml}
 ${recPanelHtml}
     </div>
+<div id="bzRecToggle" class="rz-toggle" style="display:none;" onclick="RENDER.recZoneToggle()"><span class="rz-toggle-ic">🎙</span><span class="rz-toggle-count" style="display:none;"></span><span class="rz-toggle-rec" style="display:none;">● 录音中</span></div>
 <div id="bzRecZone" class="rec-zone" style="display:none;"></div>`;
 
   // 存储数据用于交互
@@ -16258,6 +16259,10 @@ function recZoneCssOnce() {
   st.id = 'bzRecZoneCss';
   st.textContent = [
     '.rec-zone{margin:14px 4px 30px;padding:14px 16px 18px;background:var(--c-paper,#faf7f0);border:1px solid var(--c-line,#e3dccb);border-radius:8px;}',
+    '.rz-toggle{margin:14px 4px 18px;padding:7px 16px;display:inline-flex;align-items:center;gap:8px;background:var(--c-paper,#faf7f0);border:1px solid var(--c-line,#e3dccb);border-radius:20px;cursor:pointer;font-size:13px;color:var(--c-ink,#2b2620);user-select:none;}',
+    '.rz-toggle:hover{box-shadow:0 2px 8px rgba(60,45,20,.12);}',
+    '.rz-toggle .rz-toggle-count{background:var(--c-accent,#8a5a2b);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;line-height:16px;}',
+    '.rz-toggle .rz-toggle-rec{color:#c0392b;font-size:12px;font-weight:700;animation:rzPulse 1.2s infinite;}',
     '.rec-zone .rz-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap;}',
     '.rec-zone .rz-title{font-size:15px;font-weight:700;color:var(--c-ink,#2b2620);}',
     '.rec-zone .rz-count{font-size:12px;color:#8a7f6a;}',
@@ -16412,6 +16417,11 @@ function recZoneRenderInto(box, list) {
   box.innerHTML = h;
   box._rzClips = {};
   for (var k = 0; k < (list || []).length; k++) box._rzClips[list[k].id] = list[k];
+  var tgC = document.querySelector('#bzRecToggle .rz-toggle-count');
+  if (tgC) {
+    if ((list || []).length) { tgC.textContent = list.length; tgC.style.display = ''; }
+    else tgC.style.display = 'none';
+  }
   var pend = (list || []).filter(function(c) {
     return c && c.transcript && !(c.transcript.models && c.transcript.models.llm) && !c._mdChecked;
   });
@@ -16428,11 +16438,25 @@ function renderRecZone() {
   if (!k) return Promise.resolve(false);
   return recAudioList(k).then(function(list) {
     recZoneRenderInto(zone, list);
-    zone.style.display = '';
+    var tg = document.getElementById('bzRecToggle');
+    if (tg) tg.style.display = '';
+    recZoneApplyOpen();
     return true;
   }).catch(function() { return false; });
 }
 var _rzRec = null, _rzT0 = 0, _rzTimer = null, _rzExpectStop = false, _rzGuard = null;
+var _rzOpen = false;
+function recZoneApplyOpen() {
+  var zone = document.getElementById('bzRecZone');
+  var tg = document.getElementById('bzRecToggle');
+  if (zone) zone.style.display = _rzOpen ? '' : 'none';
+  if (tg) tg.classList.toggle('open', _rzOpen);
+}
+function recZoneToggle() { _rzOpen = !_rzOpen; recZoneApplyOpen(); }
+function recZoneRecInd(show) {
+  var el = document.querySelector('#bzRecToggle .rz-toggle-rec');
+  if (el) el.style.display = show ? '' : 'none';
+}
 function recZoneResetBtn() {
   var zone = document.getElementById('bzRecZone');
   _rzRec = null; _rzExpectStop = false;
@@ -16441,6 +16465,7 @@ function recZoneResetBtn() {
   var btn = zone && zone.querySelector('.rz-rec-btn');
   if (btn) { btn.textContent = '● 录音'; btn.classList.remove('recording'); }
   var tEl = zone && zone.querySelector('.rz-timer'); if (tEl) tEl.textContent = '';
+  recZoneRecInd(false);
 }
 function recZoneRecord(btn) {
   var zone = document.getElementById('bzRecZone');
@@ -16472,6 +16497,7 @@ function recZoneRecord(btn) {
       clearInterval(_rzTimer); _rzTimer = null;
       _rzRec = null;
       btn.textContent = '● 录音'; btn.classList.remove('recording');
+      recZoneRecInd(false);
       var tEl = zone.querySelector('.rz-timer'); if (tEl) tEl.textContent = '';
       if (!chunks.length) {
         if (interrupted) recStatusShow(zone, '⚠ 录音中断：未录到内容', true);
@@ -16522,6 +16548,7 @@ function recZoneRecord(btn) {
     });
     recStatusShow(zone, '🎙 录音设备：' + mic.label + (mic.locked ? '（已锁定内置）' : '（⚠ 未锁定内置麦克风）'), !mic.locked);
     btn.textContent = '■ 停止'; btn.classList.add('recording');
+    recZoneRecInd(true);
     var timerEl = zone.querySelector('.rz-timer');
     _rzTimer = setInterval(function() {
       if (!_rzRec || _rzRec.state !== 'recording') { if (!_rzExpectStop) finalize(true); return; }
@@ -19586,6 +19613,9 @@ function cmpSetState(entries) {
     renderRecZone: renderRecZone,
     recZoneRecord: recZoneRecord,
     recZoneResetBtn: recZoneResetBtn,
+    recZoneToggle: recZoneToggle,
+    recZoneApplyOpen: recZoneApplyOpen,
+    recZoneRecInd: recZoneRecInd,
     recAudioResetBtn: recAudioResetBtn,
     _rzDebug: function(op, v) {
       if (op === 'get') return { rec: _rzRec, expect: _rzExpectStop };
@@ -27448,6 +27478,41 @@ function captureScreenshot() {
         window._paipanData = oldPd15;
       } catch (e) {}
       tests.push(eq('SN15 现场还原: 录音状态清空', R15._rzDebug('get').rec === null && R15._rzDebug('get').expect === false && !p15.parentNode && !(zone15 && zone15.querySelector('.rz-rec-btn')), true));
+    }
+  })();
+
+  // ===== v0.117.0 录音AI区收起图标(RZ) =====
+  (function () {
+    tests.push({ section: '录音AI区收起图标(v0.117.0 RZ)' });
+    var RZ = window.RENDER;
+    var zone = document.getElementById('bzRecZone');
+    var tg = document.getElementById('bzRecToggle');
+    if (!RZ || !zone || !tg || typeof RZ.recZoneRenderInto !== 'function' || typeof RZ.recZoneToggle !== 'function' || typeof RZ.recZoneApplyOpen !== 'function' || typeof RZ.recZoneRecInd !== 'function') {
+      tests.push(fail('RZ 前置: 图标/区域/接口挂载', '缺失'));
+      return;
+    }
+    try {
+      RZ.recZoneRenderInto(zone, []);
+      RZ.recZoneApplyOpen();
+      tests.push(eq('RZ1: 默认收起（区域隐藏）', zone.style.display === 'none', true));
+      RZ.recZoneToggle();
+      tests.push(eq('RZ2: 点击展开', zone.style.display !== 'none', true));
+      tests.push(eq('RZ3: 展开含标题与录音按钮',
+        !!zone.querySelector('.rz-title') && zone.querySelector('.rz-title').textContent.indexOf('录音与 AI 交互区') >= 0 && !!zone.querySelector('.rz-rec-btn'), true));
+      RZ.recZoneToggle();
+      tests.push(eq('RZ4: 再点收起', zone.style.display === 'none', true));
+      RZ.recZoneRenderInto(zone, [{ id: 'RZx', ts: Date.now(), name: 'RZ测试录音', dur: 5 }]);
+      var cEl = tg.querySelector('.rz-toggle-count');
+      tests.push(eq('RZ5: 徽标计数=1', !!cEl && cEl.textContent === '1' && cEl.style.display !== 'none', true));
+      RZ.recZoneRenderInto(zone, []);
+      tests.push(eq('RZ6: 空列表徽标隐藏', cEl.style.display === 'none', true));
+      RZ.recZoneRecInd(true);
+      var rOn = tg.querySelector('.rz-toggle-rec').style.display !== 'none';
+      RZ.recZoneRecInd(false);
+      tests.push(eq('RZ7: 录音中指示切换', rOn && tg.querySelector('.rz-toggle-rec').style.display === 'none', true));
+    } finally {
+      zone.innerHTML = '';
+      zone.style.display = 'none';
     }
   })();
 

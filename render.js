@@ -1219,6 +1219,7 @@ ${!recOn && bodyCls === 'body-cols' ? '<div class="bz-split" title="拖动调整
 ${recOn ? '' : luckColHtml}
 ${recPanelHtml}
     </div>
+<div id="bzRecToggle" class="rz-toggle" style="display:none;" onclick="RENDER.recZoneToggle()"><span class="rz-toggle-ic">🎙</span><span class="rz-toggle-count" style="display:none;"></span><span class="rz-toggle-rec" style="display:none;">● 录音中</span></div>
 <div id="bzRecZone" class="rec-zone" style="display:none;"></div>`;
 
   // 存储数据用于交互
@@ -3211,6 +3212,10 @@ function recZoneCssOnce() {
   st.id = 'bzRecZoneCss';
   st.textContent = [
     '.rec-zone{margin:14px 4px 30px;padding:14px 16px 18px;background:var(--c-paper,#faf7f0);border:1px solid var(--c-line,#e3dccb);border-radius:8px;}',
+    '.rz-toggle{margin:14px 4px 18px;padding:7px 16px;display:inline-flex;align-items:center;gap:8px;background:var(--c-paper,#faf7f0);border:1px solid var(--c-line,#e3dccb);border-radius:20px;cursor:pointer;font-size:13px;color:var(--c-ink,#2b2620);user-select:none;}',
+    '.rz-toggle:hover{box-shadow:0 2px 8px rgba(60,45,20,.12);}',
+    '.rz-toggle .rz-toggle-count{background:var(--c-accent,#8a5a2b);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;line-height:16px;}',
+    '.rz-toggle .rz-toggle-rec{color:#c0392b;font-size:12px;font-weight:700;animation:rzPulse 1.2s infinite;}',
     '.rec-zone .rz-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap;}',
     '.rec-zone .rz-title{font-size:15px;font-weight:700;color:var(--c-ink,#2b2620);}',
     '.rec-zone .rz-count{font-size:12px;color:#8a7f6a;}',
@@ -3365,6 +3370,11 @@ function recZoneRenderInto(box, list) {
   box.innerHTML = h;
   box._rzClips = {};
   for (var k = 0; k < (list || []).length; k++) box._rzClips[list[k].id] = list[k];
+  var tgC = document.querySelector('#bzRecToggle .rz-toggle-count');
+  if (tgC) {
+    if ((list || []).length) { tgC.textContent = list.length; tgC.style.display = ''; }
+    else tgC.style.display = 'none';
+  }
   var pend = (list || []).filter(function(c) {
     return c && c.transcript && !(c.transcript.models && c.transcript.models.llm) && !c._mdChecked;
   });
@@ -3381,11 +3391,25 @@ function renderRecZone() {
   if (!k) return Promise.resolve(false);
   return recAudioList(k).then(function(list) {
     recZoneRenderInto(zone, list);
-    zone.style.display = '';
+    var tg = document.getElementById('bzRecToggle');
+    if (tg) tg.style.display = '';
+    recZoneApplyOpen();
     return true;
   }).catch(function() { return false; });
 }
 var _rzRec = null, _rzT0 = 0, _rzTimer = null, _rzExpectStop = false, _rzGuard = null;
+var _rzOpen = false;
+function recZoneApplyOpen() {
+  var zone = document.getElementById('bzRecZone');
+  var tg = document.getElementById('bzRecToggle');
+  if (zone) zone.style.display = _rzOpen ? '' : 'none';
+  if (tg) tg.classList.toggle('open', _rzOpen);
+}
+function recZoneToggle() { _rzOpen = !_rzOpen; recZoneApplyOpen(); }
+function recZoneRecInd(show) {
+  var el = document.querySelector('#bzRecToggle .rz-toggle-rec');
+  if (el) el.style.display = show ? '' : 'none';
+}
 function recZoneResetBtn() {
   var zone = document.getElementById('bzRecZone');
   _rzRec = null; _rzExpectStop = false;
@@ -3394,6 +3418,7 @@ function recZoneResetBtn() {
   var btn = zone && zone.querySelector('.rz-rec-btn');
   if (btn) { btn.textContent = '● 录音'; btn.classList.remove('recording'); }
   var tEl = zone && zone.querySelector('.rz-timer'); if (tEl) tEl.textContent = '';
+  recZoneRecInd(false);
 }
 function recZoneRecord(btn) {
   var zone = document.getElementById('bzRecZone');
@@ -3425,6 +3450,7 @@ function recZoneRecord(btn) {
       clearInterval(_rzTimer); _rzTimer = null;
       _rzRec = null;
       btn.textContent = '● 录音'; btn.classList.remove('recording');
+      recZoneRecInd(false);
       var tEl = zone.querySelector('.rz-timer'); if (tEl) tEl.textContent = '';
       if (!chunks.length) {
         if (interrupted) recStatusShow(zone, '⚠ 录音中断：未录到内容', true);
@@ -3475,6 +3501,7 @@ function recZoneRecord(btn) {
     });
     recStatusShow(zone, '🎙 录音设备：' + mic.label + (mic.locked ? '（已锁定内置）' : '（⚠ 未锁定内置麦克风）'), !mic.locked);
     btn.textContent = '■ 停止'; btn.classList.add('recording');
+    recZoneRecInd(true);
     var timerEl = zone.querySelector('.rz-timer');
     _rzTimer = setInterval(function() {
       if (!_rzRec || _rzRec.state !== 'recording') { if (!_rzExpectStop) finalize(true); return; }
@@ -6539,6 +6566,9 @@ function cmpSetState(entries) {
     renderRecZone: renderRecZone,
     recZoneRecord: recZoneRecord,
     recZoneResetBtn: recZoneResetBtn,
+    recZoneToggle: recZoneToggle,
+    recZoneApplyOpen: recZoneApplyOpen,
+    recZoneRecInd: recZoneRecInd,
     recAudioResetBtn: recAudioResetBtn,
     _rzDebug: function(op, v) {
       if (op === 'get') return { rec: _rzRec, expect: _rzExpectStop };

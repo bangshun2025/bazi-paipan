@@ -5112,6 +5112,41 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.117.0 录音AI区收起图标(RZ) =====
+  (function () {
+    tests.push({ section: '录音AI区收起图标(v0.117.0 RZ)' });
+    var RZ = window.RENDER;
+    var zone = document.getElementById('bzRecZone');
+    var tg = document.getElementById('bzRecToggle');
+    if (!RZ || !zone || !tg || typeof RZ.recZoneRenderInto !== 'function' || typeof RZ.recZoneToggle !== 'function' || typeof RZ.recZoneApplyOpen !== 'function' || typeof RZ.recZoneRecInd !== 'function') {
+      tests.push(fail('RZ 前置: 图标/区域/接口挂载', '缺失'));
+      return;
+    }
+    try {
+      RZ.recZoneRenderInto(zone, []);
+      RZ.recZoneApplyOpen();
+      tests.push(eq('RZ1: 默认收起（区域隐藏）', zone.style.display === 'none', true));
+      RZ.recZoneToggle();
+      tests.push(eq('RZ2: 点击展开', zone.style.display !== 'none', true));
+      tests.push(eq('RZ3: 展开含标题与录音按钮',
+        !!zone.querySelector('.rz-title') && zone.querySelector('.rz-title').textContent.indexOf('录音与 AI 交互区') >= 0 && !!zone.querySelector('.rz-rec-btn'), true));
+      RZ.recZoneToggle();
+      tests.push(eq('RZ4: 再点收起', zone.style.display === 'none', true));
+      RZ.recZoneRenderInto(zone, [{ id: 'RZx', ts: Date.now(), name: 'RZ测试录音', dur: 5 }]);
+      var cEl = tg.querySelector('.rz-toggle-count');
+      tests.push(eq('RZ5: 徽标计数=1', !!cEl && cEl.textContent === '1' && cEl.style.display !== 'none', true));
+      RZ.recZoneRenderInto(zone, []);
+      tests.push(eq('RZ6: 空列表徽标隐藏', cEl.style.display === 'none', true));
+      RZ.recZoneRecInd(true);
+      var rOn = tg.querySelector('.rz-toggle-rec').style.display !== 'none';
+      RZ.recZoneRecInd(false);
+      tests.push(eq('RZ7: 录音中指示切换', rOn && tg.querySelector('.rz-toggle-rec').style.display === 'none', true));
+    } finally {
+      zone.innerHTML = '';
+      zone.style.display = 'none';
+    }
+  })();
+
   // ===== v0.83.4 转录状态机持久化修复 + 整理 prompt 扩充 + 模型升级 =====
   (function() {
     tests.push({ section:'转录状态与整理稿质量(v0.83.4 SN16)' });
