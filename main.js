@@ -1691,7 +1691,9 @@ function captureScreenshot() {
   }
 
   function init() {
-    if (!el('bzTabBar')) return;
+    var bar = el('bzTabBar');
+    if (!bar) return;
+    bindDrag(bar);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore);
     else restore();
   }
@@ -1709,7 +1711,76 @@ function captureScreenshot() {
     el('output').innerHTML = blankHtml();
     persist();
   }
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare };
+
+  // v0.113.0 标签拖动重排：active 按引用跟随，避免换位后增量换算错位
+  function moveTab(i, j) {
+    if (i === j || i < 0 || j < 0 || i >= tabs.length || j >= tabs.length) return false;
+    var act = active >= 0 ? tabs[active] : null;
+    var moved = tabs.splice(i, 1)[0];
+    tabs.splice(j, 0, moved);
+    if (act) active = tabs.indexOf(act);
+    renderBar();
+    persist();
+    return true;
+  }
+
+  var drag = null, suppressClick = false;
+
+  // renderBar 每次 innerHTML 重画，委托必须挂在 bar 上；拖动中每轮 move 重新取节点引用
+  function bindDrag(bar) {
+    if (!bar || bar.__bzDrag) return;
+    bar.__bzDrag = true;
+    bar.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || !tabs.length) return;
+      var tabEl = e.target && e.target.closest ? e.target.closest('.bz-tab') : null;
+      if (!tabEl) return;
+      var idx = Array.prototype.indexOf.call(bar.querySelectorAll('.bz-tab'), tabEl);
+      if (idx < 0) return;
+      drag = { bar: bar, el: tabEl, idx: idx, x0: e.clientX, moved: false };
+      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      if (!drag.moved) {
+        if (Math.abs(e.clientX - drag.x0) < 5) return;
+        drag.moved = true;
+        if (drag.el) drag.el.classList.add('dragging');
+      }
+      var els = drag.bar.querySelectorAll('.bz-tab');
+      if (drag.idx >= els.length) return;
+      drag.el = els[drag.idx];
+      if (!drag.el.classList.contains('dragging')) drag.el.classList.add('dragging');
+      var target = -1;
+      for (var i = 0; i < els.length; i++) {
+        if (i === drag.idx) continue;
+        var r = els[i].getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right) { target = i; break; }
+      }
+      if (target >= 0 && target !== drag.idx && moveTab(drag.idx, target)) drag.idx = target;
+    });
+    function endDrag() {
+      if (!drag) return;
+      var wasMoved = drag.moved;
+      if (drag.el) drag.el.classList.remove('dragging');
+      drag = null;
+      if (wasMoved) {
+        suppressClick = true;
+        setTimeout(function () { suppressClick = false; }, 0);
+      }
+    }
+    bar.addEventListener('pointerup', endDrag);
+    bar.addEventListener('pointercancel', endDrag);
+    bar.addEventListener('click', function (e) {
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
+
+  function info() {
+    var titles = [], ids = [];
+    for (var i = 0; i < tabs.length; i++) { titles.push(tabs[i].title); ids.push(tabs[i].id); }
+    return { count: tabs.length, active: active, titles: titles, ids: ids };
+  }
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -8462,6 +8533,65 @@ function captureScreenshot() {
         TB.close(ci);
         return TB.info().titles.indexOf('盘面对比') < 0;
       })(), true));
+      // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
+      tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
+      var tdOrder0 = '';
+      tests.push(eq('标签:TD02 换位生效且 active 引用跟随', (function(){
+        var c0 = TB.info().count;
+        TB.newBlank(); TB.newBlank();
+        var inf = TB.info();
+        if (inf.count !== c0 + 2) return false;
+        tdOrder0 = inf.ids.join(',');
+        var id0 = inf.ids[0];
+        TB.activate(0);
+        if (!TB.moveTab(0, inf.count - 1)) return false;
+        var inf2 = TB.info();
+        return inf2.ids[inf2.ids.length - 1] === id0 && inf2.active === inf2.ids.length - 1;
+      })(), true));
+      tests.push(eq('标签:TD03 换回原位复原', (function(){
+        var inf = TB.info();
+        TB.moveTab(inf.ids.length - 1, 0);
+        var inf2 = TB.info();
+        return inf2.ids.join(',') === tdOrder0 && inf2.active === 0;
+      })(), true));
+      tests.push(eq('标签:TD04 moveTab 越界/原地返回 false', TB.moveTab(0, 99) === false && TB.moveTab(-1, 0) === false && TB.moveTab(1, 1) === false, true));
+      tests.push(eq('标签:TD05 persist 落盘顺序跟随', (function(){
+        var inf = TB.info();
+        TB.moveTab(0, inf.count - 1);
+        var raw = {};
+        try { raw = JSON.parse(localStorage.getItem('bz_tabs_v1') || '{}'); } catch (eTD) {}
+        var ok = raw.tabs && raw.tabs.length === inf.count && raw.active === inf.count - 1;
+        TB.moveTab(inf.count - 1, 0);
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TD06 合成 pointer 拖拽换位', (function(){
+        var page = document.querySelector('.page');
+        var bak = page.style.display;
+        page.style.display = '';
+        var bar = document.getElementById('bzTabBar');
+        var ok = false;
+        try {
+          var inf0 = TB.info();
+          var el0 = bar.querySelectorAll('.bz-tab')[0];
+          if (el0 && inf0.count >= 2) {
+            var r0 = el0.getBoundingClientRect();
+            var pe = function(type, x, tgt) {
+              tgt.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: r0.top + 10, button: 0, pointerId: 7 }));
+            };
+            pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
+            pe('pointermove', r0.left + 60, bar);
+            var els = bar.querySelectorAll('.bz-tab');
+            var rLast = els[els.length - 1].getBoundingClientRect();
+            pe('pointermove', rLast.left + rLast.width / 2, bar);
+            pe('pointerup', rLast.left + rLast.width / 2, bar);
+            var inf1 = TB.info();
+            ok = inf1.ids[0] !== inf0.ids[0] && inf1.ids[inf1.ids.length - 1] === inf0.ids[0];
+          }
+        } catch (eTD2) { ok = 'ERR:' + eTD2; }
+        page.style.display = bak;
+        return ok;
+      })(), true));
+      while (TB.info().count > 0) TB.close(TB.info().count - 1);
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
     } finally {
