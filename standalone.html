@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.122.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.123.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -713,6 +713,8 @@
   .liu-row .rtag { vertical-align:top; padding-top:10px; }
   .luck-row.hd .cell { background:rgba(201,169,110,.04); font-size:17px; color:var(--c-gray); }
   .cell.cc { background:rgba(200,58,58,.04); box-shadow:inset 0 0 0 1.5px rgba(200,58,58,.3); }
+  .cell.msel { background:rgba(200,58,58,.14); box-shadow:inset 0 0 0 1.5px rgba(200,58,58,.55); }
+  .liu-row .li.msel { color:var(--c-red); font-weight:700; background:rgba(200,58,58,.12); box-shadow:inset 0 0 0 1px rgba(200,58,58,.45); border-radius:3px; }
 
   /* ===== 岁流运前列 ===== */
   .luck-row .cell.pre-qy { background: rgba(0,0,0,.03); }
@@ -17384,7 +17386,32 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
+      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单）
+      if (yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
     });
+  });
+
+  // v0.123.0 多选勾选态运流区标亮恢复（勾的大运列 + 已勾流年格，重渲染后统一刷）
+  refreshMselHi(container);
+}
+
+// v0.123.0 多选勾选态在运流区的持久标亮：.msel 类，多个可同时亮（区别于单选联动 .cc/.cur）
+function refreshMselHi(container) {
+  if (!container || !container.querySelectorAll) return;
+  container.querySelectorAll('.luck-table .msel').forEach(function(c) { c.classList.remove('msel'); });
+  if (!_multiDL.on) return;
+  var cd = container._paipanData;
+  container.querySelectorAll('.luck-table').forEach(function(table) {
+    _multiDL.dys.forEach(function(i) {
+      var t = table.querySelector('[data-dy="' + i + '"]');
+      if (t) t.classList.add('msel');
+    });
+  });
+  container.querySelectorAll('.liu-row .li').forEach(function(li) {
+    var di = parseInt(li.dataset.di);
+    if (di === -1 || isNaN(di)) return;
+    var yr = liunianYearOf(cd, di, parseInt(li.dataset.li));
+    if (yr !== null && yr !== undefined && _multiDL.lns.indexOf(yr) >= 0) li.classList.add('msel');
   });
 }
 
@@ -17830,7 +17857,7 @@ function lnRecPrefix(cd, di, yr) {
   return dy.startYear + '-' + (dy.startYear + 9) + ' ' + dy.gan + dy.zhi + '，' + yr + ' ' + gzYearLabel(yr) + '年：';
 }
 
-function showLnPickMenu(container, di, yr, anchor) {
+function showLnPickMenu(container, di, yr, anchor, withRemove) {
   closeLnPickMenu();
   var cd = container._paipanData || window._paipanData;
   var gz = gzYearLabel(yr);
@@ -17861,7 +17888,7 @@ function showLnPickMenu(container, di, yr, anchor) {
   var bCancel = document.createElement('button');
   bCancel.textContent = '取消';
   bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); };
-  m.appendChild(bRm);
+  if (withRemove !== false) m.appendChild(bRm);
   m.appendChild(bNote);
   m.appendChild(bCancel);
   document.body.appendChild(m);
@@ -28933,6 +28960,55 @@ function captureScreenshot() {
       if (savedRecC === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecC);
       if (tstC.parentNode) tstC.parentNode.removeChild(tstC);
       tests.push(eq('CL 现场还原: 容器与菜单已清理', !document.getElementById('tst-cl') && !document.getElementById('bzLnMenu'), true));
+    }
+  })();
+
+  // ===== v0.123.0 多选勾选态运流区标亮 + 普通模式流年记录菜单 =====
+  (function() {
+    tests.push({ section:'多选标亮与普通记录菜单(v0.123.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.multiDLPickDy !== 'function' || typeof R.multiDLRemoveLn !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('MS 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdM = paipan('多选标亮测试', '男', 1982, 10, 18, 5, 1);
+    var tstM = document.createElement('div');
+    tstM.id = 'tst-ms';
+    tstM.style.display = 'none';
+    document.body.appendChild(tstM);
+    try {
+      tstM._paipanData = pdM;
+      R.setMultiDLState({ on: true, dys: [], lns: [], lms: [], lds: [] });
+      R.multiDLPickDy(tstM, 1, null);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS01: 勾大运1后大运格标亮(=1)', tstM.querySelectorAll('.luck-table [data-dy].msel').length, 1));
+      tests.push(eq('MS02: 勾大运1带十年流年齐亮(=10)', tstM.querySelectorAll('.liu-row .li.msel').length, 10));
+      R.multiDLPickDy(tstM, 2, null);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS03: 再勾大运2两个大运都亮(=2)', tstM.querySelectorAll('.luck-table [data-dy].msel').length, 2));
+      tests.push(eq('MS04: 两大运流年齐亮(=20)', tstM.querySelectorAll('.liu-row .li.msel').length, 20));
+      var yrRm = R.multiDLState().lns[0];
+      R.multiDLRemoveLn(tstM, yrRm);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS05: 移除流年后标亮同步减一(=19)', tstM.querySelectorAll('.liu-row .li.msel').length, 19));
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS06: 关多选标亮全清(=0)', tstM.querySelectorAll('.msel').length, 0));
+      var liN = tstM.querySelector('.liu-row .li[data-di="1"]');
+      liN.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      var menu = document.getElementById('bzLnMenu');
+      tests.push(eq('MS07: 普通模式点流年弹菜单', !!menu, true));
+      var btnTxt = menu ? [].slice.call(menu.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
+      tests.push(eq('MS08: 菜单含记录且无移除', btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
+      var bNote = [].slice.call(menu.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('记录') === 0; })[0];
+      bNote.click();
+      tests.push(eq('MS09: 点记录开记录弹窗', !!document.getElementById('bzLnNoteOverlay'), true));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnPickMenu();
+      R.closeLnNoteModal();
+      if (tstM.parentNode) tstM.parentNode.removeChild(tstM);
+      tests.push(eq('MS 现场还原: 容器与弹层已清理', !document.getElementById('tst-ms') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
     }
   })();
 

@@ -4293,7 +4293,32 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
+      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单）
+      if (yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
     });
+  });
+
+  // v0.123.0 多选勾选态运流区标亮恢复（勾的大运列 + 已勾流年格，重渲染后统一刷）
+  refreshMselHi(container);
+}
+
+// v0.123.0 多选勾选态在运流区的持久标亮：.msel 类，多个可同时亮（区别于单选联动 .cc/.cur）
+function refreshMselHi(container) {
+  if (!container || !container.querySelectorAll) return;
+  container.querySelectorAll('.luck-table .msel').forEach(function(c) { c.classList.remove('msel'); });
+  if (!_multiDL.on) return;
+  var cd = container._paipanData;
+  container.querySelectorAll('.luck-table').forEach(function(table) {
+    _multiDL.dys.forEach(function(i) {
+      var t = table.querySelector('[data-dy="' + i + '"]');
+      if (t) t.classList.add('msel');
+    });
+  });
+  container.querySelectorAll('.liu-row .li').forEach(function(li) {
+    var di = parseInt(li.dataset.di);
+    if (di === -1 || isNaN(di)) return;
+    var yr = liunianYearOf(cd, di, parseInt(li.dataset.li));
+    if (yr !== null && yr !== undefined && _multiDL.lns.indexOf(yr) >= 0) li.classList.add('msel');
   });
 }
 
@@ -4739,7 +4764,7 @@ function lnRecPrefix(cd, di, yr) {
   return dy.startYear + '-' + (dy.startYear + 9) + ' ' + dy.gan + dy.zhi + '，' + yr + ' ' + gzYearLabel(yr) + '年：';
 }
 
-function showLnPickMenu(container, di, yr, anchor) {
+function showLnPickMenu(container, di, yr, anchor, withRemove) {
   closeLnPickMenu();
   var cd = container._paipanData || window._paipanData;
   var gz = gzYearLabel(yr);
@@ -4770,7 +4795,7 @@ function showLnPickMenu(container, di, yr, anchor) {
   var bCancel = document.createElement('button');
   bCancel.textContent = '取消';
   bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); };
-  m.appendChild(bRm);
+  if (withRemove !== false) m.appendChild(bRm);
   m.appendChild(bNote);
   m.appendChild(bCancel);
   document.body.appendChild(m);

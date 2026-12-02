@@ -6328,6 +6328,55 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.123.0 多选勾选态运流区标亮 + 普通模式流年记录菜单 =====
+  (function() {
+    tests.push({ section:'多选标亮与普通记录菜单(v0.123.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.multiDLPickDy !== 'function' || typeof R.multiDLRemoveLn !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('MS 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdM = paipan('多选标亮测试', '男', 1982, 10, 18, 5, 1);
+    var tstM = document.createElement('div');
+    tstM.id = 'tst-ms';
+    tstM.style.display = 'none';
+    document.body.appendChild(tstM);
+    try {
+      tstM._paipanData = pdM;
+      R.setMultiDLState({ on: true, dys: [], lns: [], lms: [], lds: [] });
+      R.multiDLPickDy(tstM, 1, null);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS01: 勾大运1后大运格标亮(=1)', tstM.querySelectorAll('.luck-table [data-dy].msel').length, 1));
+      tests.push(eq('MS02: 勾大运1带十年流年齐亮(=10)', tstM.querySelectorAll('.liu-row .li.msel').length, 10));
+      R.multiDLPickDy(tstM, 2, null);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS03: 再勾大运2两个大运都亮(=2)', tstM.querySelectorAll('.luck-table [data-dy].msel').length, 2));
+      tests.push(eq('MS04: 两大运流年齐亮(=20)', tstM.querySelectorAll('.liu-row .li.msel').length, 20));
+      var yrRm = R.multiDLState().lns[0];
+      R.multiDLRemoveLn(tstM, yrRm);
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS05: 移除流年后标亮同步减一(=19)', tstM.querySelectorAll('.liu-row .li.msel').length, 19));
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.renderChart(pdM, undefined, 'tst-ms');
+      tests.push(eq('MS06: 关多选标亮全清(=0)', tstM.querySelectorAll('.msel').length, 0));
+      var liN = tstM.querySelector('.liu-row .li[data-di="1"]');
+      liN.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      var menu = document.getElementById('bzLnMenu');
+      tests.push(eq('MS07: 普通模式点流年弹菜单', !!menu, true));
+      var btnTxt = menu ? [].slice.call(menu.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
+      tests.push(eq('MS08: 菜单含记录且无移除', btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
+      var bNote = [].slice.call(menu.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('记录') === 0; })[0];
+      bNote.click();
+      tests.push(eq('MS09: 点记录开记录弹窗', !!document.getElementById('bzLnNoteOverlay'), true));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnPickMenu();
+      R.closeLnNoteModal();
+      if (tstM.parentNode) tstM.parentNode.removeChild(tstM);
+      tests.push(eq('MS 现场还原: 容器与弹层已清理', !document.getElementById('tst-ms') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
+    }
+  })();
+
   // ===== v0.63.0 多选流月/流日（层级关联：流日∈流月∈流年∈大运） =====
   (function() {
     tests.push({ section:'多选流月流日(v0.63.0)' });
