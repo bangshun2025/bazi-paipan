@@ -1217,13 +1217,18 @@
   .bz-pv-wrap .bz-pv-mask { display:none; position:absolute; inset:0; align-items:center; justify-content:center; background:var(--c-paper); border:1px solid var(--c-line); border-radius:2px; pointer-events:none; z-index:5; font-size:13px; font-family:var(--font-display); color:var(--c-ink); letter-spacing:.15em; }
   .bz-pv-wrap.pv-on .bz-pv-mask { display:flex; }
   .bz-pv-wrap.pv-on input:focus ~ .bz-pv-mask { display:none; }
-  /* ===== v0.107.0 盘面标签页 ===== */
-  #bzTabBar { display:none; flex-wrap:wrap; gap:6px; padding:10px 16px 0; max-width:1680px; margin:0 auto; width:100%; box-sizing:border-box; }
-  .bz-tab { display:inline-flex; align-items:center; gap:6px; padding:5px 8px 5px 12px; background:var(--c-paper); border:1px solid var(--c-line); border-radius:6px; cursor:pointer; font-size:12.5px; color:var(--c-ink); max-width:200px; user-select:none; }
-  .bz-tab.on { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
+  /* v0.110.0 盘面标签页条（Chrome 浏览器式：宽标签贴顶、激活同纸融合、右端加号；关闭钮命中区仍≤16px） */
+  #bzTabBar { display:none; align-items:flex-end; gap:1px; padding:2px 14px 0; max-width:1680px; margin:0 auto; width:100%; box-sizing:border-box; }
+  .bz-tab { display:inline-flex; align-items:center; gap:6px; flex:0 1 190px; min-width:88px; height:30px; padding:0 8px 0 12px; border-radius:8px 8px 0 0; background:transparent; cursor:pointer; font-size:12.5px; color:var(--c-ink); user-select:none; box-sizing:border-box; }
+  .bz-tab:hover { background:rgba(0,0,0,.05); }
+  .bz-tab.on { background:var(--c-paper); }
   .bz-tab-t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
-  .bz-tab-x { opacity:.55; font-size:14px; line-height:1; padding:0 3px; border-radius:3px; }
+  .bz-tab-x { width:14px; height:14px; display:inline-flex; align-items:center; justify-content:center; font-size:11px; line-height:1; border-radius:3px; opacity:0; transition:opacity .12s; }
+  .bz-tab:hover .bz-tab-x, .bz-tab.on .bz-tab-x { opacity:.55; }
   .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
+  .bz-tab-new { flex:0 0 26px; width:26px; height:26px; margin:0 0 2px 4px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font-size:15px; color:var(--c-gray); cursor:pointer; user-select:none; }
+  .bz-tab-new:hover { background:rgba(0,0,0,.06); }
+    .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
   .bz-tab.on .bz-tab-x:hover { background:rgba(255,255,255,.2); }
 </style>
   <!-- v0.25.0 Supabase 账号功能：supabase-js v2（本地化，摆脱 CDN 依赖） -->
