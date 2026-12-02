@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.107.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.108.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1317,6 +1317,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   <!-- ===== 输入表单 ===== -->
   <div class="input-section">
     <div class="input-row main-row">
+      <button class="btn-ai" onclick="APP.showAiInput()">AI 录入</button>
       <input type="text" id="inName" value="邦顺" placeholder="姓名" title="姓名" style="width:88px;">
       <select id="inGender" title="性别"><option value="男" selected>男</option><option value="女">女</option></select>
       <span id="inGender2Group" style="display:none;"><label for="inGender2">老二</label><select id="inGender2"><option value="男">男</option><option value="女" selected>女</option></select></span>
@@ -1343,14 +1344,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         <span id="liveSolar" style="font-size:11px;color:var(--c-gray);margin:0 6px;white-space:nowrap;font-family:var(--font-display);"></span>
       </span>
       <button class="btn btn-paipan" onclick="APP.doPaipan()">排 盘</button>
-      <span class="row-spacer"></span>
-      <button class="btn-ai" onclick="APP.showAiInput()">AI 录入</button>
-      <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" title="隐藏姓名等隐私信息">隐私</button>
       <button class="btn" onclick="ARCHIVE.openArchivePanel()">档案</button>
+      <span class="row-spacer"></span>
+      <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" title="隐藏姓名等隐私信息">隐私</button>
       <button class="btn-more" id="btnMoreFields" onclick="toggleMoreFields()">更多 ▾</button>
       <div class="menu-wrap">
         <button class="btn-menu" id="btnMoreMenu" title="更多功能" onclick="toggleMoreMenu(event)">⋯</button>
         <div class="menu-pop" id="moreMenu" style="display:none;">
+          <button onclick="if (window.RENDER_AI && RENDER_AI.aiOpenSettings) { RENDER_AI.aiOpenSettings(); } closeMoreMenu();">⚙ AI 设置</button>
           <button id="btnMyRecords" onclick="window.RECORDS.openRecordsPanel(); closeMoreMenu();">我的排盘</button>
           <button onclick="APP.showGenLib(); closeMoreMenu();" title="造盘结果都存在这里，不进档案">示例盘<span class="gen-lib-num" id="genLibNum"></span></button>
           <button onclick="ARCHIVE.showTrash(); closeMoreMenu();">回收站</button>
@@ -1368,7 +1369,6 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         <button class="btn" id="btnScreenshot" onclick="bzChartOp('截图', APP.captureScreenshot)" title="把当前盘面截成图片">截图</button>
         <button class="btn" id="btnCopyChart" onclick="bzChartOp('复制盘面', RENDER.copyChartForAi)" title="复制盘面文字（给 AI 用）">复制盘面</button>
         <button class="btn" id="btnSaveCloud" onclick="bzChartOp('保存云端', function(){ window.RECORDS.saveCurrentPaipan(); })" title="保存这次排盘到云端记录">保存云端</button>
-        <button class="btn" id="btnMultiDL" onclick="bzChartOp('多选', RENDER.toggleMultiDL)" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button>
       </span>
     </div>
   </div>
@@ -14172,7 +14172,7 @@ function renderChart(data, twin, targetId, opts) {
   const topBarHtml = opts.noTopBar ? '' : `
     <div class="top-bar">
       <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${bzMetaDate(y,m,d,h,mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
-      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button><button class="btn-simple ai-set-trigger" onclick="RENDER_AI.aiOpenSettings()" title="AI 设置（全局）：接口、模型选择、参考文件夹">⚙ AI 设置</button></div>
+      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
@@ -16761,7 +16761,7 @@ var CN_MONTHS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', 
 function cnMonthLabel(index) { return CN_MONTHS[index] + '月'; }
 
 function flowControlsHTML() {
-  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
+  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><button type="button" class="btn-simple" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
 }
 
 function setFlowNewCal(checked) {
