@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.119.5 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.120.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1227,6 +1227,7 @@
   .cmp-card.sec-sanyuan-off tr[data-sec~="sanyuan"], .cmp-card.sec-sanyuan-off tr.gz-tags-sy { display:none !important; }
   .cmp-card.sec-yunliu-off .luck-section, .cmp-card.sec-yunliu-off .luck-head { display:none !important; }
   .cmp-card.sec-jieqi-off .jieqi-section { display:none !important; }
+  #output.sec-gongwei-off tr.gz-tags, #output.sec-gongwei-off tr.gz-tags-sy { display:none !important; }
   #output.sec-cangqi-off tr[data-sec~="cangqi"] { display:none !important; }
   #output.sec-yunxiang-off .col-dy, #output.sec-yunxiang-off .col-dy2, #output.sec-yunxiang-off .col-ln { display:none !important; }
   #output.sec-yunliu-off .luck-section, #output.sec-yunliu-off .luck-head { display:none !important; }
@@ -13501,8 +13502,8 @@ function setSecVisible(k, v) {
 }
 
 // ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
-var CHART_SEC_DEFS = [['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
-var _chartSecs = { cangqi: true, yunxiang: true, yunliu: true };
+var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
+var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true };
 
 function applyChartSecs() {
   var out = document.getElementById('output');
@@ -26379,9 +26380,19 @@ function captureScreenshot() {
     var mPop = document.querySelector('#output .cmp-level-pop');
     tests.push(eq('主页简分面板打开', mPop && mPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     var mSecCks = [].slice.call(mPop.querySelectorAll('input[data-csec]'));
-    tests.push(eq('主页面板区块三勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'cangqi,yunxiang,yunliu'));
-    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '111'));
+    tests.push(eq('主页面板区块四勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu'));
+    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111'));
     tests.push(eq('主页output无off类', document.getElementById('output').className.indexOf('sec-') < 0 ? 'Y' : 'N', 'Y'));
+    var gwRow0 = document.createElement('tr');
+    gwRow0.className = 'gz-tags';
+    gwRow0.innerHTML = '<td class="rl">命宫</td><td>父</td><td>兄</td><td>命</td><td>子</td>';
+    var gwHost0 = document.querySelector('#output table.chart tbody');
+    if (gwHost0) gwHost0.insertBefore(gwRow0, gwHost0.firstChild);
+    mPop.querySelector('input[data-csec="gongwei"]').click();
+    tests.push(eq('勾宫位区后宫位标签行隐藏', gwRow0 && getComputedStyle(gwRow0).display === 'none' ? 'Y' : 'N', 'Y'));
+    mPop.querySelector('input[data-csec="gongwei"]').click();
+    tests.push(eq('取消宫位区后标签行恢复', gwRow0 && getComputedStyle(gwRow0).display !== 'none' ? 'Y' : 'N', 'Y'));
+    if (gwRow0.parentNode) gwRow0.parentNode.removeChild(gwRow0);
     var cmpCls0 = document.querySelector('.cmp-card').className;
     mPop.querySelector('input[data-csec="cangqi"]').click();
     tests.push(eq('勾藏干区后四柱藏气行隐藏', (function(){ var r=document.querySelector('#output tr.rh[data-sec~="cangqi"]'); return r && getComputedStyle(r).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
@@ -26400,7 +26411,7 @@ function captureScreenshot() {
     tests.push(eq('勾运流区后起运行隐藏', (function(){ var h0=document.querySelector('#output .luck-head'); return h0 && getComputedStyle(h0).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
     mPop.querySelector('input[data-csec="yunliu"]').click();
     tests.push(eq('取消运流区后luck区恢复', (function(){ var s0=document.querySelector('#output .luck-section'); return s0 && getComputedStyle(s0).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
-    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '3'));
+    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '4'));
     document.body.click();
     tests.push(eq('点面板外关闭面板', lvPop.classList.contains('open') ? 'N' : 'Y', 'Y'));
     tests.push(eq('缩放滑条存在', document.getElementById('cmpZoom') ? 'Y' : 'N', 'Y'));

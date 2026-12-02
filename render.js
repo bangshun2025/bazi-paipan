@@ -450,8 +450,8 @@ function setSecVisible(k, v) {
 }
 
 // ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
-var CHART_SEC_DEFS = [['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
-var _chartSecs = { cangqi: true, yunxiang: true, yunliu: true };
+var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
+var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true };
 
 function applyChartSecs() {
   var out = document.getElementById('output');

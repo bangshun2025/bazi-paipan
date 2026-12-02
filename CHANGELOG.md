@@ -39,6 +39,14 @@
 
 **luck-moved 不动**：上下布局无左右分区概念，若需调盘面/运流高度待邦顺裁决。
 
+## 简分面板新增宫位区勾选（v0.120.0，2026-12-02）
+
+简分面板区块勾选在藏干区前新增「宫位区」（默认勾）：取消勾选隐藏 `#output` 内全部宫位标签行（四柱区 `.gz-tags` + 三垣区 `.gz-tags-sy`，含 updateGongWeiTags 动态重建的行——CSS 类选择器对重建行持续生效），勾回恢复。
+
+- `CHART_SEC_DEFS` 头插 `['gongwei','宫位区']`，`_chartSecs` 加 `gongwei: true`；面板勾选序与 `applyChartSecs()` 均由 DEFS 驱动，一处改动全链生效
+- CSS 新增 `#output.sec-gongwei-off tr.gz-tags, #output.sec-gongwei-off tr.gz-tags-sy { display:none !important; }`（三 HTML 同步）
+- 断言：CS 三勾序→四勾序（gongwei,cangqi,yunxiang,yunliu）、默认全勾 1111、合成 gz-tags 行验隐/显、区块段保持 4；回归 2279 全绿（2277+2 对账）
+
 ## 简分面板区块勾选：藏干区/运流项/运流区（v0.116.0，2026-12-02）
 
 简分面板新增三个区块勾选（默认全勾），控制首页单人盘整块显隐——藏干区管藏干行、运流项管时柱右侧大运/流年列、运流区管右方大运流年区。
