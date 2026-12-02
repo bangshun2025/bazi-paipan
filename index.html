@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.118.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.119.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -506,6 +506,9 @@
   .bz-twin-card .bz-sanyuan-area { margin-top: 0.75em; }
 
   .btn-simple { font-family:var(--font-display); font-size:13px; padding:4px 10px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); color:var(--c-ink); cursor:pointer; white-space:nowrap; margin-left:8px; letter-spacing:.08em; }
+  .cz-zoom-wrap { display:inline-flex; align-items:center; gap:5px; margin-left:8px; vertical-align:middle; }
+  .cz-zoom-slider { width:86px; height:4px; accent-color:var(--c-earth); cursor:pointer; }
+  .cz-zoom-val { font-size:11px; min-width:30px; color:var(--c-gray); text-align:right; letter-spacing:.02em; }
   .btn-simple.active { background:var(--c-ink); color:var(--c-paper); }
   @media (max-width:1080px) { body.bz-ag-push { padding-right:10px; } body.bz-ag-push .ai-overlay, body.bz-ag-push .xy-settings-overlay, body.bz-ag-push .archive-overlay, body.bz-ag-push .chartmd-overlay, body.bz-ag-push .edit-overlay, body.bz-ag-push .gz-settings-overlay, body.bz-ag-push .gz-edit-overlay, body.bz-ag-push .cmp-overlay, body.bz-ag-push #authOverlay, body.bz-ag-push #recordsOverlay, body.bz-ag-push #recordDetailOverlay { width:100% !important; } }
   .agent-trigger { display:inline-flex; align-items:center; gap:6px; padding:4px 12px 4px 9px; border-radius:999px; background:#fff; border:1px solid var(--c-line); color:var(--c-ink); font-size:12.5px; letter-spacing:.04em; line-height:1.5; cursor:pointer; white-space:nowrap; margin-left:8px; transition:border-color .18s,box-shadow .18s,transform .12s,background .18s,color .18s; }
@@ -14220,7 +14223,7 @@ function renderChart(data, twin, targetId, opts) {
   const topBarHtml = opts.noTopBar ? '' : `
     <div class="top-bar">
       <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${bzMetaDate(y,m,d,h,mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
-      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><button class="btn-simple cz-zoom-trigger" onclick="CHARTZOOM.cycle()" title="盘面缩放：100% → 85% → 70% 循环">缩放</button><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
+      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><span class="cz-zoom-wrap" title="拖动即时缩放盘面（50%~100%）"><input type="range" class="cz-zoom-slider" min="50" max="100" step="1" value="100" oninput="CHARTZOOM.set(this.value)"><span class="cz-zoom-val">100%</span></span><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
@@ -24154,17 +24157,24 @@ function captureScreenshot() {
   window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab };
 })();
 
-// ===== v0.114.0 盘面缩放/一屏适应（CSS zoom 作用于 #output；fit 只约束顶栏+七柱+运流，不含录音 AI 区）=====
+// ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；一屏 fit 只约束顶栏+七柱+运流，不含录音 AI 区）=====
 (function () {
-  var STEPS = [1, 0.85, 0.7];
-  var zi = 0, fitMode = false;
+  var MIN = 0.5, fitMode = false;
 
   function outEl() { return document.getElementById('output'); }
 
-  function updateBtn() {
-    var zb = document.querySelector('.cz-zoom-trigger');
-    var wantZ = STEPS[zi] === 1 ? '缩放' : '缩放 ' + Math.round(STEPS[zi] * 100) + '%';
-    if (zb && zb.textContent !== wantZ) zb.textContent = wantZ;
+  function zoomVal() {
+    var out = outEl();
+    var zs = out ? out.style.zoom : '';
+    return zs === '' ? 1 : (parseFloat(zs) || 1);
+  }
+
+  function syncZoomUI() {
+    var pv = String(Math.round(zoomVal() * 100));
+    var sl = document.querySelector('.cz-zoom-slider');
+    if (sl && sl.value !== pv) sl.value = pv;
+    var zv = document.querySelector('.cz-zoom-val');
+    if (zv && zv.textContent !== pv + '%') zv.textContent = pv + '%';
     var fb = document.querySelector('.cz-fit-trigger');
     if (fb && fb.classList.contains('active') !== fitMode) fb.classList.toggle('active', fitMode);
   }
@@ -24172,13 +24182,13 @@ function captureScreenshot() {
   function apply(z) {
     var out = outEl();
     if (out) out.style.zoom = (z === 1 ? '' : String(z));
-    updateBtn();
+    syncZoomUI();
   }
 
-  function cycle() {
+  function set(v) {
+    var z = Math.min(1, Math.max(MIN, (parseFloat(v) || 100) / 100));
     fitMode = false;
-    zi = (zi + 1) % STEPS.length;
-    apply(STEPS[zi]);
+    apply(z);
   }
 
   function contentH(out) {
@@ -24203,7 +24213,7 @@ function captureScreenshot() {
   }
 
   function fit() {
-    if (fitMode) { fitMode = false; zi = 0; apply(1); return true; }
+    if (fitMode) { fitMode = false; apply(1); return true; }
     var z = calcFit();
     if (!z) return false;
     fitMode = true;
@@ -24214,25 +24224,25 @@ function captureScreenshot() {
   function state() {
     var out = outEl();
     var zs = out ? out.style.zoom : '';
-    return { zi: zi, fitMode: fitMode, zoom: zs === '' ? 1 : parseFloat(zs), zoomStr: zs };
+    return { fitMode: fitMode, zoom: zs === '' ? 1 : parseFloat(zs), zoomStr: zs };
   }
 
-  // 渲染路径（renderChart/twin/标签切换）都会重建顶栏按钮，用 observer 兜住文案与 active 态；
-  // updateBtn 值不同才写 DOM，避免 self-mutation 死循环
+  // 渲染路径（renderChart/twin/标签切换）都会重建顶栏滑条，用 observer 兜滑条值/百分比文案/active 态；
+  // 值不同才写 DOM，避免 self-mutation 死循环
   function armObserver() {
     var out = outEl();
     if (!out || !window.MutationObserver) return;
-    new MutationObserver(function () { updateBtn(); }).observe(out, { childList: true, subtree: true });
+    new MutationObserver(function () { syncZoomUI(); }).observe(out, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { updateBtn(); armObserver(); });
+    document.addEventListener('DOMContentLoaded', function () { syncZoomUI(); armObserver(); });
   } else {
-    updateBtn();
+    syncZoomUI();
     armObserver();
   }
 
-  window.CHARTZOOM = { cycle: cycle, fit: fit, calcFit: calcFit, state: state, sync: updateBtn };
+  window.CHARTZOOM = { set: set, fit: fit, calcFit: calcFit, state: state, sync: syncZoomUI };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -31192,46 +31202,65 @@ function captureScreenshot() {
       RENDER.setRowVisible('zaicikong', false);
     }
 
-    // ============ v0.114.0 盘面缩放/一屏适应断言（ZO01-ZO06） ============
+    // ============ v0.119.0 盘面缩放滑条断言（ZO01-ZO08） ============
     try {
       var CZ = window.CHARTZOOM;
-      tests.push(eq('缩放:ZO01 接口挂载', !!CZ && typeof CZ.cycle === 'function' && typeof CZ.fit === 'function' && typeof CZ.calcFit === 'function' && typeof CZ.state === 'function' && typeof CZ.sync === 'function', true));
-      tests.push(eq('缩放:ZO02 cycle 三档循环 1→85→70→1', (function () {
-        var s0 = CZ.state().zoom;
-        CZ.cycle(); var z1 = CZ.state().zoom;
-        CZ.cycle(); var z2 = CZ.state().zoom;
-        CZ.cycle(); var z3 = CZ.state().zoom;
-        return s0 === 1 && z1 === 0.85 && z2 === 0.7 && z3 === 1;
+      tests.push(eq('缩放:ZO01 接口挂载', !!CZ && typeof CZ.set === 'function' && typeof CZ.fit === 'function' && typeof CZ.calcFit === 'function' && typeof CZ.state === 'function' && typeof CZ.sync === 'function', true));
+      tests.push(eq('缩放:ZO02 滑条渲染且 50~100 初始 100', (function () {
+        var sl = document.querySelector('.cz-zoom-slider');
+        if (!sl) return 'no slider';
+        var zv = document.querySelector('.cz-zoom-val');
+        return sl.min === '50' && sl.max === '100' && sl.step === '1' && sl.value === '100' && !!zv && zv.textContent === '100%';
       })(), true));
-      tests.push(eq('缩放:ZO03 缩放按钮文案随档更新', (function () {
-        CZ.cycle();
-        var zb = document.querySelector('.cz-zoom-trigger');
-        var t = zb ? zb.textContent : '';
-        var zApplied = CZ.state().zoom;
-        CZ.cycle(); CZ.cycle();
-        return zApplied === 0.85 && t.indexOf('85') >= 0;
+      tests.push(eq('缩放:ZO03 set 即时缩放且滑条文案同步', (function () {
+        CZ.set(85);
+        var s = CZ.state();
+        var sl = document.querySelector('.cz-zoom-slider');
+        var zv = document.querySelector('.cz-zoom-val');
+        var ok = s.zoom === 0.85 && s.zoomStr === '0.85' && sl.value === '85' && zv.textContent === '85%';
+        CZ.set(100);
+        var s2 = CZ.state();
+        return ok && s2.zoom === 1 && s2.zoomStr === '' && zv.textContent === '100%';
       })(), true));
-      tests.push(eq('缩放:ZO04 一屏 fit 生效且再点复位', (function () {
+      tests.push(eq('缩放:ZO04 滑条 input 事件即时缩放', (function () {
+        var sl = document.querySelector('.cz-zoom-slider');
+        sl.value = '72';
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        var s = CZ.state();
+        var ok = s.zoom === 0.72 && s.fitMode === false && sl.value === '72';
+        sl.value = '100';
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        return ok && CZ.state().zoom === 1;
+      })(), true));
+      tests.push(eq('缩放:ZO05 set 边界夹紧 50~100', (function () {
+        CZ.set(30); var lo = CZ.state().zoom;
+        CZ.set(130); var hi = CZ.state().zoom;
+        CZ.set(100);
+        return lo === 0.5 && hi === 1;
+      })(), true));
+      tests.push(eq('缩放:ZO06 一屏 fit 生效滑条同步且再点复位', (function () {
         var z = CZ.calcFit();
         if (!(z >= 0.4 && z <= 1)) return 'calcFit 越界:' + z;
         var okFit = CZ.fit();
         var s = CZ.state();
+        var sl = document.querySelector('.cz-zoom-slider');
         var appliedOk = z === 1 ? (s.zoom === 1 && s.zoomStr === '') : (Math.abs(s.zoom - z) < 1e-4 && s.zoomStr !== '');
+        var sliderOk = z === 1 ? true : Math.abs(parseFloat(sl.value) - Math.max(50, Math.min(100, Math.round(z * 100)))) <= 1;
         var ok2 = CZ.fit();
         var s2 = CZ.state();
-        if (!(okFit === true && s.fitMode === true && appliedOk && ok2 === true && s2.fitMode === false && s2.zoom === 1 && s2.zoomStr === '')) return 'diag z=' + z + ' s=' + JSON.stringify(s) + ' okFit=' + okFit + ' ok2=' + ok2;
+        if (!(okFit === true && s.fitMode === true && appliedOk && sliderOk && ok2 === true && s2.fitMode === false && s2.zoom === 1 && s2.zoomStr === '' && sl.value === '100')) return 'diag z=' + z + ' s=' + JSON.stringify(s) + ' sl=' + sl.value + ' okFit=' + okFit + ' ok2=' + ok2;
         return true;
       })(), true));
-      tests.push(eq('缩放:ZO05 zoom 态不改盘面内容', (function () {
+      tests.push(eq('缩放:ZO07 zoom 态不改盘面内容', (function () {
         var cw = document.querySelector('#output .chart-wrap');
         if (!cw) return 'no chart-wrap';
         var len0 = cw.innerHTML.length;
-        CZ.cycle();
+        CZ.set(85);
         var len1 = cw.innerHTML.length;
-        CZ.cycle(); CZ.cycle();
+        CZ.set(50); CZ.set(100);
         return len1 === len0 && CZ.state().zoom === 1;
       })(), true));
-      tests.push(eq('缩放:ZO06 空盘面 calcFit=0 且 fit 拒绝', (function () {
+      tests.push(eq('缩放:ZO08 空盘面 calcFit=0 且 fit 拒绝', (function () {
         var out = document.getElementById('output');
         var bak = out.innerHTML;
         out.innerHTML = '';

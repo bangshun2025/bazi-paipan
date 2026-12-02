@@ -1785,17 +1785,24 @@ function captureScreenshot() {
   window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab };
 })();
 
-// ===== v0.114.0 盘面缩放/一屏适应（CSS zoom 作用于 #output；fit 只约束顶栏+七柱+运流，不含录音 AI 区）=====
+// ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；一屏 fit 只约束顶栏+七柱+运流，不含录音 AI 区）=====
 (function () {
-  var STEPS = [1, 0.85, 0.7];
-  var zi = 0, fitMode = false;
+  var MIN = 0.5, fitMode = false;
 
   function outEl() { return document.getElementById('output'); }
 
-  function updateBtn() {
-    var zb = document.querySelector('.cz-zoom-trigger');
-    var wantZ = STEPS[zi] === 1 ? '缩放' : '缩放 ' + Math.round(STEPS[zi] * 100) + '%';
-    if (zb && zb.textContent !== wantZ) zb.textContent = wantZ;
+  function zoomVal() {
+    var out = outEl();
+    var zs = out ? out.style.zoom : '';
+    return zs === '' ? 1 : (parseFloat(zs) || 1);
+  }
+
+  function syncZoomUI() {
+    var pv = String(Math.round(zoomVal() * 100));
+    var sl = document.querySelector('.cz-zoom-slider');
+    if (sl && sl.value !== pv) sl.value = pv;
+    var zv = document.querySelector('.cz-zoom-val');
+    if (zv && zv.textContent !== pv + '%') zv.textContent = pv + '%';
     var fb = document.querySelector('.cz-fit-trigger');
     if (fb && fb.classList.contains('active') !== fitMode) fb.classList.toggle('active', fitMode);
   }
@@ -1803,13 +1810,13 @@ function captureScreenshot() {
   function apply(z) {
     var out = outEl();
     if (out) out.style.zoom = (z === 1 ? '' : String(z));
-    updateBtn();
+    syncZoomUI();
   }
 
-  function cycle() {
+  function set(v) {
+    var z = Math.min(1, Math.max(MIN, (parseFloat(v) || 100) / 100));
     fitMode = false;
-    zi = (zi + 1) % STEPS.length;
-    apply(STEPS[zi]);
+    apply(z);
   }
 
   function contentH(out) {
@@ -1834,7 +1841,7 @@ function captureScreenshot() {
   }
 
   function fit() {
-    if (fitMode) { fitMode = false; zi = 0; apply(1); return true; }
+    if (fitMode) { fitMode = false; apply(1); return true; }
     var z = calcFit();
     if (!z) return false;
     fitMode = true;
@@ -1845,25 +1852,25 @@ function captureScreenshot() {
   function state() {
     var out = outEl();
     var zs = out ? out.style.zoom : '';
-    return { zi: zi, fitMode: fitMode, zoom: zs === '' ? 1 : parseFloat(zs), zoomStr: zs };
+    return { fitMode: fitMode, zoom: zs === '' ? 1 : parseFloat(zs), zoomStr: zs };
   }
 
-  // 渲染路径（renderChart/twin/标签切换）都会重建顶栏按钮，用 observer 兜住文案与 active 态；
-  // updateBtn 值不同才写 DOM，避免 self-mutation 死循环
+  // 渲染路径（renderChart/twin/标签切换）都会重建顶栏滑条，用 observer 兜滑条值/百分比文案/active 态；
+  // 值不同才写 DOM，避免 self-mutation 死循环
   function armObserver() {
     var out = outEl();
     if (!out || !window.MutationObserver) return;
-    new MutationObserver(function () { updateBtn(); }).observe(out, { childList: true, subtree: true });
+    new MutationObserver(function () { syncZoomUI(); }).observe(out, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () { updateBtn(); armObserver(); });
+    document.addEventListener('DOMContentLoaded', function () { syncZoomUI(); armObserver(); });
   } else {
-    updateBtn();
+    syncZoomUI();
     armObserver();
   }
 
-  window.CHARTZOOM = { cycle: cycle, fit: fit, calcFit: calcFit, state: state, sync: updateBtn };
+  window.CHARTZOOM = { set: set, fit: fit, calcFit: calcFit, state: state, sync: syncZoomUI };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -8823,46 +8830,65 @@ function captureScreenshot() {
       RENDER.setRowVisible('zaicikong', false);
     }
 
-    // ============ v0.114.0 盘面缩放/一屏适应断言（ZO01-ZO06） ============
+    // ============ v0.119.0 盘面缩放滑条断言（ZO01-ZO08） ============
     try {
       var CZ = window.CHARTZOOM;
-      tests.push(eq('缩放:ZO01 接口挂载', !!CZ && typeof CZ.cycle === 'function' && typeof CZ.fit === 'function' && typeof CZ.calcFit === 'function' && typeof CZ.state === 'function' && typeof CZ.sync === 'function', true));
-      tests.push(eq('缩放:ZO02 cycle 三档循环 1→85→70→1', (function () {
-        var s0 = CZ.state().zoom;
-        CZ.cycle(); var z1 = CZ.state().zoom;
-        CZ.cycle(); var z2 = CZ.state().zoom;
-        CZ.cycle(); var z3 = CZ.state().zoom;
-        return s0 === 1 && z1 === 0.85 && z2 === 0.7 && z3 === 1;
+      tests.push(eq('缩放:ZO01 接口挂载', !!CZ && typeof CZ.set === 'function' && typeof CZ.fit === 'function' && typeof CZ.calcFit === 'function' && typeof CZ.state === 'function' && typeof CZ.sync === 'function', true));
+      tests.push(eq('缩放:ZO02 滑条渲染且 50~100 初始 100', (function () {
+        var sl = document.querySelector('.cz-zoom-slider');
+        if (!sl) return 'no slider';
+        var zv = document.querySelector('.cz-zoom-val');
+        return sl.min === '50' && sl.max === '100' && sl.step === '1' && sl.value === '100' && !!zv && zv.textContent === '100%';
       })(), true));
-      tests.push(eq('缩放:ZO03 缩放按钮文案随档更新', (function () {
-        CZ.cycle();
-        var zb = document.querySelector('.cz-zoom-trigger');
-        var t = zb ? zb.textContent : '';
-        var zApplied = CZ.state().zoom;
-        CZ.cycle(); CZ.cycle();
-        return zApplied === 0.85 && t.indexOf('85') >= 0;
+      tests.push(eq('缩放:ZO03 set 即时缩放且滑条文案同步', (function () {
+        CZ.set(85);
+        var s = CZ.state();
+        var sl = document.querySelector('.cz-zoom-slider');
+        var zv = document.querySelector('.cz-zoom-val');
+        var ok = s.zoom === 0.85 && s.zoomStr === '0.85' && sl.value === '85' && zv.textContent === '85%';
+        CZ.set(100);
+        var s2 = CZ.state();
+        return ok && s2.zoom === 1 && s2.zoomStr === '' && zv.textContent === '100%';
       })(), true));
-      tests.push(eq('缩放:ZO04 一屏 fit 生效且再点复位', (function () {
+      tests.push(eq('缩放:ZO04 滑条 input 事件即时缩放', (function () {
+        var sl = document.querySelector('.cz-zoom-slider');
+        sl.value = '72';
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        var s = CZ.state();
+        var ok = s.zoom === 0.72 && s.fitMode === false && sl.value === '72';
+        sl.value = '100';
+        sl.dispatchEvent(new Event('input', { bubbles: true }));
+        return ok && CZ.state().zoom === 1;
+      })(), true));
+      tests.push(eq('缩放:ZO05 set 边界夹紧 50~100', (function () {
+        CZ.set(30); var lo = CZ.state().zoom;
+        CZ.set(130); var hi = CZ.state().zoom;
+        CZ.set(100);
+        return lo === 0.5 && hi === 1;
+      })(), true));
+      tests.push(eq('缩放:ZO06 一屏 fit 生效滑条同步且再点复位', (function () {
         var z = CZ.calcFit();
         if (!(z >= 0.4 && z <= 1)) return 'calcFit 越界:' + z;
         var okFit = CZ.fit();
         var s = CZ.state();
+        var sl = document.querySelector('.cz-zoom-slider');
         var appliedOk = z === 1 ? (s.zoom === 1 && s.zoomStr === '') : (Math.abs(s.zoom - z) < 1e-4 && s.zoomStr !== '');
+        var sliderOk = z === 1 ? true : Math.abs(parseFloat(sl.value) - Math.max(50, Math.min(100, Math.round(z * 100)))) <= 1;
         var ok2 = CZ.fit();
         var s2 = CZ.state();
-        if (!(okFit === true && s.fitMode === true && appliedOk && ok2 === true && s2.fitMode === false && s2.zoom === 1 && s2.zoomStr === '')) return 'diag z=' + z + ' s=' + JSON.stringify(s) + ' okFit=' + okFit + ' ok2=' + ok2;
+        if (!(okFit === true && s.fitMode === true && appliedOk && sliderOk && ok2 === true && s2.fitMode === false && s2.zoom === 1 && s2.zoomStr === '' && sl.value === '100')) return 'diag z=' + z + ' s=' + JSON.stringify(s) + ' sl=' + sl.value + ' okFit=' + okFit + ' ok2=' + ok2;
         return true;
       })(), true));
-      tests.push(eq('缩放:ZO05 zoom 态不改盘面内容', (function () {
+      tests.push(eq('缩放:ZO07 zoom 态不改盘面内容', (function () {
         var cw = document.querySelector('#output .chart-wrap');
         if (!cw) return 'no chart-wrap';
         var len0 = cw.innerHTML.length;
-        CZ.cycle();
+        CZ.set(85);
         var len1 = cw.innerHTML.length;
-        CZ.cycle(); CZ.cycle();
+        CZ.set(50); CZ.set(100);
         return len1 === len0 && CZ.state().zoom === 1;
       })(), true));
-      tests.push(eq('缩放:ZO06 空盘面 calcFit=0 且 fit 拒绝', (function () {
+      tests.push(eq('缩放:ZO08 空盘面 calcFit=0 且 fit 拒绝', (function () {
         var out = document.getElementById('output');
         var bak = out.innerHTML;
         out.innerHTML = '';
