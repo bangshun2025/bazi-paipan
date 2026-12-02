@@ -1556,8 +1556,16 @@ function captureScreenshot() {
       if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
       return;
     }
-    el('output').innerHTML = t.html || blankHtml();
-    if (t.form) ARCHIVE.setFormData(t.form);
+    if (!t.html && t.form) {
+      // 重启恢复的标签只有 form 没有快照（persist 不存 html）：现场重排，不再显示空白提示
+      ARCHIVE.setFormData(t.form);
+      el('output').innerHTML = '';
+      RENDER.doPaipan();
+      snapshot();
+    } else {
+      el('output').innerHTML = t.html || blankHtml();
+      if (t.form) ARCHIVE.setFormData(t.form);
+    }
     if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
   }
 
@@ -8724,6 +8732,24 @@ function captureScreenshot() {
         if (ci < 0) return true;
         TB.close(ci);
         return TB.info().titles.indexOf('盘面对比') < 0;
+      })(), true));
+      // v0.119.2 无快照有表单的标签切换自动重排（重启恢复场景）
+      tests.push(eq('标签:TB22 无快照标签切换重排不空白', (function(){
+        var c0 = TB.info().count;
+        TB.newBlank();
+        setFormData({ name: '测试丙', gender: '男', year: 2000, month: 2, day: 30, hour: 12, min: 0, calendarType: 'solar', useSolar: false });
+        TB.paipanClick();
+        var inf = TB.info();
+        if (!(inf.count === c0 + 1)) return 'diag1 count=' + inf.count + ' titles=' + JSON.stringify(inf.titles);
+        var lastIdx = inf.count - 1;
+        TB.activate(0);
+        var out0 = document.getElementById('output').innerHTML;
+        if (out0.indexOf('输入出生时间') >= 0) return 'diag2 away-blank';
+        TB.activate(lastIdx);
+        var out1 = document.getElementById('output').innerHTML;
+        var okName = document.getElementById('inName').value === '测试丙';
+        TB.close(lastIdx);
+        return (out1.indexOf('输入出生时间') < 0 && out1.length > 0) ? true : 'diag3 len=' + out1.length + ' name=' + okName + ' form=' + JSON.stringify(ARCHIVE.getFormData()).slice(0, 120);
       })(), true));
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
