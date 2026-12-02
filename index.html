@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.114.1 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.115.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -138,9 +138,9 @@
   .page { width:100%; max-width:1680px; min-height:calc(100vh - var(--bz-ag-gap) * 2); background:var(--c-paper); border:1.5px solid var(--c-line); border-radius:2px; padding:14px 16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08); }
   /* v0.111.0 盘面标签页条（Chrome式三层：浅暖灰条 / 标签 / 激活连纸断线） */
   #bzTabBar { display:none; align-items:flex-end; gap:2px; padding:6px 12px 0; margin:0 -16px; background:rgba(139,126,106,.10); border-bottom:1px solid var(--c-line); }
-  .bz-tab { position:relative; display:inline-flex; align-items:center; gap:7px; flex:0 1 220px; min-width:100px; height:34px; padding:0 10px 0 14px; border-radius:8px 8px 0 0; background:transparent; cursor:pointer; font-size:13px; color:var(--c-gray); user-select:none; box-sizing:border-box; margin-bottom:-1px; touch-action:none; }
+  .bz-tab { position:relative; display:inline-flex; align-items:center; gap:7px; flex:0 1 220px; min-width:100px; height:34px; padding:0 10px 0 14px; border-radius:8px 8px 0 0; background:transparent; cursor:grab; font-size:13px; color:var(--c-gray); user-select:none; box-sizing:border-box; margin-bottom:-1px; touch-action:none; transition:transform .12s ease, box-shadow .12s ease, opacity .12s ease; }
   .bz-tab:hover { background:rgba(139,126,106,.14); color:var(--c-ink); }
-  .bz-tab.dragging { opacity:.55; }
+  .bz-tab.dragging { opacity:.85; transform:scale(1.06) rotate(-1deg); box-shadow:0 3px 14px rgba(44,36,22,.28); background:rgba(139,126,106,.18); color:var(--c-ink); z-index:10; }
   .bz-tab.on { background:var(--c-paper); color:var(--c-ink); z-index:2; }
   .bz-tab.on::after { content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:var(--c-paper); }
   .bz-tab-t { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
@@ -24041,13 +24041,15 @@ function captureScreenshot() {
       var idx = Array.prototype.indexOf.call(bar.querySelectorAll('.bz-tab'), tabEl);
       if (idx < 0) return;
       drag = { bar: bar, el: tabEl, idx: idx, x0: e.clientX, moved: false };
-      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
     });
     bar.addEventListener('pointermove', function (e) {
       if (!drag) return;
       if (!drag.moved) {
         if (Math.abs(e.clientX - drag.x0) < 5) return;
         drag.moved = true;
+        // capture 必须等确认拖动才设：pointerdown 即 capture 会把后续 click 重定向到 bar，
+        // 标签 onclick 收不到点击（v0.114.1「拖动后其它标签点了没反应」根因）
+        try { bar.setPointerCapture(e.pointerId); } catch (err) {}
         if (drag.el) drag.el.classList.add('dragging');
       }
       var els = drag.bar.querySelectorAll('.bz-tab');
@@ -30966,13 +30968,54 @@ function captureScreenshot() {
             pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
             pe('pointermove', r0.left + 60, bar);
             var els = bar.querySelectorAll('.bz-tab');
+            var dragEl = null;
+            for (var di = 0; di < els.length; di++) if (els[di].classList.contains('dragging')) { dragEl = els[di]; break; }
+            var dragFxOk = !!dragEl && getComputedStyle(dragEl).transform !== 'none';
             var rLast = els[els.length - 1].getBoundingClientRect();
             pe('pointermove', rLast.left + rLast.width / 2, bar);
             pe('pointerup', rLast.left + rLast.width / 2, bar);
             var inf1 = TB.info();
-            ok = inf1.ids[0] !== inf0.ids[0] && inf1.ids[inf1.ids.length - 1] === inf0.ids[0];
+            ok = dragFxOk && inf1.ids[0] !== inf0.ids[0] && inf1.ids[inf1.ids.length - 1] === inf0.ids[0];
           }
         } catch (eTD2) { ok = 'ERR:' + eTD2; }
+        page.style.display = bak;
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TD07 拖动浮起样式规则存在', (function(){
+        var found = false;
+        for (var si = 0; si < document.styleSheets.length && !found; si++) {
+          var rules;
+          try { rules = document.styleSheets[si].cssRules; } catch (eSS) { continue; }
+          for (var ri = 0; ri < rules.length; ri++) {
+            if (rules[ri].selectorText === '.bz-tab.dragging' && rules[ri].cssText.indexOf('scale(1.06)') >= 0 && rules[ri].cssText.indexOf('box-shadow') >= 0) { found = true; break; }
+          }
+        }
+        return found;
+      })(), true));
+      tests.push(eq('标签:TD08 轻点不进拖动态不设capture', (function(){
+        var page = document.querySelector('.page');
+        var bak = page.style.display;
+        page.style.display = '';
+        var bar = document.getElementById('bzTabBar');
+        var ok = false;
+        try {
+          var inf0 = TB.info();
+          if (inf0.count >= 2) {
+            TB.activate(0);
+            var el0 = bar.querySelectorAll('.bz-tab')[1];
+            var r0 = el0.getBoundingClientRect();
+            var pe = function(type, x, tgt) {
+              tgt.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: r0.top + 10, button: 0, pointerId: 9 }));
+            };
+            pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
+            pe('pointermove', r0.left + 12, bar);
+            pe('pointerup', r0.left + 12, bar);
+            var leftover = bar.querySelectorAll('.bz-tab.dragging').length;
+            var hasCapture = false;
+            try { hasCapture = bar.hasPointerCapture(9); } catch (eHC) {}
+            ok = leftover === 0 && !hasCapture && TB.info().active === 0;
+          }
+        } catch (eTD8) { ok = 'ERR:' + eTD8; }
         page.style.display = bak;
         return ok;
       })(), true));

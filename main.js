@@ -1737,13 +1737,15 @@ function captureScreenshot() {
       var idx = Array.prototype.indexOf.call(bar.querySelectorAll('.bz-tab'), tabEl);
       if (idx < 0) return;
       drag = { bar: bar, el: tabEl, idx: idx, x0: e.clientX, moved: false };
-      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
     });
     bar.addEventListener('pointermove', function (e) {
       if (!drag) return;
       if (!drag.moved) {
         if (Math.abs(e.clientX - drag.x0) < 5) return;
         drag.moved = true;
+        // capture 必须等确认拖动才设：pointerdown 即 capture 会把后续 click 重定向到 bar，
+        // 标签 onclick 收不到点击（v0.114.1「拖动后其它标签点了没反应」根因）
+        try { bar.setPointerCapture(e.pointerId); } catch (err) {}
         if (drag.el) drag.el.classList.add('dragging');
       }
       var els = drag.bar.querySelectorAll('.bz-tab');
@@ -8662,13 +8664,54 @@ function captureScreenshot() {
             pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
             pe('pointermove', r0.left + 60, bar);
             var els = bar.querySelectorAll('.bz-tab');
+            var dragEl = null;
+            for (var di = 0; di < els.length; di++) if (els[di].classList.contains('dragging')) { dragEl = els[di]; break; }
+            var dragFxOk = !!dragEl && getComputedStyle(dragEl).transform !== 'none';
             var rLast = els[els.length - 1].getBoundingClientRect();
             pe('pointermove', rLast.left + rLast.width / 2, bar);
             pe('pointerup', rLast.left + rLast.width / 2, bar);
             var inf1 = TB.info();
-            ok = inf1.ids[0] !== inf0.ids[0] && inf1.ids[inf1.ids.length - 1] === inf0.ids[0];
+            ok = dragFxOk && inf1.ids[0] !== inf0.ids[0] && inf1.ids[inf1.ids.length - 1] === inf0.ids[0];
           }
         } catch (eTD2) { ok = 'ERR:' + eTD2; }
+        page.style.display = bak;
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TD07 拖动浮起样式规则存在', (function(){
+        var found = false;
+        for (var si = 0; si < document.styleSheets.length && !found; si++) {
+          var rules;
+          try { rules = document.styleSheets[si].cssRules; } catch (eSS) { continue; }
+          for (var ri = 0; ri < rules.length; ri++) {
+            if (rules[ri].selectorText === '.bz-tab.dragging' && rules[ri].cssText.indexOf('scale(1.06)') >= 0 && rules[ri].cssText.indexOf('box-shadow') >= 0) { found = true; break; }
+          }
+        }
+        return found;
+      })(), true));
+      tests.push(eq('标签:TD08 轻点不进拖动态不设capture', (function(){
+        var page = document.querySelector('.page');
+        var bak = page.style.display;
+        page.style.display = '';
+        var bar = document.getElementById('bzTabBar');
+        var ok = false;
+        try {
+          var inf0 = TB.info();
+          if (inf0.count >= 2) {
+            TB.activate(0);
+            var el0 = bar.querySelectorAll('.bz-tab')[1];
+            var r0 = el0.getBoundingClientRect();
+            var pe = function(type, x, tgt) {
+              tgt.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: r0.top + 10, button: 0, pointerId: 9 }));
+            };
+            pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
+            pe('pointermove', r0.left + 12, bar);
+            pe('pointerup', r0.left + 12, bar);
+            var leftover = bar.querySelectorAll('.bz-tab.dragging').length;
+            var hasCapture = false;
+            try { hasCapture = bar.hasPointerCapture(9); } catch (eHC) {}
+            ok = leftover === 0 && !hasCapture && TB.info().active === 0;
+          }
+        } catch (eTD8) { ok = 'ERR:' + eTD8; }
         page.style.display = bak;
         return ok;
       })(), true));
