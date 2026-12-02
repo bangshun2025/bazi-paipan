@@ -1785,17 +1785,26 @@ function captureScreenshot() {
   window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab };
 })();
 
-// ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；一屏 fit 只约束顶栏+七柱+运流，不含录音 AI 区）=====
+// ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；v0.119.1 工具栏不动，缩放以 transform:scale 涂顶栏以下子元素，width/负margin 补偿占位；一屏 fit 只算顶栏以下内容）=====
 (function () {
-  var MIN = 0.5, fitMode = false;
+  var MIN = 0.5, fitMode = false, zoomCur = 1;
 
   function outEl() { return document.getElementById('output'); }
 
-  function zoomVal() {
+  // 缩放只涂「顶栏以下的顶层子元素」：工具栏（top-bar）固定不缩放，盘面区整体缩放
+  function targets() {
     var out = outEl();
-    var zs = out ? out.style.zoom : '';
-    return zs === '' ? 1 : (parseFloat(zs) || 1);
+    if (!out) return [];
+    var arr = [], i;
+    for (i = 0; i < out.children.length; i++) {
+      var el = out.children[i];
+      if (el.classList && el.classList.contains('top-bar')) continue;
+      arr.push(el);
+    }
+    return arr;
   }
+
+  function zoomVal() { return zoomCur; }
 
   function syncZoomUI() {
     var pv = String(Math.round(zoomVal() * 100));
@@ -1808,8 +1817,28 @@ function captureScreenshot() {
   }
 
   function apply(z) {
-    var out = outEl();
-    if (out) out.style.zoom = (z === 1 ? '' : String(z));
+    zoomCur = z;
+    var els = targets(), i, el;
+    for (i = 0; i < els.length; i++) {
+      el = els[i];
+      el.style.transform = '';
+      el.style.width = '';
+      el.style.marginBottom = '';
+    }
+    if (z !== 1) {
+      for (i = 0; i < els.length; i++) {
+        el = els[i];
+        var disp = getComputedStyle(el).display;
+        var blockLike = disp === 'block' || disp === 'flex' || disp === 'grid';
+        var h = el.offsetHeight;
+        el.style.transform = 'scale(' + z + ')';
+        el.style.transformOrigin = 'top left';
+        if (blockLike) {
+          el.style.width = (100 / z) + '%';
+          el.style.marginBottom = -(h * (1 - z)) + 'px';
+        }
+      }
+    }
     syncZoomUI();
   }
 
@@ -1819,22 +1848,19 @@ function captureScreenshot() {
     apply(z);
   }
 
-  function contentH(out) {
-    var h = 0, m = 0, i;
-    var top = out.querySelector('.top-bar');
-    if (top) h = top.offsetHeight;
-    var cw = out.querySelector('.chart-wrap');
-    if (cw) m = Math.max(m, cw.offsetHeight);
-    var lcs = out.querySelectorAll('.luck-col');
-    for (i = 0; i < lcs.length; i++) m = Math.max(m, lcs[i].offsetHeight);
-    return h + m;
+  function contentH() {
+    var m = 0, i, els = targets();
+    for (i = 0; i < els.length; i++) m += els[i].getBoundingClientRect().height;
+    return m;
   }
 
   function calcFit() {
     var out = outEl();
     if (!out) return 0;
-    var avail = window.innerHeight - out.getBoundingClientRect().top - 12;
-    var ch = contentH(out);
+    var top = out.querySelector('.top-bar');
+    var topH = top ? top.offsetHeight : 0;
+    var avail = window.innerHeight - out.getBoundingClientRect().top - topH - 12;
+    var ch = contentH();
     if (!ch || avail <= 60) return 0;
     var z = avail / ch;
     return Math.max(0.4, Math.min(1, z));
@@ -1850,17 +1876,22 @@ function captureScreenshot() {
   }
 
   function state() {
-    var out = outEl();
-    var zs = out ? out.style.zoom : '';
-    return { fitMode: fitMode, zoom: zs === '' ? 1 : parseFloat(zs), zoomStr: zs };
+    return { fitMode: fitMode, zoom: zoomCur, zoomStr: zoomCur === 1 ? '' : String(zoomCur) };
   }
 
-  // 渲染路径（renderChart/twin/标签切换）都会重建顶栏滑条，用 observer 兜滑条值/百分比文案/active 态；
+  // 渲染路径（renderChart/twin/标签切换）会重建顶栏与盘面子元素，observer 兜两件事：
+  // 新滑条值/文案/active 态同步；盘面子元素是新节点时把 zoom 重涂回去。
   // 值不同才写 DOM，避免 self-mutation 死循环
   function armObserver() {
     var out = outEl();
     if (!out || !window.MutationObserver) return;
-    new MutationObserver(function () { syncZoomUI(); }).observe(out, { childList: true, subtree: true });
+    new MutationObserver(function () {
+      var els = targets(), zs = zoomCur === 1 ? '' : 'scale(' + zoomCur + ')', i;
+      for (i = 0; i < els.length; i++) {
+        if ((els[i].style.transform || '') !== zs) { apply(zoomCur); return; }
+      }
+      syncZoomUI();
+    }).observe(out, { childList: true, subtree: true });
   }
 
   if (document.readyState === 'loading') {
@@ -8896,6 +8927,23 @@ function captureScreenshot() {
         var fr = CZ.fit();
         out.innerHTML = bak;
         return z === 0 && fr === false && CZ.state().fitMode === false;
+      })(), true));
+      tests.push(eq('缩放:ZO09 工具栏不动下方界面缩放', (function () {
+        var out = document.getElementById('output');
+        var top = out.querySelector('.top-bar');
+        if (!top) return 'no top-bar';
+        var w0 = top.offsetWidth, h0 = top.offsetHeight;
+        CZ.set(80);
+        var w1 = top.offsetWidth, h1 = top.offsetHeight;
+        var els = out.children, painted = 0, i;
+        for (i = 0; i < els.length; i++) {
+          if (els[i].classList && els[i].classList.contains('top-bar')) {
+            if (els[i].style.transform) return 'top-bar has transform';
+          } else if (els[i].style.transform === 'scale(0.8)') painted++;
+        }
+        var ok = CZ.state().zoom === 0.8;
+        CZ.set(100);
+        return (w1 === w0 && h1 === h0 && painted >= 1 && ok) ? true : 'diag w=' + w0 + '/' + w1 + ' h=' + h0 + '/' + h1 + ' painted=' + painted;
       })(), true));
     } catch (eZo) {
       tests.push(eq('缩放:ZO00 测试异常', false, String(eZo)));
