@@ -1,3 +1,13 @@
+## 简分面板区块勾选：藏干区/运流项/运流区（v0.116.0，2026-12-02）
+
+简分面板新增三个区块勾选（默认全勾），控制首页单人盘整块显隐——藏干区管藏干行、运流项管时柱右侧大运/流年列、运流区管右方大运流年区。
+
+- **主盘面区块状态**：`_chartSecs { cangqi, yunxiang, yunliu }` 默认全 true；`applyChartSecs()` 给 `#output` toggle `sec-*-off` 类（renderChart 渲染尾挂载 + 勾选即时生效，刷新回默认全勾，与简分档位同不持久化口径）
+- **作用域隔离**：CSS 规则全部以 `#output` 为前缀（`#output.sec-cangqi-off tr[data-sec~="cangqi"]` 隐四柱藏气行+三垣藏气行、`#output.sec-yunxiang-off .col-dy/.col-dy2/.col-ln` 隐大运流年列、`#output.sec-yunliu-off .luck-section/.luck-head` 隐运流区）——与对比卡 `.cmp-card`、双胞胎 `.bz-twin-card` 的同名 off 类互不误伤（对比卡 `_cmpSecs`、双胞胎 `_twinSecs` 独立状态不变）
+- **面板 UI**：`levelPopHTML(withSecs)` 按面板所在容器判 `closest('#output')`——主页简分面板在行勾选下加分隔线+区块三勾（input[data-csec]，复用 clp-item 样式），对比页/双胞胎/龙凤胎面板不含区块段（对比页已有五区勾选栏）；`refreshOpenLevelPops` 同步按容器传参
+- **运流项含多选大运列**：col-dy2（多选第二根大运）一并隐藏，多选流月流日列（col-lm/col-ld，用户显式勾选的扩展列）不受影响
+- **断言 +17**：CS01~CS17（对比页面板无区块段/主页面板打开/三勾序/默认全勾/无off类/藏干区两行隐显/对比卡类名不变/运流项三处隐显/运流区两处隐显/面板刷新区块段保持），回归 2254 全绿（2237+17 对账）
+
 ## 顶栏与工具条重排：AI 录入前置、AI 设置进菜单、多选前置（v0.108.0，2026-12-02）
 
 按使用频率重排入口：AI 录入提到姓名前面，AI 设置收进「更多」菜单，多选挪到流月旁边。

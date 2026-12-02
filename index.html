@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.115.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.116.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1223,6 +1223,9 @@
   .cmp-card.sec-sanyuan-off tr[data-sec~="sanyuan"], .cmp-card.sec-sanyuan-off tr.gz-tags-sy { display:none !important; }
   .cmp-card.sec-yunliu-off .luck-section, .cmp-card.sec-yunliu-off .luck-head { display:none !important; }
   .cmp-card.sec-jieqi-off .jieqi-section { display:none !important; }
+  #output.sec-cangqi-off tr[data-sec~="cangqi"] { display:none !important; }
+  #output.sec-yunxiang-off .col-dy, #output.sec-yunxiang-off .col-dy2, #output.sec-yunxiang-off .col-ln { display:none !important; }
+  #output.sec-yunliu-off .luck-section, #output.sec-yunliu-off .luck-head { display:none !important; }
   .cmp-track { flex:1 1 auto; display:flex; flex-wrap:wrap; gap:14px; overflow-x:auto; overflow-y:auto; padding:14px 16px; align-items:flex-start; align-content:flex-start; }
   .cmp-card { flex:0 0 auto; width:calc((100% - (var(--cmp-cols,3) - 1) * 14px) / var(--cmp-cols,3)); min-width:0; overflow-x:auto; background:var(--bz-card-bg); border:1px solid var(--c-line); border-radius:4px; padding:10px 12px; box-shadow:var(--bz-card-shadow); }
   .cmp-card tr[data-sec~="cangqi"] td { height:calc(4.8em + 11px); }
@@ -13408,7 +13411,10 @@ function applyLevelRows() {
 function levelItemHTML(k) {
   return '<label class="clp-item"><input type="checkbox"' + (_levelRows[k] ? ' checked' : '') + ' onchange="RENDER.setRowVisible(\'' + k + '\', this.checked)">' + LEVEL_ROW_LABELS[k] + '</label>';
 }
-function levelPopHTML() {
+function chartSecItemHTML(k, label) {
+  return '<label class="clp-item"><input type="checkbox" data-csec="' + k + '"' + (_chartSecs[k] ? ' checked' : '') + ' onchange="RENDER.setChartSecVisible(\'' + k + '\', this.checked)">' + label + '</label>';
+}
+function levelPopHTML(withSecs) {
   var cur = matchLevelPreset();
   var h = '<div class="clp-levels">';
   for (var i = 0; i < 5; i++)
@@ -13418,7 +13424,13 @@ function levelPopHTML() {
   h += '</div><div class="clp-sep"></div><div class="clp-tzgrid">';
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
-  return h + '</div>';
+  h += '</div>';
+  if (withSecs) {
+    h += '<div class="clp-sep"></div><div class="clp-rowbar" title="主盘面区块显示">';
+    CHART_SEC_DEFS.forEach(function(d) { h += chartSecItemHTML(d[0], d[1]); });
+    h += '</div>';
+  }
+  return h;
 }
 
 function toggleLevelPop(e) {
@@ -13428,7 +13440,7 @@ function toggleLevelPop(e) {
   if (!pop) return;
   var wasOpen = pop.classList.contains('open');
   closeAllLevelPops();
-  if (!wasOpen) { pop.innerHTML = levelPopHTML(); pop.classList.add('open'); }
+  if (!wasOpen) { pop.innerHTML = levelPopHTML(!!(wrap.closest && wrap.closest('#output'))); pop.classList.add('open'); }
 }
 
 function closeAllLevelPops() {
@@ -13436,7 +13448,9 @@ function closeAllLevelPops() {
 }
 
 function refreshOpenLevelPops() {
-  document.querySelectorAll('.cmp-level-pop.open').forEach(function(p) { p.innerHTML = levelPopHTML(); });
+  document.querySelectorAll('.cmp-level-pop.open').forEach(function(p) {
+    p.innerHTML = levelPopHTML(!!(p.closest && p.closest('#output')));
+  });
 }
 
 function setLevelPreset(n) {
@@ -13480,6 +13494,25 @@ function setSecVisible(k, v) {
   if (!(k in _cmpSecs)) return;
   _cmpSecs[k] = !!v;
   applyCmpSecs();
+}
+
+// ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
+var CHART_SEC_DEFS = [['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
+var _chartSecs = { cangqi: true, yunxiang: true, yunliu: true };
+
+function applyChartSecs() {
+  var out = document.getElementById('output');
+  if (!out) return;
+  for (var i = 0; i < CHART_SEC_DEFS.length; i++) {
+    out.classList.toggle('sec-' + CHART_SEC_DEFS[i][0] + '-off', !_chartSecs[CHART_SEC_DEFS[i][0]]);
+  }
+}
+
+function setChartSecVisible(k, v) {
+  if (!(k in _chartSecs)) return;
+  _chartSecs[k] = !!v;
+  applyChartSecs();
+  refreshOpenLevelPops();
 }
 
 // ===== v0.48.0 双胞胎卡区显隐（同步对比卡勾选；状态独立于 _cmpSecs，默认全显示） =====
@@ -14241,6 +14274,7 @@ ${recPanelHtml}
   container._flowState = null;
   applyMultiDL(container, data); // v0.57.0 多选岁运列注入（先于分级/胎年列显隐，插列不影响其定位）
   applyLevelRows();
+  applyChartSecs();
   applyTaiNianColumn(container);
   container._paipanData = data;
   container._jieqiYear = y; // v0.26.0 v2: 节气区默认出生年（D6）
@@ -19438,6 +19472,7 @@ function cmpSetState(entries) {
     toggleLevel: toggleLevel,
     setLevelPreset: setLevelPreset,
     setRowVisible: setRowVisible,
+    setChartSecVisible: setChartSecVisible,
     setSecVisible: setSecVisible,
     setTwinSecVisible: setTwinSecVisible,
     applyTwinSecs: applyTwinSecs,
@@ -26199,6 +26234,34 @@ function captureScreenshot() {
     secBar.querySelector('input[data-sec="jieqi"]').click();
     tests.push(eq('取消节气区后块隐藏', (function(){ var s1=document.querySelector('.cmp-card .jieqi-section'); return s1 && getComputedStyle(s1).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
     tests.push(eq('五区恢复默认', String([].slice.call(secBar.querySelectorAll('input[data-sec]')).map(function(i){ return i.checked ? 1 : 0; }).join('')), '00100'));
+    tests.push(eq('对比页面板无区块段', String(lvPop.querySelectorAll('input[data-csec]').length), '0'));
+    var mBtn = document.querySelector('#output .cmp-level-wrap > .btn-simple');
+    mBtn.click();
+    var mPop = document.querySelector('#output .cmp-level-pop');
+    tests.push(eq('主页简分面板打开', mPop && mPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
+    var mSecCks = [].slice.call(mPop.querySelectorAll('input[data-csec]'));
+    tests.push(eq('主页面板区块三勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'cangqi,yunxiang,yunliu'));
+    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '111'));
+    tests.push(eq('主页output无off类', document.getElementById('output').className.indexOf('sec-') < 0 ? 'Y' : 'N', 'Y'));
+    var cmpCls0 = document.querySelector('.cmp-card').className;
+    mPop.querySelector('input[data-csec="cangqi"]').click();
+    tests.push(eq('勾藏干区后四柱藏气行隐藏', (function(){ var r=document.querySelector('#output tr.rh[data-sec~="cangqi"]'); return r && getComputedStyle(r).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('勾藏干区后三垣藏气行隐藏', (function(){ var r=document.querySelector('#output tr[data-sec~="sanyuan"][data-sec~="cangqi"]'); return r && getComputedStyle(r).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    mPop.querySelector('input[data-csec="cangqi"]').click();
+    tests.push(eq('取消藏干区后藏气行恢复', (function(){ var r=document.querySelector('#output tr.rh[data-sec~="cangqi"]'); return r && getComputedStyle(r).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('对比卡类名不受主盘勾选影响', document.querySelector('.cmp-card').className, cmpCls0));
+    mPop.querySelector('input[data-csec="yunxiang"]').click();
+    tests.push(eq('勾运流项后大运列表头隐藏', (function(){ var th=document.querySelector('#output th.col-dy'); return th && getComputedStyle(th).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('勾运流项后流年列表头隐藏', (function(){ var th=document.querySelector('#output th.col-ln'); return th && getComputedStyle(th).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('勾运流项后主星行大运列隐藏', (function(){ var td=document.querySelector('#output tr[data-row-type~="dy1"] td.col-dy'); return td && getComputedStyle(td).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    mPop.querySelector('input[data-csec="yunxiang"]').click();
+    tests.push(eq('取消运流项后大运列表头恢复', (function(){ var th=document.querySelector('#output th.col-dy'); return th && getComputedStyle(th).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
+    mPop.querySelector('input[data-csec="yunliu"]').click();
+    tests.push(eq('勾运流区后luck区隐藏', (function(){ var s0=document.querySelector('#output .luck-section'); return s0 && getComputedStyle(s0).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('勾运流区后起运行隐藏', (function(){ var h0=document.querySelector('#output .luck-head'); return h0 && getComputedStyle(h0).display === 'none' ? 'Y' : 'N'; })(), 'Y'));
+    mPop.querySelector('input[data-csec="yunliu"]').click();
+    tests.push(eq('取消运流区后luck区恢复', (function(){ var s0=document.querySelector('#output .luck-section'); return s0 && getComputedStyle(s0).display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
+    tests.push(eq('面板刷新后区块段保持', String(mPop.querySelectorAll('input[data-csec]').length), '3'));
     document.body.click();
     tests.push(eq('点面板外关闭面板', lvPop.classList.contains('open') ? 'N' : 'Y', 'Y'));
     tests.push(eq('缩放滑条存在', document.getElementById('cmpZoom') ? 'Y' : 'N', 'Y'));

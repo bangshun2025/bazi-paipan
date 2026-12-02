@@ -364,7 +364,10 @@ function applyLevelRows() {
 function levelItemHTML(k) {
   return '<label class="clp-item"><input type="checkbox"' + (_levelRows[k] ? ' checked' : '') + ' onchange="RENDER.setRowVisible(\'' + k + '\', this.checked)">' + LEVEL_ROW_LABELS[k] + '</label>';
 }
-function levelPopHTML() {
+function chartSecItemHTML(k, label) {
+  return '<label class="clp-item"><input type="checkbox" data-csec="' + k + '"' + (_chartSecs[k] ? ' checked' : '') + ' onchange="RENDER.setChartSecVisible(\'' + k + '\', this.checked)">' + label + '</label>';
+}
+function levelPopHTML(withSecs) {
   var cur = matchLevelPreset();
   var h = '<div class="clp-levels">';
   for (var i = 0; i < 5; i++)
@@ -374,7 +377,13 @@ function levelPopHTML() {
   h += '</div><div class="clp-sep"></div><div class="clp-tzgrid">';
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
-  return h + '</div>';
+  h += '</div>';
+  if (withSecs) {
+    h += '<div class="clp-sep"></div><div class="clp-rowbar" title="主盘面区块显示">';
+    CHART_SEC_DEFS.forEach(function(d) { h += chartSecItemHTML(d[0], d[1]); });
+    h += '</div>';
+  }
+  return h;
 }
 
 function toggleLevelPop(e) {
@@ -384,7 +393,7 @@ function toggleLevelPop(e) {
   if (!pop) return;
   var wasOpen = pop.classList.contains('open');
   closeAllLevelPops();
-  if (!wasOpen) { pop.innerHTML = levelPopHTML(); pop.classList.add('open'); }
+  if (!wasOpen) { pop.innerHTML = levelPopHTML(!!(wrap.closest && wrap.closest('#output'))); pop.classList.add('open'); }
 }
 
 function closeAllLevelPops() {
@@ -392,7 +401,9 @@ function closeAllLevelPops() {
 }
 
 function refreshOpenLevelPops() {
-  document.querySelectorAll('.cmp-level-pop.open').forEach(function(p) { p.innerHTML = levelPopHTML(); });
+  document.querySelectorAll('.cmp-level-pop.open').forEach(function(p) {
+    p.innerHTML = levelPopHTML(!!(p.closest && p.closest('#output')));
+  });
 }
 
 function setLevelPreset(n) {
@@ -436,6 +447,25 @@ function setSecVisible(k, v) {
   if (!(k in _cmpSecs)) return;
   _cmpSecs[k] = !!v;
   applyCmpSecs();
+}
+
+// ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
+var CHART_SEC_DEFS = [['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区']];
+var _chartSecs = { cangqi: true, yunxiang: true, yunliu: true };
+
+function applyChartSecs() {
+  var out = document.getElementById('output');
+  if (!out) return;
+  for (var i = 0; i < CHART_SEC_DEFS.length; i++) {
+    out.classList.toggle('sec-' + CHART_SEC_DEFS[i][0] + '-off', !_chartSecs[CHART_SEC_DEFS[i][0]]);
+  }
+}
+
+function setChartSecVisible(k, v) {
+  if (!(k in _chartSecs)) return;
+  _chartSecs[k] = !!v;
+  applyChartSecs();
+  refreshOpenLevelPops();
 }
 
 // ===== v0.48.0 双胞胎卡区显隐（同步对比卡勾选；状态独立于 _cmpSecs，默认全显示） =====
@@ -1197,6 +1227,7 @@ ${recPanelHtml}
   container._flowState = null;
   applyMultiDL(container, data); // v0.57.0 多选岁运列注入（先于分级/胎年列显隐，插列不影响其定位）
   applyLevelRows();
+  applyChartSecs();
   applyTaiNianColumn(container);
   container._paipanData = data;
   container._jieqiYear = y; // v0.26.0 v2: 节气区默认出生年（D6）
@@ -6394,6 +6425,7 @@ function cmpSetState(entries) {
     toggleLevel: toggleLevel,
     setLevelPreset: setLevelPreset,
     setRowVisible: setRowVisible,
+    setChartSecVisible: setChartSecVisible,
     setSecVisible: setSecVisible,
     setTwinSecVisible: setTwinSecVisible,
     applyTwinSecs: applyTwinSecs,
