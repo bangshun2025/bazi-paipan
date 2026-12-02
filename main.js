@@ -1850,7 +1850,7 @@ function captureScreenshot() {
 
   function contentH() {
     var m = 0, i, els = targets();
-    for (i = 0; i < els.length; i++) m += els[i].getBoundingClientRect().height;
+    for (i = 0; i < els.length; i++) m += els[i].offsetHeight;
     return m;
   }
 
@@ -8928,8 +8928,7 @@ function captureScreenshot() {
         out.innerHTML = bak;
         return z === 0 && fr === false && CZ.state().fitMode === false;
       })(), true));
-      tests.push(eq('缩放:ZO09 工具栏不动下方界面缩放', (function () {
-        var out = document.getElementById('output');
+      tests.push(eq('缩放:ZO09 工具栏不动下方界面缩放', (function () {        var out = document.getElementById('output');
         var top = out.querySelector('.top-bar');
         if (!top) return 'no top-bar';
         var w0 = top.offsetWidth, h0 = top.offsetHeight;
@@ -8944,6 +8943,13 @@ function captureScreenshot() {
         var ok = CZ.state().zoom === 0.8;
         CZ.set(100);
         return (w1 === w0 && h1 === h0 && painted >= 1 && ok) ? true : 'diag w=' + w0 + '/' + w1 + ' h=' + h0 + '/' + h1 + ' painted=' + painted;
+      })(), true));
+      tests.push(eq('缩放:ZO10 缩放态 fit 结果与全尺寸一致（布局高口径）', (function () {
+        var f1 = CZ.calcFit();
+        CZ.set(85);
+        var f2 = CZ.calcFit();
+        CZ.set(100);
+        return (f1 > 0 && Math.abs(f1 - f2) < 1e-4) ? true : 'diag f1=' + f1 + ' f2=' + f2;
       })(), true));
     } catch (eZo) {
       tests.push(eq('缩放:ZO00 测试异常', false, String(eZo)));
