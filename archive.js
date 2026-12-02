@@ -398,7 +398,9 @@ function refreshArchiveModalIfOpen() {
 }
 
 function getFormData() {
-  var isLunar = (APP.calendarType === 'lunar');
+  // window.APP 挂载在 main.js 尾部，排盘回归测试同步段执行期尚未挂载，须安全回退
+  var _app = window.APP || {};
+  var isLunar = (_app.calendarType === 'lunar');
   return {
     nickname: document.getElementById('inNickname').value || '',
     yiming: document.getElementById('inYiming').value || '',
@@ -416,7 +418,7 @@ function getFormData() {
     dist: document.getElementById('useSolar').checked ? document.getElementById('inDist').value : '',
     useSolar: document.getElementById('useSolar').checked,
     // v0.8.0 农历字段
-    calendarType: APP.calendarType,
+    calendarType: _app.calendarType,
     isLeap: isLunar ? document.getElementById('inLeap').checked : false,
     lunarMonth: isLunar ? parseInt(document.getElementById('inMonthSelect').value) : null,
     // v0.43.0 儒略历开关（仅新历模式有意义）
@@ -425,10 +427,11 @@ function getFormData() {
 }
 
 function setFormData(d) {
+  var _app = window.APP || {};
   // v0.8.0 先切换历法模式（会重建月控件），再回填值
   var calType = d.calendarType || 'solar';
-  if (calType !== APP.calendarType) {
-    APP.toggleCalendar(calType);
+  if (calType !== _app.calendarType && typeof _app.toggleCalendar === 'function') {
+    _app.toggleCalendar(calType);
   }
   document.getElementById('inNickname').value = d.nickname || '';
   document.getElementById('inYiming').value = d.yiming || '';
@@ -446,16 +449,16 @@ function setFormData(d) {
   document.getElementById('inMin').value = d.min || 0;
   document.getElementById('useJulian').checked = !!(calType === 'solar' && d.isJulian);
   document.getElementById('useSolar').checked = d.useSolar;
-  APP.toggleSolar();
+  if (typeof _app.toggleSolar === 'function') _app.toggleSolar();
   // v0.34.0 同步回填地址：onProvChange/onCityChange 都是同步建 option，
   // 原先 50ms 两级 setTimeout 会让紧随其后的排盘拿不到 市/区县（真太阳时失准），
   // 且跨模块裸调用 onProvChange/onCityChange 在 IIFE 下是 ReferenceError（中断排盘）。
   if (d.useSolar && d.prov) {
     document.getElementById('inProv').value = d.prov;
-    APP.onProvChange();
+    if (typeof _app.onProvChange === 'function') _app.onProvChange();
     var cSel = document.getElementById('inCity');
     if (d.city && hasOption(cSel, d.city)) cSel.value = d.city;
-    APP.onCityChange();
+    if (typeof _app.onCityChange === 'function') _app.onCityChange();
     var dSel = document.getElementById('inDist');
     if (d.dist && hasOption(dSel, d.dist)) dSel.value = d.dist;
   }
@@ -1722,11 +1725,16 @@ function filterArchives(keyword) {
 function loadFromArchive(idx) {
   var archives = getArchives();
   if (!archives[idx]) return;
-  setFormData(archives[idx]);
   closeArchivePanel();
   // 对比页(z 1000)全屏盖住主界面，不关的话新盘已排出但被挡住，看起来像按钮失灵
   if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
-  APP.doPaipan();
+  // v0.107.0 档案排盘走标签页：总是开新标签承载该盘；BZ_TABS 未挂载时回退原地排盘
+  if (window.BZ_TABS && typeof BZ_TABS.openFromArchive === 'function') {
+    BZ_TABS.openFromArchive(archives[idx]);
+  } else {
+    setFormData(archives[idx]);
+    APP.doPaipan();
+  }
   // Scroll to top to see form
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

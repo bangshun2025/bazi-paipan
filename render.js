@@ -5373,11 +5373,11 @@ function bzMetaDate(y, m, d, h, mi) {
   if (ARCHIVE.getPrivacyMode()) return '****年**月**日 **:**';
   return y + '年' + m + '月' + d + '日 ' + pad(h) + ':' + pad(mi);
 }
-function doPaipan() {
-  // v0.97.0 造盘横幅只属于上一张示例盘，正常排盘即收起
-  if (window.APP && typeof APP.hideGenBanner === 'function') APP.hideGenBanner();
-  const name = document.getElementById('inName').value || '未命名';
-  // v0.19.0 隐私模式：构造显示名（data.name 保持真名不动，仅显示层替换）
+  function doPaipan() {
+    // v0.97.0 造盘横幅只属于上一张示例盘，正常排盘即收起
+    if (window.APP && typeof APP.hideGenBanner === 'function') APP.hideGenBanner();
+    var _app = window.APP || {};
+    const name = document.getElementById('inName').value || '未命名';  // v0.19.0 隐私模式：构造显示名（data.name 保持真名不动，仅显示层替换）
   // v0.106.0 盘面 header 永远走艺名/匿名口径（getChartDisplayName），不随隐私开关变化
   const displayName = ARCHIVE.getChartDisplayName({
     name: name,
@@ -5386,7 +5386,7 @@ function doPaipan() {
   });
   const gender = document.getElementById('inGender').value;
   const y = parseInt(document.getElementById('inYear').value);
-  const m = parseInt(APP.calendarType === 'lunar'
+  const m = parseInt(_app.calendarType === 'lunar'
     ? document.getElementById('inMonthSelect').value
     : document.getElementById('inMonth').value);
   const d = parseInt(document.getElementById('inDay').value);
@@ -5400,7 +5400,7 @@ function doPaipan() {
 
   // v0.8.0 农历→公历转换（在真太阳时修正之前）
   var solarY = y, solarM = m, solarD = d;
-  if (APP.calendarType === 'lunar') {
+  if (_app.calendarType === 'lunar') {
     var isLeap = document.getElementById('inLeap').checked;
     var solar = lunarToSolar(y, m, d, isLeap);
     if (!solar) {
@@ -5412,7 +5412,7 @@ function doPaipan() {
 
   // v0.43.0 儒略历开关：1582-10-04 及更早的西历日期按儒略历解读，先换算格里历再排
   var julianTag = null;
-  if (APP.calendarType === 'solar' && document.getElementById('useJulian') && document.getElementById('useJulian').checked) {
+  if (_app.calendarType === 'solar' && document.getElementById('useJulian') && document.getElementById('useJulian').checked) {
     var g = ALGO.julianToGregorian(solarY, solarM, solarD);
     julianTag = { fromY: solarY, fromM: solarM, fromD: solarD, toY: g.y, toM: g.m, toD: g.d };
     solarY = g.y; solarM = g.m; solarD = g.d;
@@ -5523,7 +5523,7 @@ window.addEventListener('DOMContentLoaded', function() {
   migrateFromV1();
   initPresetArchives();
   refreshArchiveModalIfOpen();
-  APP.setupTwinTypeChange();
+  if (_app && typeof _app.setupTwinTypeChange === 'function') _app.setupTwinTypeChange();
   var restoredLast = false;
   try { restoredLast = restoreLastChart(); } catch (e) { restoredLast = false; }
   doPaipan();

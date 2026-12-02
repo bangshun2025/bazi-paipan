@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.106.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.107.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -136,6 +136,14 @@
   body.bz-ag-push #recordDetailOverlay { width:calc(100% - var(--bz-ag-w)) !important; }
   body.bz-ag-drag, body.bz-ag-drag .bz-ag-drawer { transition:none !important; }
   .page { width:100%; max-width:1680px; min-height:calc(100vh - var(--bz-ag-gap) * 2); background:var(--c-paper); border:1.5px solid var(--c-line); border-radius:2px; padding:14px 16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08); }
+  /* v0.107.0 盘面标签页条 */
+  #bzTabBar { display:none; flex-wrap:wrap; gap:6px; padding:10px 16px 0; max-width:1680px; margin:0 auto; width:100%; box-sizing:border-box; }
+  .bz-tab { display:inline-flex; align-items:center; gap:6px; padding:5px 8px 5px 12px; background:var(--c-paper); border:1px solid var(--c-line); border-radius:6px; cursor:pointer; font-size:12.5px; color:var(--c-ink); max-width:200px; user-select:none; }
+  .bz-tab.on { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
+  .bz-tab-t { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-display); }
+  .bz-tab-x { opacity:.55; font-size:14px; line-height:1; padding:0 3px; border-radius:3px; }
+  .bz-tab-x:hover { opacity:1; background:rgba(0,0,0,.08); }
+  .bz-tab.on .bz-tab-x:hover { background:rgba(255,255,255,.2); }
   /* ===== v0.101.0 挤压态：版心右缘交出收边权 ===== */
   /* 抽屉贴住窗口右/底之后，接缝处若还留着版心的右边框和圆角，就会读成两张纸拼在一起。
      这里让版心只留左侧的纸边，右缘变成一条直角，由抽屉那条竖线做唯一分界。 */
@@ -1453,6 +1461,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
   })();
   </script>
+  <div id="bzTabBar" class="bz-tab-bar" style="display:none"></div>
   <div id="output"><div class="loading">输入出生时间，点击「排盘」</div></div>
 
   <!-- ===== v0.37.0 盘面对比 ===== -->
@@ -7339,7 +7348,9 @@ function refreshArchiveModalIfOpen() {
 }
 
 function getFormData() {
-  var isLunar = (APP.calendarType === 'lunar');
+  // window.APP 挂载在 main.js 尾部，排盘回归测试同步段执行期尚未挂载，须安全回退
+  var _app = window.APP || {};
+  var isLunar = (_app.calendarType === 'lunar');
   return {
     nickname: document.getElementById('inNickname').value || '',
     yiming: document.getElementById('inYiming').value || '',
@@ -7357,7 +7368,7 @@ function getFormData() {
     dist: document.getElementById('useSolar').checked ? document.getElementById('inDist').value : '',
     useSolar: document.getElementById('useSolar').checked,
     // v0.8.0 农历字段
-    calendarType: APP.calendarType,
+    calendarType: _app.calendarType,
     isLeap: isLunar ? document.getElementById('inLeap').checked : false,
     lunarMonth: isLunar ? parseInt(document.getElementById('inMonthSelect').value) : null,
     // v0.43.0 儒略历开关（仅新历模式有意义）
@@ -7366,10 +7377,11 @@ function getFormData() {
 }
 
 function setFormData(d) {
+  var _app = window.APP || {};
   // v0.8.0 先切换历法模式（会重建月控件），再回填值
   var calType = d.calendarType || 'solar';
-  if (calType !== APP.calendarType) {
-    APP.toggleCalendar(calType);
+  if (calType !== _app.calendarType && typeof _app.toggleCalendar === 'function') {
+    _app.toggleCalendar(calType);
   }
   document.getElementById('inNickname').value = d.nickname || '';
   document.getElementById('inYiming').value = d.yiming || '';
@@ -7387,16 +7399,16 @@ function setFormData(d) {
   document.getElementById('inMin').value = d.min || 0;
   document.getElementById('useJulian').checked = !!(calType === 'solar' && d.isJulian);
   document.getElementById('useSolar').checked = d.useSolar;
-  APP.toggleSolar();
+  if (typeof _app.toggleSolar === 'function') _app.toggleSolar();
   // v0.34.0 同步回填地址：onProvChange/onCityChange 都是同步建 option，
   // 原先 50ms 两级 setTimeout 会让紧随其后的排盘拿不到 市/区县（真太阳时失准），
   // 且跨模块裸调用 onProvChange/onCityChange 在 IIFE 下是 ReferenceError（中断排盘）。
   if (d.useSolar && d.prov) {
     document.getElementById('inProv').value = d.prov;
-    APP.onProvChange();
+    if (typeof _app.onProvChange === 'function') _app.onProvChange();
     var cSel = document.getElementById('inCity');
     if (d.city && hasOption(cSel, d.city)) cSel.value = d.city;
-    APP.onCityChange();
+    if (typeof _app.onCityChange === 'function') _app.onCityChange();
     var dSel = document.getElementById('inDist');
     if (d.dist && hasOption(dSel, d.dist)) dSel.value = d.dist;
   }
@@ -8663,11 +8675,16 @@ function filterArchives(keyword) {
 function loadFromArchive(idx) {
   var archives = getArchives();
   if (!archives[idx]) return;
-  setFormData(archives[idx]);
   closeArchivePanel();
   // 对比页(z 1000)全屏盖住主界面，不关的话新盘已排出但被挡住，看起来像按钮失灵
   if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
-  APP.doPaipan();
+  // v0.107.0 档案排盘走标签页：总是开新标签承载该盘；BZ_TABS 未挂载时回退原地排盘
+  if (window.BZ_TABS && typeof BZ_TABS.openFromArchive === 'function') {
+    BZ_TABS.openFromArchive(archives[idx]);
+  } else {
+    setFormData(archives[idx]);
+    APP.doPaipan();
+  }
   // Scroll to top to see form
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -18385,11 +18402,11 @@ function bzMetaDate(y, m, d, h, mi) {
   if (ARCHIVE.getPrivacyMode()) return '****年**月**日 **:**';
   return y + '年' + m + '月' + d + '日 ' + pad(h) + ':' + pad(mi);
 }
-function doPaipan() {
-  // v0.97.0 造盘横幅只属于上一张示例盘，正常排盘即收起
-  if (window.APP && typeof APP.hideGenBanner === 'function') APP.hideGenBanner();
-  const name = document.getElementById('inName').value || '未命名';
-  // v0.19.0 隐私模式：构造显示名（data.name 保持真名不动，仅显示层替换）
+  function doPaipan() {
+    // v0.97.0 造盘横幅只属于上一张示例盘，正常排盘即收起
+    if (window.APP && typeof APP.hideGenBanner === 'function') APP.hideGenBanner();
+    var _app = window.APP || {};
+    const name = document.getElementById('inName').value || '未命名';  // v0.19.0 隐私模式：构造显示名（data.name 保持真名不动，仅显示层替换）
   // v0.106.0 盘面 header 永远走艺名/匿名口径（getChartDisplayName），不随隐私开关变化
   const displayName = ARCHIVE.getChartDisplayName({
     name: name,
@@ -18398,7 +18415,7 @@ function doPaipan() {
   });
   const gender = document.getElementById('inGender').value;
   const y = parseInt(document.getElementById('inYear').value);
-  const m = parseInt(APP.calendarType === 'lunar'
+  const m = parseInt(_app.calendarType === 'lunar'
     ? document.getElementById('inMonthSelect').value
     : document.getElementById('inMonth').value);
   const d = parseInt(document.getElementById('inDay').value);
@@ -18412,7 +18429,7 @@ function doPaipan() {
 
   // v0.8.0 农历→公历转换（在真太阳时修正之前）
   var solarY = y, solarM = m, solarD = d;
-  if (APP.calendarType === 'lunar') {
+  if (_app.calendarType === 'lunar') {
     var isLeap = document.getElementById('inLeap').checked;
     var solar = lunarToSolar(y, m, d, isLeap);
     if (!solar) {
@@ -18424,7 +18441,7 @@ function doPaipan() {
 
   // v0.43.0 儒略历开关：1582-10-04 及更早的西历日期按儒略历解读，先换算格里历再排
   var julianTag = null;
-  if (APP.calendarType === 'solar' && document.getElementById('useJulian') && document.getElementById('useJulian').checked) {
+  if (_app.calendarType === 'solar' && document.getElementById('useJulian') && document.getElementById('useJulian').checked) {
     var g = ALGO.julianToGregorian(solarY, solarM, solarD);
     julianTag = { fromY: solarY, fromM: solarM, fromD: solarD, toY: g.y, toM: g.m, toD: g.d };
     solarY = g.y; solarM = g.m; solarD = g.d;
@@ -18535,7 +18552,7 @@ window.addEventListener('DOMContentLoaded', function() {
   migrateFromV1();
   initPresetArchives();
   refreshArchiveModalIfOpen();
-  APP.setupTwinTypeChange();
+  if (_app && typeof _app.setupTwinTypeChange === 'function') _app.setupTwinTypeChange();
   var restoredLast = false;
   try { restoredLast = restoreLastChart(); } catch (e) { restoredLast = false; }
   doPaipan();
@@ -22532,7 +22549,7 @@ function locSearchAttach(cfg) {
   return { render: render, hide: hide };
 }
 
-// v0.106.0 隐私脱敏：输入框真值不动，遮罩层盖显示，聚焦露出
+// v0.107.0 隐私脱敏：输入框真值不动，遮罩层盖显示，聚焦露出
 var PV_FIELDS = [
   { id: 'inName', mask: '**' },
   { id: 'inYear', mask: '****' },
@@ -23747,6 +23764,173 @@ function captureScreenshot() {
   });
 }
 
+// ============================================================
+// v0.107.0 盘面标签页：排盘/读档案各占一个标签，标题走艺名口径
+// ============================================================
+(function () {
+  var TAB_KEY = 'bz_tabs_v1';
+  var tabs = [];
+  var active = -1;
+  var seq = 0;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return (window.ARCHIVE && ARCHIVE.escHtml) ? ARCHIVE.escHtml(s) : String(s == null ? '' : s); }
+  function titleOf(form) {
+    return ARCHIVE.getChartDisplayName({ name: form && form.name, yiming: form && form.yiming });
+  }
+  function hasChart() {
+    var out = el('output');
+    return !!(out && out.innerHTML.indexOf('person-info') >= 0);
+  }
+  function blankHtml() { return '<div class="loading">输入出生时间，点击「排盘」</div>'; }
+
+  function renderBar() {
+    var bar = el('bzTabBar');
+    if (!bar) return;
+    if (!tabs.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    bar.style.display = 'flex';
+    var h = '';
+    for (var i = 0; i < tabs.length; i++) {
+      h += '<div class="bz-tab' + (i === active ? ' on' : '') + '" title="' + esc(tabs[i].title) + '" onclick="BZ_TABS.activate(' + i + ')">'
+        + '<span class="bz-tab-t">' + esc(tabs[i].title) + '</span>'
+        + '<span class="bz-tab-x" onclick="event.stopPropagation();BZ_TABS.close(' + i + ')">×</span>'
+        + '</div>';
+    }
+    bar.innerHTML = h;
+  }
+
+  // 仅当 output 是完整盘面时才落快照（空白提示/错误信息不算）
+  function snapshot() {
+    if (active < 0 || !tabs[active]) return;
+    if (hasChart()) tabs[active].html = el('output').innerHTML;
+    else tabs[active].html = null;
+    tabs[active].form = ARCHIVE.getFormData();
+    tabs[active].title = titleOf(tabs[active].form);
+  }
+
+  function showTab(i) {
+    var t = tabs[i];
+    if (!t) return;
+    el('output').innerHTML = t.html || blankHtml();
+    if (t.form) ARCHIVE.setFormData(t.form);
+    if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
+  }
+
+  function newTab(title) {
+    tabs.push({ id: ++seq, title: title || '新标签', form: null, html: null });
+    active = tabs.length - 1;
+    el('output').innerHTML = '';
+    renderBar();
+    return tabs[active];
+  }
+
+  function activate(i) {
+    if (!tabs[i]) return;
+    snapshot();
+    active = i;
+    showTab(i);
+    renderBar();
+    persist();
+  }
+
+  function close(i) {
+    if (!tabs[i]) return;
+    tabs.splice(i, 1);
+    if (active === i) active = (i < tabs.length) ? i : tabs.length - 1;
+    else if (i < active) active--;
+    if (!tabs.length) {
+      active = -1;
+      el('output').innerHTML = blankHtml();
+      renderBar();
+      persist();
+      return;
+    }
+    showTab(active);
+    renderBar();
+    persist();
+  }
+
+  // 仅落盘面 html，不动 form——切标签前的快照若连 form 一起落，会把用户改了还没排的新表单写进旧标签
+  function snapshotHtml() {
+    if (active < 0 || !tabs[active]) return;
+    tabs[active].html = hasChart() ? el('output').innerHTML : null;
+  }
+
+  // 主表单「排 盘」按钮：当前标签已有盘面 → 快照后开新标签；空白标签原地排
+  // 用 RENDER.doPaipan 而非 APP：运行期两者同为 auth 守卫版（auth 段包 RENDER.doPaipan），
+  // 但 window.APP 挂载在 main 尾部，回归测试同步段执行期不可用
+  function paipanClick() {
+    if (active < 0) newTab('新标签');
+    if (hasChart()) {
+      snapshotHtml();
+      newTab(titleOf(ARCHIVE.getFormData()));
+    }
+    RENDER.doPaipan();
+    snapshot();
+    persist();
+  }
+
+  // 档案行「排盘」：总是新标签
+  function openFromArchive(a) {
+    snapshotHtml();
+    newTab(titleOf(a));
+    ARCHIVE.setFormData(a);
+    RENDER.doPaipan();
+    snapshot();
+    persist();
+  }
+
+  function persist() {
+    try {
+      var data = [];
+      for (var i = 0; i < tabs.length; i++) data.push({ title: tabs[i].title, form: tabs[i].form || null });
+      localStorage.setItem(TAB_KEY, JSON.stringify({ tabs: data, active: active }));
+    } catch (e) {}
+  }
+
+  function restore() {
+    if (/[\?&]test=1(&|$)/.test(location.search)) return;
+    var raw = null;
+    try { raw = JSON.parse(localStorage.getItem(TAB_KEY)); } catch (e) {}
+    if (raw && raw.tabs && raw.tabs.length) {
+      for (var i = 0; i < raw.tabs.length; i++) {
+        tabs.push({ id: ++seq, title: raw.tabs[i].title || '新标签', form: raw.tabs[i].form || null, html: null });
+      }
+      active = (typeof raw.active === 'number' && raw.active >= 0 && raw.active < tabs.length) ? raw.active : tabs.length - 1;
+      var t = tabs[active];
+      if (t.form) {
+        ARCHIVE.setFormData(t.form);
+        el('output').innerHTML = '';
+        RENDER.doPaipan();
+        snapshot();
+      }
+      renderBar();
+      return;
+    }
+    // 无历史：把启动流程已排出的盘面收编为第一个标签
+    var form = ARCHIVE.getFormData();
+    tabs.push({ id: ++seq, title: titleOf(form), form: form, html: hasChart() ? el('output').innerHTML : null });
+    active = 0;
+    renderBar();
+    persist();
+  }
+
+  function init() {
+    if (!el('bzTabBar')) return;
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restore);
+    else restore();
+  }
+  init();
+
+  function info() {
+    var titles = [];
+    for (var i = 0; i < tabs.length; i++) titles.push(tabs[i].title);
+    return { count: tabs.length, active: active, titles: titles };
+  }
+
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore };
+})();
+
 // ===== 回归测试模式（URL 加 ?test=1）=====
 (function() {
   if (!/[\?&]test=1(&|$)/.test(location.search)) return;
@@ -24419,7 +24603,7 @@ function captureScreenshot() {
       ARCHIVE.setPrivacyMode(prevPrivacy);
     }
 
-    // ============ v0.106.0 隐私脱敏断言（P01-P05） ============
+    // ============ v0.107.0 隐私脱敏断言（P01-P05） ============
     try {
     try {
       applyInputPrivacy();
@@ -24455,6 +24639,7 @@ function captureScreenshot() {
       if (typeof applyInputPrivacy === 'function') applyInputPrivacy();
     }
     } catch (ePv) { window.__PV_ERR = (ePv && ePv.message) || String(ePv); }
+
 
     // T05: 字符清洗纯函数直测
     var s5 = sanitizeFilename('小/荷 花');
@@ -25701,7 +25886,8 @@ function captureScreenshot() {
     tests.push(eq('move 后卡序同步翻转', document.querySelector('#cmpTrack .cmp-card').getAttribute('data-key'), 'current'));
     var sil = document.querySelector('#cmpTrack .cmp-card .cmp-card-siling');
     tests.push(eq('对比卡人元司令行存在', sil ? 'Y' : 'N', 'Y'));
-    tests.push(eq('司令文本与算法一致', sil.textContent, ALGO.renYuanSiLing(a1.year, a1.month, a1.day, a1.hour, a1.min || 0)));
+    var mSil = ARCHIVE.getFormData();
+    tests.push(eq('司令文本与算法一致', sil.textContent, ALGO.renYuanSiLing(mSil.year, mSil.month, mSil.day, mSil.hour, mSil.min || 0)));
     var headEl = sil.closest('.cmp-card-head');
     tests.push(eq('司令并入生辰一行', headEl && headEl.querySelector('.cmp-card-meta').nextElementSibling === sil && sil.nextElementSibling.classList.contains('cmp-card-close') ? 'Y' : 'N', 'Y'));
     var lvBtn = document.getElementById('btnCmpLevel');
@@ -30386,6 +30572,64 @@ function captureScreenshot() {
   // 渲染结果（增强版：顶部横幅 + 详情折叠）
   var results = document.getElementById('test-results');
   var summary = document.getElementById('test-summary');
+    // ============ v0.107.0 盘面标签页断言（TB01-TB12） ============
+    var prevOutputHtml = document.getElementById('output').innerHTML;
+    var prevBaziResult = ARCHIVE.getCurrentBaziResult();
+    var prevPaipanData = window._paipanData;
+    var prevForm = ARCHIVE.getFormData();
+    var prevLastChart = localStorage.getItem('bz_last_chart');
+    try {
+      var tabBakArch = localStorage.getItem('bz_archives_v2');
+      localStorage.removeItem('bz_tabs_v1');
+      var TB = window.BZ_TABS;
+      tests.push(eq('标签:TB01 挂载齐全', !!TB && typeof TB.paipanClick === 'function' && typeof TB.activate === 'function' && typeof TB.close === 'function' && typeof TB.openFromArchive === 'function' && typeof TB.info === 'function', true));
+      var tInfo = TB.info();
+      tests.push(eq('标签:TB02 测试模式初始无标签', tInfo.count === 0 && tInfo.active === -1, true));
+
+      document.getElementById('output').innerHTML = '<div class="loading">输入出生时间，点击「排盘」</div>';
+      setFormData({ name: '测试甲', gender: '男', year: 2000, month: 1, day: 1, hour: 12, min: 0, calendarType: 'solar', useSolar: false });
+      TB.paipanClick();
+      tInfo = TB.info();
+      tests.push(eq('标签:TB04 空白标签原地排不新增', tInfo.count === 1 && tInfo.active === 0 && tInfo.titles[0] === '匿名', true));
+      tests.push(eq('标签:TB05 排盘产出盘面', document.getElementById('output').innerHTML.indexOf('person-info') >= 0, true));
+      var barEl = document.getElementById('bzTabBar');
+      tests.push(eq('标签:TB03 排盘后标签栏容器存在', !!barEl, true));
+
+      setFormData({ name: '测试乙', nickname: '', yiming: '艺名乙', gender: '女', year: 1990, month: 6, day: 15, hour: 8, min: 30, calendarType: 'solar', useSolar: false });
+      TB.paipanClick();
+      tInfo = TB.info();
+      tests.push(eq('标签:TB06 已有盘面开新标签', tInfo.count === 2 && tInfo.active === 1, true));
+      tests.push(eq('标签:TB07 标签标题显示艺名', tInfo.titles[1] === '艺名乙' && tInfo.titles[0] === '匿名', true));
+
+      TB.activate(0);
+      tests.push(eq('标签:TB08 切回恢复快照盘面', document.getElementById('output').innerHTML.indexOf('person-info') >= 0 && document.getElementById('inName').value === '测试甲', true));
+
+      setFormData({ name: '', yiming: '', gender: '男', year: 1985, month: 3, day: 3, hour: 6, min: 0, calendarType: 'solar', useSolar: false });
+      TB.paipanClick();
+      tInfo = TB.info();
+      tests.push(eq('标签:TB09 无艺名显示匿名', tInfo.count === 3 && tInfo.active === 2 && tInfo.titles[2] === '匿名', true));
+
+      initPresetArchives();
+      ARCHIVE.loadFromArchive(0);
+      tInfo = TB.info();
+      tests.push(eq('标签:TB10 档案排盘开新标签', tInfo.count === 4 && tInfo.active === 3, true));
+      tests.push(eq('标签:TB11 档案排盘产出该档案盘面', document.getElementById('output').innerHTML.indexOf('person-info') >= 0, true));
+
+      TB.close(2);
+      tInfo = TB.info();
+      tests.push(eq('标签:TB12 关标签数量递减', tInfo.count === 3 && tInfo.active === 2, true));
+    } catch (eTab) {
+      tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
+    } finally {
+      if (tabBakArch === null) localStorage.removeItem('bz_archives_v2'); else localStorage.setItem('bz_archives_v2', tabBakArch);
+      localStorage.removeItem('bz_tabs_v1');
+      document.getElementById('output').innerHTML = prevOutputHtml;
+      ARCHIVE.setCurrentBaziResult(prevBaziResult);
+      if (prevPaipanData === undefined) { try { delete window._paipanData; } catch (eDel) {} } else { window._paipanData = prevPaipanData; }
+      ARCHIVE.setFormData(prevForm);
+      if (prevLastChart === null) localStorage.removeItem('bz_last_chart'); else localStorage.setItem('bz_last_chart', prevLastChart);
+    }
+
   var html = '', passed = 0, failed = 0, sections = {};
 
   for (var i = 0; i < tests.length; i++) {
@@ -30430,7 +30674,6 @@ function captureScreenshot() {
 
   results.innerHTML = html;
   document.getElementById('test-time').textContent = '';
-
   if (failed === 0) {
     document.title = '✅ 全部通过 — 八字排盘回归测试';
   } else {
