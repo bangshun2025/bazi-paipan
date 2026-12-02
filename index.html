@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.119.2 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.119.3 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -16265,13 +16265,12 @@ function recZoneCssOnce() {
     '.rz-toggle{margin:14px 4px 18px;padding:7px 16px;display:inline-flex;align-items:center;gap:8px;background:var(--c-paper,#faf7f0);border:1px solid var(--c-line,#e3dccb);border-radius:20px;cursor:pointer;font-size:13px;color:var(--c-ink,#2b2620);user-select:none;}',
     '.rz-toggle:hover{box-shadow:0 2px 8px rgba(60,45,20,.12);}',
     '.rz-toggle .rz-toggle-count{background:var(--c-accent,#8a5a2b);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;line-height:16px;}',
-    '.rz-toggle .rz-toggle-rec{color:#c0392b;font-size:12px;font-weight:700;animation:rzPulse 1.2s infinite;}',
+    '.rz-toggle .rz-toggle-rec{color:#6aa84f;font-size:12px;font-weight:700;}',
     '.rec-zone .rz-head{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;flex-wrap:wrap;}',
     '.rec-zone .rz-title{font-size:15px;font-weight:700;color:var(--c-ink,#2b2620);}',
     '.rec-zone .rz-count{font-size:12px;color:#8a7f6a;}',
     '.rec-zone .rz-rec-btn{margin-left:auto;padding:4px 14px;border:0;border-radius:14px;background:#c0392b;color:#fff;font-size:13px;cursor:pointer;font-family:var(--font-display);}',
-    '.rec-zone .rz-rec-btn.recording{background:#7a1f14;animation:rzPulse 1.2s infinite;}',
-    '@keyframes rzPulse{0%,100%{opacity:1}50%{opacity:.55}}',
+    '.rec-zone .rz-rec-btn.recording{background:#6aa84f;}',
     '.rec-zone .rz-timer{font-size:12px;color:#c0392b;min-width:34px;}',
     '.rec-zone .rz-timeline{position:relative;padding-left:22px;}',
     '.rec-zone .rz-timeline:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:var(--c-line,#e3dccb);}',
@@ -31105,7 +31104,7 @@ function captureScreenshot() {
         TB.close(ci);
         return TB.info().titles.indexOf('盘面对比') < 0;
       })(), true));
-      // v0.119.2 无快照有表单的标签切换自动重排（重启恢复场景）
+      // v0.119.3 无快照有表单的标签切换自动重排（重启恢复场景）
       tests.push(eq('标签:TB22 无快照标签切换重排不空白', (function(){
         var c0 = TB.info().count;
         TB.newBlank();

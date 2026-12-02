@@ -8733,7 +8733,7 @@ function captureScreenshot() {
         TB.close(ci);
         return TB.info().titles.indexOf('盘面对比') < 0;
       })(), true));
-      // v0.119.2 无快照有表单的标签切换自动重排（重启恢复场景）
+      // v0.119.3 无快照有表单的标签切换自动重排（重启恢复场景）
       tests.push(eq('标签:TB22 无快照标签切换重排不空白', (function(){
         var c0 = TB.info().count;
         TB.newBlank();
