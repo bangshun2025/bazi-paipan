@@ -1567,6 +1567,10 @@ function renderSortBar() {
   html += '<button class="archive-clear-cmp"' + (nPick ? '' : ' disabled')
     + ' title="清空所有档案行勾选 = 清空盘面对比的选择"'
     + ' onclick="ARCHIVE.clearCmpPicks()">清空勾选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
+  // v0.120.1 标签页打所选：将勾选档案逐个打开为标签页
+  html += '<button class="archive-open-tabs"' + (nPick ? '' : ' disabled')
+    + ' title="将勾选的档案按显示顺序逐个打开为标签页"'
+    + ' onclick="ARCHIVE.openSelectedTabs()">标签页打所选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
   bar.innerHTML = html;
 }
 
@@ -1615,6 +1619,36 @@ function clearCmpPicks() {
   if (window.COMPARE && typeof COMPARE.clear === 'function') COMPARE.clear();
   else localStorage.setItem('bz_cmp_state', '[]');
   renderArchiveModal();
+}
+
+// v0.120.1 标签页打所选：将勾选的档案按面板显示顺序逐个打开为标签页（勾选保留，打开后收起面板）
+function pickedArchiveIds() {
+  var ids = [];
+  try {
+    var st = JSON.parse(localStorage.getItem('bz_cmp_state'));
+    if (Array.isArray(st)) {
+      for (var i = 0; i < st.length; i++) { if (st[i] && st[i].type === 'arch') ids.push(String(st[i].id)); }
+    }
+  } catch (e) {}
+  return ids;
+}
+
+function openSelectedTabs() {
+  var ids = pickedArchiveIds();
+  if (!ids.length) return 0;
+  if (!window.BZ_TABS || typeof BZ_TABS.openFromArchive !== 'function') return 0;
+  var list = sortArchives(getArchives());
+  var opened = 0;
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (!a || ids.indexOf(String(a.id)) < 0) continue;
+    BZ_TABS.openFromArchive(a);
+    opened++;
+  }
+  var ov = document.getElementById('archiveOverlay');
+  if (ov) ov.classList.remove('show');
+  renderSortBar();
+  return opened;
 }
 
 // v0.40.0 选盘状态与「盘面对比」标签互为镜像：勾上补标、取消摘标（手动标签不受影响）
@@ -2695,6 +2729,8 @@ function openChartMd() {
     renderArchiveModal: renderArchiveModal,
     cmpPick: cmpPick,
     clearCmpPicks: clearCmpPicks,
+    pickedArchiveIds: pickedArchiveIds,
+    openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,
     onArchiveSearch: onArchiveSearch,
     filterArchives: filterArchives,
