@@ -6276,6 +6276,58 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.122.0 多选卡片流年列点击弹「移除/记录」菜单（CL：与运流区流年格同一菜单） =====
+  (function() {
+    tests.push({ section:'多选卡片列弹层(v0.122.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.multiDLPickDy !== 'function' || typeof R.renderChart !== 'function' || typeof R.closeLnPickMenu !== 'function') {
+      tests.push(fail('CL 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdC = paipan('多选卡片列测试', '男', 1982, 10, 18, 5, 1);
+    var tstC = document.createElement('div');
+    tstC.id = 'tst-cl';
+    tstC.style.display = 'none';
+    document.body.appendChild(tstC);
+    var savedRecC = localStorage.getItem('bz_rec_mode');
+    try {
+      tstC._paipanData = pdC;
+      R.setMultiDLState({ on: true, dys: [], lns: [], lms: [], lds: [] });
+      R.multiDLPickDy(tstC, 1, null);
+      R.renderChart(pdC, undefined, 'tst-cl');
+      tests.push(eq('CL01: 勾大运后表头流年列可点击(=10)', tstC.querySelectorAll('th.col-ln-act').length, 10));
+      var headAct = tstC.querySelector('th.col-ln-act');
+      headAct.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      var mHead = document.getElementById('bzLnMenu');
+      tests.push(eq('CL02: 点表头列弹菜单', !!mHead, true));
+      var btnTxt = mHead ? [].slice.call(mHead.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
+      tests.push(eq('CL03: 菜单含移除与记录', btnTxt.indexOf('移除') >= 0 && btnTxt.indexOf('记录') >= 0, true));
+      R.closeLnPickMenu();
+      var bodyAct = tstC.querySelector('td.col-ln-act');
+      bodyAct.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('CL04: 点数据行列弹菜单', !!document.getElementById('bzLnMenu'), true));
+      var m2 = document.getElementById('bzLnMenu');
+      var bRm = [].slice.call(m2.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('移除') === 0; })[0];
+      bRm.click();
+      var okBtn = [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).filter(function(b) { return b.textContent === '确认移除'; })[0];
+      tests.push(eq('CL05: 移除需二次确认', !!okBtn, true));
+      var yrRm = R.multiDLState().lns[0];
+      okBtn.click();
+      tests.push(eq('CL06: 确认后流年移除', R.multiDLState().lns.indexOf(yrRm), -1));
+      R.renderChart(tstC._paipanData, undefined, 'tst-cl');
+      var headYrs = [].slice.call(tstC.querySelectorAll('th.col-ln-act')).map(function(th) { return (th.textContent.match(/\d{4}/) || [])[0]; });
+      tests.push(eq('CL07: 重渲染后对应表头列消失', headYrs.indexOf(String(yrRm)) >= 0, false));
+      tests.push(eq('CL08: 表头流年列减一(=9)', tstC.querySelectorAll('th.col-ln-act').length, 9));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnPickMenu();
+      R.closeLnNoteModal();
+      if (savedRecC === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecC);
+      if (tstC.parentNode) tstC.parentNode.removeChild(tstC);
+      tests.push(eq('CL 现场还原: 容器与菜单已清理', !document.getElementById('tst-cl') && !document.getElementById('bzLnMenu'), true));
+    }
+  })();
+
   // ===== v0.63.0 多选流月/流日（层级关联：流日∈流月∈流年∈大运） =====
   (function() {
     tests.push({ section:'多选流月流日(v0.63.0)' });

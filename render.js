@@ -4932,6 +4932,16 @@ function _mdlFillCell(cell, tr, p, isDy, isDy2, refs, sshCg, riGan) {
 }
 
 // 渲染后 DOM 插列：仅当多选开启且有勾选。原 col-ln 列复用为第一个流年列；v0.63.0 流月/流日列挂主段流年列右侧（col-lm/col-ld），多选模式下清掉单选插列。
+// v0.122.0 卡片多选流年列点击 → 复用运流区流年格的「移除/记录」弹层（运流区与卡片列两条入口同一菜单）
+function _mdlBindLnCell(cell, container, di, yr) {
+  cell.classList.add('col-ln-act');
+  cell.title = yr + '年 · 点击弹出移除/记录';
+  cell.addEventListener('click', function(ev) {
+    ev.stopPropagation();
+    showLnPickMenu(container, di, yr, cell);
+  });
+}
+
 function applyMultiDL(root, data) {
   syncMultiDLBtn();
   var table = root.querySelector ? root.querySelector('table.chart') : null;
@@ -5005,12 +5015,14 @@ function applyMultiDL(root, data) {
         if (lns2.length) {
           lnCell.className = 'col-ln';
           lnCell.innerHTML = '流年' + dyLnYearHtml(lns2[0]._yr);
+          _mdlBindLnCell(lnCell, root, dysSorted[1], lns2[0]._yr);
           var syRef = lnCell;
           for (var si = 1; si < lns2.length; si++) {
             var syN = document.createElement(cellTag);
             syN.className = 'col-ln';
             syN.innerHTML = '流年' + dyLnYearHtml(lns2[si]._yr);
             syRef.insertAdjacentElement('afterend', syN);
+            _mdlBindLnCell(syN, root, dysSorted[1], lns2[si]._yr);
             syRef = syN;
           }
         }
@@ -5018,11 +5030,13 @@ function applyMultiDL(root, data) {
         if (pDy2) _mdlFillCell(dyCell, tr, pDy2, true, true, refs, sshCg, riGan);
         if (lns2.length) {
           _mdlFillCell(lnCell, tr, lns2[0], false, false, refs, sshCg, riGan);
+          _mdlBindLnCell(lnCell, root, dysSorted[1], lns2[0]._yr);
           var syRef2 = lnCell;
           for (var sj = 1; sj < lns2.length; sj++) {
             var syTd = document.createElement('td');
             syRef2.insertAdjacentElement('afterend', syTd);
             _mdlFillCell(syTd, tr, lns2[sj], false, false, refs, sshCg, riGan);
+            _mdlBindLnCell(syTd, root, dysSorted[1], lns2[sj]._yr);
             syRef2 = syTd;
           }
         }
@@ -5033,12 +5047,14 @@ function applyMultiDL(root, data) {
         dyCell.innerHTML = '大运' + dyLnYearHtml(dy1.startYear);
         if (lns1.length) {
           lnCell.innerHTML = '流年' + dyLnYearHtml(lns1[0]._yr);
+          _mdlBindLnCell(lnCell, root, dysSorted[0], lns1[0]._yr);
           var ref = lnCell;
           for (var li = 1; li < lns1.length; li++) {
             var thn = document.createElement(cellTag);
             thn.className = 'col-ln';
             thn.innerHTML = '流年' + dyLnYearHtml(lns1[li]._yr);
             ref.insertAdjacentElement('afterend', thn);
+            _mdlBindLnCell(thn, root, dysSorted[0], lns1[li]._yr);
             ref = thn;
           }
         }
@@ -5060,11 +5076,13 @@ function applyMultiDL(root, data) {
         _mdlFillCell(dyCell, tr, pDy1, true, false, refs, sshCg, riGan);
         if (lns1.length) {
           _mdlFillCell(lnCell, tr, lns1[0], false, false, refs, sshCg, riGan);
+          _mdlBindLnCell(lnCell, root, dysSorted[0], lns1[0]._yr);
           var ref2 = lnCell;
           for (var lj = 1; lj < lns1.length; lj++) {
             var tdn = document.createElement('td');
             ref2.insertAdjacentElement('afterend', tdn);
             _mdlFillCell(tdn, tr, lns1[lj], false, false, refs, sshCg, riGan);
+            _mdlBindLnCell(tdn, root, dysSorted[0], lns1[lj]._yr);
             ref2 = tdn;
           }
         }
