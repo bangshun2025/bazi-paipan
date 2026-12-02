@@ -1532,6 +1532,7 @@ function captureScreenshot() {
         + '<span class="bz-tab-x" onclick="event.stopPropagation();BZ_TABS.close(' + i + ')">×</span>'
         + '</div>';
     }
+    h += '<span class="bz-tab-new" title="新建标签" onclick="BZ_TABS.newBlank()">+</span>';
     bar.innerHTML = h;
   }
 
@@ -1664,7 +1665,13 @@ function captureScreenshot() {
     return { count: tabs.length, active: active, titles: titles };
   }
 
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore };
+  function newBlank() {
+    snapshotHtml();
+    newTab('新标签');
+    el('output').innerHTML = blankHtml();
+    persist();
+  }
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank };
 })();
 
 // ===== 回归测试模式（URL 加 ?test=1）=====
@@ -8364,6 +8371,7 @@ function captureScreenshot() {
       tests.push(eq('标签:TB14 激活标签关闭钮可见', xOn && parseFloat(getComputedStyle(xOn).opacity) > 0.3, true));
       tests.push(eq('标签:TB15 非激活标签关闭钮隐藏', xOff && parseFloat(getComputedStyle(xOff).opacity) < 0.05, true));
       tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 3, true));
+      tests.push(eq('标签:TB17 加号新建空白标签', (function(){ var c0 = TB.info().count; TB.newBlank(); var inf = TB.info(); var ok = inf.count === c0 + 1 && inf.active === inf.count - 1 && inf.titles[inf.count - 1] === '新标签'; TB.close(inf.count - 1); return ok; })(), true));
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
     } finally {
