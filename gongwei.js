@@ -465,18 +465,8 @@ function updateGzTriggerText() {
     var trigger = triggers[t];
     var count = selectedGongWei.length;
     var countSpan = trigger.querySelector('.gz-count');
-    var summarySpan = trigger.querySelector('.gz-summary');
     if (countSpan) {
-      countSpan.textContent = count > 0 ? '(' + count + ')' : '';
-    }
-    if (summarySpan) {
-      if (count === 0) {
-        summarySpan.textContent = '';
-      } else if (count <= 3) {
-        summarySpan.textContent = selectedGongWei.join('·');
-      } else {
-        summarySpan.textContent = selectedGongWei.slice(0, 2).join('·') + ' +' + (count - 2);
-      }
+      countSpan.textContent = ' ' + count;
     }
   }
 }
@@ -528,7 +518,7 @@ function renderGongWeiPanel() {
     }
   }
   return '<div class="gz-panel-wrapper">'
-    + '<button class="btn-simple gz-trigger" id="gz-trigger" onclick="GONGWEI.toggleGzPopover(event)">宫位<span class="gz-count"></span> ▾<span class="gz-summary"></span></button>'
+    + '<button class="btn-simple gz-trigger" id="gz-trigger" onclick="GONGWEI.toggleGzPopover(event)">宫位<span class="gz-count"> ' + selectedGongWei.length + '</span> ▾</button>'
     + '<div class="gz-popover" id="gz-popover">'
     + '<div class="gz-cb-grid">' + cbItems + '</div>'
     + '<div class="gz-popover-actions">'
@@ -1077,7 +1067,7 @@ function renderTwinPillarPanel() {
   var row1Html = buildRow(row1);
   var row2Html = buildRow(row2);
   return '<div class="gz-panel-wrapper">'
-    + '<button class="btn-simple gz-trigger" onclick="GONGWEI.toggleTpPopover(event)">分气<span class="gz-count"></span> ▾</button>'
+    + '<button class="btn-simple tp-trigger" onclick="GONGWEI.toggleTpPopover(event)">分气<span class="gz-count"></span> ▾</button>'
     + '<div class="gz-popover" id="tp-popover">'
     + '<div class="tp-cb-grid" style="display:grid;grid-template-columns:repeat(4, 1fr);gap:4px 16px;">' + row1Html + row2Html + '</div>'
     + '<div class="gz-popover-actions">'
