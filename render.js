@@ -1215,7 +1215,7 @@ function renderChart(data, twin, targetId, opts) {
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
-${!recOn && bodyCls === 'body-cols' ? '<div class="bz-split" title="拖动调整盘面与运流区宽度"></div>' : ''}
+${bodyCls === 'body-cols' ? '<div class="bz-split" title="' + (recOn ? '拖动调整盘面与分析记录区宽度' : '拖动调整盘面与运流区宽度') + '"></div>' : ''}
 ${recOn ? '' : luckColHtml}
 ${recPanelHtml}
     </div>

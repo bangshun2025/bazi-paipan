@@ -7237,12 +7237,20 @@ function captureScreenshot() {
       R.renderChart(pd, undefined, 'tst-out');
       var grip = host.querySelector('.bz-split');
       tests.push(eq(sec + ' P01: 默认两栏模式渲染分隔条且 cursor=col-resize', grip ? getComputedStyle(grip).cursor : 'MISS', 'col-resize'));
-      var belowHas = (function(){
+      var recRes = (function(){
         localStorage.setItem(RKEY, '1');
         R.renderChart(pd, undefined, 'tst-out');
-        return host.querySelector('.bz-split') ? 'HAS' : 'NONE';
+        var c2 = host.querySelector('.body-cols');
+        var g2 = c2 && c2.querySelector(':scope > .bz-split');
+        if (!g2) return 'NONE';
+        var cr2 = c2.getBoundingClientRect();
+        var x2 = cr2.left + cr2.width * 0.4;
+        g2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x2, pointerId: 11 }));
+        g2.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x2, pointerId: 11 }));
+        g2.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x2, pointerId: 11 }));
+        return 'HAS|' + (c2.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(parseFloat(c2.style.getPropertyValue('--bz-split-pct')) || -1);
       })();
-      tests.push(eq(sec + ' P02: 记录下移(luck-below)模式不出分隔条', belowHas, 'NONE'));
+      tests.push(eq(sec + ' P02: 分析记录模式也渲染分隔条且可拖', recRes, 'HAS|ON|40'));
       localStorage.removeItem(RKEY);
       R.renderChart(pd, undefined, 'tst-out');
       var cols = host.querySelector('.body-cols');
