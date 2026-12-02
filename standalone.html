@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.104.4 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.105.0 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -161,6 +161,9 @@
   .btn-menu { font-size:15px; line-height:1; padding:4px 10px 6px; background:transparent; color:var(--c-gray); border:1px solid transparent; border-radius:2px; cursor:pointer; letter-spacing:.15em; }
   .btn-menu:hover { color:var(--c-ink); }
   .menu-wrap { position:relative; display:inline-block; }
+  .bz-loc-pop { position:absolute; left:0; top:calc(100% + 4px); background:var(--c-paper); border:1px solid var(--c-line); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:2px; z-index:600; max-height:240px; overflow-y:auto; min-width:190px; }
+  .bz-loc-pop .bz-loc-it { padding:5px 10px; font-size:12px; font-family:var(--font-body); color:var(--c-ink); cursor:pointer; white-space:nowrap; border-radius:4px; }
+  .bz-loc-pop .bz-loc-it:hover, .bz-loc-pop .bz-loc-it.act { background:rgba(0,0,0,.05); }
   .menu-pop { position:absolute; right:0; top:calc(100% + 4px); background:var(--c-paper); border:1px solid var(--c-line); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:4px; z-index:600; min-width:132px; }
   .menu-pop button { display:flex; width:100%; align-items:center; gap:6px; text-align:left; padding:7px 12px; border:none; background:none; font-size:13px; font-family:var(--font-body); color:var(--c-ink); border-radius:4px; cursor:pointer; white-space:nowrap; }
   .menu-pop button:hover { background:rgba(0,0,0,.05); }
@@ -1318,6 +1321,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       <input type="number" id="inMin" value="1" min="0" max="59" style="width:48px;"> <span style="font-size:13px;">分</span>
       <label style="cursor:pointer;user-select:none;"><input type="checkbox" id="useSolar" onchange="APP.toggleSolar()" style="vertical-align:middle;margin-right:2px;">真太阳时</label>
       <span id="solarGroup" style="display:none;">
+        <span style="position:relative;display:inline-block;">
+          <input type="text" id="locSearch" placeholder="🔍搜地区" autocomplete="off" style="width:92px;">
+          <div id="locSearchPop" style="display:none;"></div>
+        </span>
         <select id="inProv" onchange="APP.onProvChange()" style="width:80px;"><option value="">省</option></select>
         <select id="inCity" onchange="APP.onCityChange()" style="width:96px;"><option value="">市</option></select>
         <select id="inDist" style="width:96px;"><option value="">区县</option></select>
@@ -1573,6 +1580,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           <label style="cursor:pointer;user-select:none;"><input type="checkbox" id="editSolar" onchange="ARCHIVE.editSolarToggle()">真太阳时</label>
         </div>
         <div class="edit-row" id="editSolarGroup" style="display:none;">
+          <span style="position:relative;display:inline-block;">
+            <input type="text" id="editLocSearch" placeholder="🔍搜地区" autocomplete="off" style="width:92px;">
+            <div id="editLocSearchPop" style="display:none;"></div>
+          </span>
           <label>省</label><select id="editProv" onchange="ARCHIVE.editProvChange()"><option value="">—</option></select>
           <label>市</label><select id="editCity" onchange="ARCHIVE.editCityChange()"><option value="">—</option></select>
           <label>区</label><select id="editDist"><option value="">—</option></select>
@@ -1731,7 +1742,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
 const LOC_DATA = {
   '上海市':{cities:{
-    '上海市':{lng:121.47,dist:['黄浦区','徐汇区','长宁区','静安区','普陀区','虹口区','杨浦区','浦东新区','闵行区','宝山区','嘉定区','金山区','松江区','青浦区','奉贤区','崇明区']}
+    '上海市':{lng:121.47,dist:['黄浦区','徐汇区','长宁区','静安区','普陀区','虹口区','杨浦区','闵行区','宝山区','嘉定区','浦东新区','金山区','松江区','青浦区','奉贤区','崇明区']}
   }},
   '云南省':{cities:{
     '临沧市':{lng:100.09,dist:['临翔区','凤庆县','云县','永德县','镇康县','双江拉祜族佤族布朗族傣族自治县','耿马傣族佤族自治县','沧源佤族自治县']},
@@ -1741,7 +1752,15 @@ const LOC_DATA = {
     '昭通市':{lng:103.72,dist:['昭阳区','鲁甸县','巧家县','盐津县','大关县','永善县','绥江县','镇雄县','彝良县','威信县','水富市']},
     '普洱市':{lng:100.97,dist:['思茅区','宁洱哈尼族彝族自治县','墨江哈尼族自治县','景东彝族自治县','景谷傣族彝族自治县','镇沅彝族哈尼族拉祜族自治县','江城哈尼族彝族自治县','孟连傣族拉祜族佤族自治县','澜沧拉祜族自治县','西盟佤族自治县']},
     '曲靖市':{lng:103.79,dist:['麒麟区','沾益区','马龙区','陆良县','师宗县','罗平县','富源县','会泽县','宣威市']},
-    '玉溪市':{lng:102.55,dist:['红塔区','江川区','通海县','华宁县','易门县','峨山彝族自治县','新平彝族傣族自治县','元江哈尼族彝族傣族自治县','澄江市']}
+    '玉溪市':{lng:102.55,dist:['红塔区','江川区','通海县','华宁县','易门县','峨山彝族自治县','新平彝族傣族自治县','元江哈尼族彝族傣族自治县','澄江市']},
+    '楚雄彝族自治州':{lng:101.55,dist:['楚雄市','禄丰市','双柏县','牟定县','南华县','姚安县','大姚县','永仁县','元谋县','武定县']},
+    '红河哈尼族彝族自治州':{lng:103.36,dist:['个旧市','开远市','蒙自市','弥勒市','屏边苗族自治县','建水县','石屏县','泸西县','元阳县','红河县','金平苗族瑶族傣族自治县','绿春县','河口瑶族自治县']},
+    '文山壮族苗族自治州':{lng:104.24,dist:['文山市','砚山县','西畴县','麻栗坡县','马关县','丘北县','广南县','富宁县']},
+    '西双版纳傣族自治州':{lng:100.8,dist:['景洪市','勐海县','勐腊县']},
+    '大理白族自治州':{lng:100.27,dist:['大理市','漾濞彝族自治县','祥云县','宾川县','弥渡县','南涧彝族自治县','巍山彝族回族自治县','永平县','云龙县','洱源县','剑川县','鹤庆县']},
+    '德宏傣族景颇族自治州':{lng:98.59,dist:['瑞丽市','芒市','梁河县','盈江县','陇川县']},
+    '怒江傈僳族自治州':{lng:98.85,dist:['泸水市','福贡县','贡山独龙族怒族自治县','兰坪白族普米族自治县']},
+    '迪庆藏族自治州':{lng:99.7,dist:['香格里拉市','德钦县','维西傈僳族自治县']}
   }},
   '内蒙古':{cities:{
     '乌兰察布市':{lng:113.12,dist:['集宁区','卓资县','化德县','商都县','兴和县','凉城县','察哈尔右翼前旗','察哈尔右翼中旗','察哈尔右翼后旗','四子王旗','丰镇市']},
@@ -1752,16 +1771,19 @@ const LOC_DATA = {
     '巴彦淖尔市':{lng:107.39,dist:['临河区','五原县','磴口县','乌拉特前旗','乌拉特中旗','乌拉特后旗','杭锦后旗']},
     '赤峰市':{lng:118.89,dist:['红山区','元宝山区','松山区','阿鲁科尔沁旗','巴林左旗','巴林右旗','林西县','克什克腾旗','翁牛特旗','喀喇沁旗','宁城县','敖汉旗']},
     '通辽市':{lng:122.26,dist:['科尔沁区','科尔沁左翼中旗','科尔沁左翼后旗','开鲁县','库伦旗','奈曼旗','扎鲁特旗','通辽经济技术开发区','霍林郭勒市']},
-    '鄂尔多斯市':{lng:109.78,dist:['东胜区','康巴什区','达拉特旗','准格尔旗','鄂托克前旗','鄂托克旗','杭锦旗','乌审旗','伊金霍洛旗']}
+    '鄂尔多斯市':{lng:109.78,dist:['东胜区','康巴什区','达拉特旗','准格尔旗','鄂托克前旗','鄂托克旗','杭锦旗','乌审旗','伊金霍洛旗']},
+    '兴安盟':{lng:122.05,dist:['乌兰浩特市','阿尔山市','科尔沁右翼前旗','科尔沁右翼中旗','扎赉特旗','突泉县']},
+    '锡林郭勒盟':{lng:116.09,dist:['二连浩特市','锡林浩特市','阿巴嘎旗','苏尼特左旗','苏尼特右旗','东乌珠穆沁旗','西乌珠穆沁旗','太仆寺旗','镶黄旗','正镶白旗','正蓝旗','多伦县','乌拉盖管理区管委会']},
+    '阿拉善盟':{lng:105.07,dist:['阿拉善左旗','阿拉善右旗','额济纳旗','内蒙古阿拉善高新技术产业开发区']}
   }},
   '北京市':{cities:{
-    '北京市':{lng:116.4,dist:['东城区','西城区','朝阳区','海淀区','丰台区','石景山区','通州区','大兴区','顺义区','昌平区','房山区','门头沟区','平谷区','怀柔区','密云区','延庆区']}
+    '北京市':{lng:116.4,dist:['东城区','西城区','朝阳区','丰台区','石景山区','海淀区','门头沟区','房山区','通州区','顺义区','昌平区','大兴区','怀柔区','平谷区','密云区','延庆区']}
   }},
   '台湾':{cities:{
-    '台中市':{lng:120.68},
-    '台北市':{lng:121.53},
-    '台南市':{lng:120.22},
-    '高雄市':{lng:120.31}
+    '台中市':{lng:120.68,dist:['']},
+    '台北市':{lng:121.53,dist:['']},
+    '台南市':{lng:120.22,dist:['']},
+    '高雄市':{lng:120.31,dist:['']}
   }},
   '吉林省':{cities:{
     '吉林市':{lng:126.55,dist:['昌邑区','龙潭区','船营区','丰满区','永吉县','吉林经济开发区','吉林高新技术产业开发区','吉林中国新加坡食品区','蛟河市','桦甸市','舒兰市','磐石市']},
@@ -1784,7 +1806,7 @@ const LOC_DATA = {
     '广元市':{lng:105.83,dist:['利州区','昭化区','朝天区','旺苍县','青川县','剑阁县','苍溪县']},
     '广安市':{lng:106.63,dist:['广安区','前锋区','岳池县','武胜县','邻水县','华蓥市']},
     '德阳市':{lng:104.4,dist:['旌阳区','罗江区','中江县','广汉市','什邡市','绵竹市']},
-    '成都市':{lng:104.07,dist:['锦江区','青羊区','金牛区','武侯区','成华区','龙泉驿区','青白江区','新都区','温江区','双流区','郫都区','新津区','都江堰市','彭州市','邛崃市','崇州市','简阳市','金堂县','大邑县','蒲江县']},
+    '成都市':{lng:104.07,dist:['锦江区','青羊区','金牛区','武侯区','成华区','龙泉驿区','青白江区','新都区','温江区','双流区','郫都区','新津区','金堂县','大邑县','蒲江县','都江堰市','彭州市','邛崃市','崇州市','简阳市']},
     '攀枝花市':{lng:101.72,dist:['东区','西区','仁和区','米易县','盐边县']},
     '泸州市':{lng:105.44,dist:['江阳区','纳溪区','龙马潭区','泸县','合江县','叙永县','古蔺县']},
     '甘孜州':{lng:101.96,dist:['康定市','泸定县','丹巴县','九龙县','雅江县','道孚县','炉霍县','甘孜县','新龙县','德格县','白玉县','石渠县','色达县','理塘县','巴塘县','乡城县','稻城县','得荣县']},
@@ -1798,7 +1820,7 @@ const LOC_DATA = {
     '雅安市':{lng:103.01,dist:['雨城区','名山区','荥经县','汉源县','石棉县','天全县','芦山县','宝兴县']}
   }},
   '天津市':{cities:{
-    '天津市':{lng:117.2,dist:['和平区','河东区','河西区','南开区','河北区','红桥区','滨海新区','东丽区','西青区','津南区','北辰区','武清区','宝坻区','宁河区','静海区','蓟州区']}
+    '天津市':{lng:117.2,dist:['和平区','河东区','河西区','南开区','河北区','红桥区','东丽区','西青区','津南区','北辰区','武清区','宝坻区','滨海新区','宁河区','静海区','蓟州区']}
   }},
   '宁夏':{cities:{
     '中卫市':{lng:105.2,dist:['沙坡头区','中宁县','海原县']},
@@ -1816,7 +1838,7 @@ const LOC_DATA = {
     '宿州市':{lng:116.97,dist:['埇桥区','砀山县','萧县','灵璧县','泗县','宿州马鞍山现代产业园区','宿州经济技术开发区']},
     '池州市':{lng:117.49,dist:['贵池区','东至县','石台县','青阳县']},
     '淮北市':{lng:116.8,dist:['杜集区','相山区','烈山区','濉溪县']},
-    '淮南市':{lng:117.0,dist:['大通区','田家庵区','谢家集区','八公山区','潘集区','凤台县','寿县']},
+    '淮南市':{lng:117,dist:['大通区','田家庵区','谢家集区','八公山区','潘集区','凤台县','寿县']},
     '滁州市':{lng:118.33,dist:['琅琊区','南谯区','来安县','全椒县','定远县','凤阳县','中新苏滁高新技术产业开发区','滁州经济技术开发区','天长市','明光市']},
     '芜湖市':{lng:118.43,dist:['镜湖区','鸠江区','弋江区','湾沚区','繁昌区','南陵县','芜湖经济技术开发区','安徽芜湖三山经济开发区','无为市']},
     '蚌埠市':{lng:117.39,dist:['龙子湖区','蚌山区','禹会区','淮上区','怀远县','五河县','固镇县','蚌埠市高新技术开发区','蚌埠市经济开发区']},
@@ -1833,7 +1855,7 @@ const LOC_DATA = {
     '日照市':{lng:119.53,dist:['东港区','岚山区','五莲县','莒县','日照经济技术开发区']},
     '枣庄市':{lng:117.32,dist:['市中区','薛城区','峄城区','台儿庄区','山亭区','滕州市']},
     '泰安市':{lng:117.09,dist:['泰山区','岱岳区','宁阳县','东平县','新泰市','肥城市']},
-    '济南市':{lng:117.0,dist:['历下区','市中区','槐荫区','天桥区','历城区','长清区','章丘区','济阳区','莱芜区','钢城区','平阴县','商河县','济南高新技术产业开发区']},
+    '济南市':{lng:117,dist:['历下区','市中区','槐荫区','天桥区','历城区','长清区','章丘区','济阳区','莱芜区','钢城区','平阴县','商河县','济南高新技术产业开发区']},
     '济宁市':{lng:116.59,dist:['任城区','兖州区','微山县','鱼台县','金乡县','嘉祥县','汶上县','泗水县','梁山县','济宁高新技术产业开发区','曲阜市','邹城市']},
     '淄博市':{lng:118.05,dist:['淄川区','张店区','博山区','临淄区','周村区','桓台县','高青县','沂源县']},
     '滨州市':{lng:117.97,dist:['滨城区','沾化区','惠民县','阳信县','无棣县','博兴县','邹平市']},
@@ -1852,13 +1874,13 @@ const LOC_DATA = {
     '晋中市':{lng:112.75,dist:['榆次区','太谷区','榆社县','左权县','和顺县','昔阳县','寿阳县','祁县','平遥县','灵石县','介休市']},
     '晋城市':{lng:112.85,dist:['城区','沁水县','阳城县','陵川县','泽州县','高平市']},
     '朔州市':{lng:112.44,dist:['朔城区','平鲁区','山阴县','应县','右玉县','山西朔州经济开发区','怀仁市']},
-    '运城市':{lng:111.0,dist:['盐湖区','临猗县','万荣县','闻喜县','稷山县','新绛县','绛县','垣曲县','夏县','平陆县','芮城县','永济市','河津市']},
+    '运城市':{lng:111,dist:['盐湖区','临猗县','万荣县','闻喜县','稷山县','新绛县','绛县','垣曲县','夏县','平陆县','芮城县','永济市','河津市']},
     '长治市':{lng:113.12,dist:['潞州区','上党区','屯留区','潞城区','襄垣县','平顺县','黎城县','壶关县','长子县','武乡县','沁县','沁源县']},
     '阳泉市':{lng:113.58,dist:['城区','矿区','郊区','平定县','盂县']}
   }},
   '广东省':{cities:{
-    '东莞市':{lng:113.75,dist:['东莞市']},
-    '中山市':{lng:113.38,dist:['中山市']},
+    '东莞市':{lng:113.75,dist:['东城街道','南城街道','万江街道','莞城街道','石碣镇','石龙镇','茶山镇','石排镇','企石镇','横沥镇','桥头镇','谢岗镇','东坑镇','常平镇','寮步镇','樟木头镇','大朗镇','黄江镇','清溪镇','塘厦镇','凤岗镇','大岭山镇','长安镇','虎门镇','厚街镇','沙田镇','道滘镇','洪梅镇','麻涌镇','望牛墩镇','中堂镇','高埗镇','松山湖','东莞港','东莞生态园','东莞滨海湾新区']},
+    '中山市':{lng:113.38,dist:['石岐街道','东区街道','中山港街道','西区街道','南区街道','五桂山街道','民众街道','南朗街道','黄圃镇','东凤镇','古镇镇','沙溪镇','坦洲镇','港口镇','三角镇','横栏镇','南头镇','阜沙镇','三乡镇','板芙镇','大涌镇','神湾镇','小榄镇']},
     '云浮市':{lng:112.04,dist:['云城区','云安区','新兴县','郁南县','罗定市']},
     '佛山市':{lng:113.12,dist:['禅城区','南海区','顺德区','三水区','高明区']},
     '广州市':{lng:113.26,dist:['荔湾区','越秀区','海珠区','天河区','白云区','黄埔区','番禺区','花都区','南沙区','从化区','增城区']},
@@ -1899,7 +1921,29 @@ const LOC_DATA = {
     '乌鲁木齐市':{lng:87.62,dist:['天山区','沙依巴克区','新市区','水磨沟区','头屯河区','达坂城区','米东区','乌鲁木齐县']},
     '克拉玛依市':{lng:84.87,dist:['独山子区','克拉玛依区','白碱滩区','乌尔禾区']},
     '吐鲁番市':{lng:89.19,dist:['高昌区','鄯善县','托克逊县']},
-    '哈密市':{lng:93.51,dist:['伊州区','巴里坤哈萨克自治县','伊吾县']}
+    '哈密市':{lng:93.51,dist:['伊州区','巴里坤哈萨克自治县','伊吾县']},
+    '昌吉回族自治州':{lng:87.3,dist:['昌吉市','阜康市','呼图壁县','玛纳斯县','奇台县','吉木萨尔县','木垒哈萨克自治县']},
+    '博尔塔拉蒙古自治州':{lng:82.07,dist:['博乐市','阿拉山口市','精河县','温泉县']},
+    '巴音郭楞蒙古自治州':{lng:86.15,dist:['库尔勒市','轮台县','尉犁县','若羌县','且末县','焉耆回族自治县','和静县','和硕县','博湖县']},
+    '阿克苏地区':{lng:80.26,dist:['阿克苏市','库车市','温宿县','沙雅县','新和县','拜城县','乌什县','阿瓦提县','柯坪县']},
+    '克孜勒苏柯尔克孜自治州':{lng:76.17,dist:['阿图什市','阿克陶县','阿合奇县','乌恰县']},
+    '喀什地区':{lng:75.99,dist:['喀什市','疏附县','疏勒县','英吉沙县','泽普县','莎车县','叶城县','麦盖提县','岳普湖县','伽师县','巴楚县','塔什库尔干塔吉克自治县']},
+    '和田地区':{lng:79.92,dist:['和田市','和田县','墨玉县','皮山县','洛浦县','策勒县','于田县','民丰县']},
+    '伊犁哈萨克自治州':{lng:81.33,dist:['伊宁市','奎屯市','霍尔果斯市','伊宁县','察布查尔锡伯自治县','霍城县','巩留县','新源县','昭苏县','特克斯县','尼勒克县']},
+    '塔城地区':{lng:82.98,dist:['塔城市','乌苏市','沙湾市','额敏县','托里县','裕民县','和布克赛尔蒙古自治县']},
+    '阿勒泰地区':{lng:88.14,dist:['阿勒泰市','布尔津县','富蕴县','福海县','哈巴河县','青河县','吉木乃县']},
+    '石河子市':{lng:86.08,dist:[]},
+    '阿拉尔市':{lng:81.29,dist:[]},
+    '图木舒克市':{lng:79.87,dist:[]},
+    '五家渠市':{lng:87.54,dist:[]},
+    '北屯市':{lng:87.8,dist:[]},
+    '铁门关市':{lng:85.68,dist:[]},
+    '双河市':{lng:82.06,dist:[]},
+    '可克达拉市':{lng:80.78,dist:[]},
+    '昆玉市':{lng:79.29,dist:[]},
+    '胡杨河市':{lng:84.68,dist:[]},
+    '新星市':{lng:93.7,dist:[]},
+    '白杨市':{lng:83.63,dist:[]}
   }},
   '江苏省':{cities:{
     '南京市':{lng:118.8,dist:['玄武区','秦淮区','建邺区','鼓楼区','浦口区','栖霞区','雨花台区','江宁区','六合区','溧水区','高淳区']},
@@ -1918,7 +1962,7 @@ const LOC_DATA = {
   }},
   '江西省':{cities:{
     '上饶市':{lng:117.97,dist:['信州区','广丰区','广信区','玉山县','铅山县','横峰县','弋阳县','余干县','鄱阳县','万年县','婺源县','德兴市']},
-    '九江市':{lng:116.0,dist:['濂溪区','浔阳区','柴桑区','武宁县','修水县','永修县','德安县','都昌县','湖口县','彭泽县','瑞昌市','共青城市','庐山市']},
+    '九江市':{lng:116,dist:['濂溪区','浔阳区','柴桑区','武宁县','修水县','永修县','德安县','都昌县','湖口县','彭泽县','瑞昌市','共青城市','庐山市']},
     '南昌市':{lng:115.86,dist:['东湖区','西湖区','青云谱区','青山湖区','新建区','红谷滩区','南昌县','安义县','进贤县']},
     '吉安市':{lng:114.99,dist:['吉州区','青原区','吉安县','吉水县','峡江县','新干县','永丰县','泰和县','遂川县','万安县','安福县','永新县','井冈山市']},
     '宜春市':{lng:114.42,dist:['袁州区','奉新县','万载县','上高县','宜丰县','靖安县','铜鼓县','丰城市','樟树市','高安市']},
@@ -1936,7 +1980,7 @@ const LOC_DATA = {
     '张家口市':{lng:114.89,dist:['桥东区','桥西区','宣化区','下花园区','万全区','崇礼区','张北县','康保县','沽源县','尚义县','蔚县','阳原县','怀安县','怀来县','涿鹿县','赤城县','张家口经济开发区','张家口市察北管理区','张家口市塞北管理区']},
     '承德市':{lng:117.93,dist:['双桥区','双滦区','鹰手营子矿区','承德县','兴隆县','滦平县','隆化县','丰宁满族自治县','宽城满族自治县','围场满族蒙古族自治县','承德高新技术产业开发区','平泉市']},
     '沧州市':{lng:116.84,dist:['新华区','运河区','沧县','青县','东光县','海兴县','盐山县','肃宁县','南皮县','吴桥县','献县','孟村回族自治县','河北沧州经济开发区','沧州高新技术产业开发区','沧州渤海新区','泊头市','任丘市','黄骅市','河间市']},
-    '石家庄市':{lng:114.51,dist:['长安区','桥西区','新华区','裕华区']},
+    '石家庄市':{lng:114.51,dist:['长安区','桥西区','新华区','井陉矿区','裕华区','藁城区','鹿泉区','栾城区','井陉县','正定县','行唐县','灵寿县','高邑县','深泽县','赞皇县','无极县','平山县','元氏县','赵县','石家庄高新技术产业开发区','石家庄循环化工园区','辛集市','晋州市','新乐市']},
     '秦皇岛市':{lng:119.6,dist:['海港区','山海关区','北戴河区','抚宁区','青龙满族自治县','昌黎县','卢龙县','秦皇岛市经济技术开发区','北戴河新区']},
     '衡水市':{lng:115.67,dist:['桃城区','冀州区','枣强县','武邑县','武强县','饶阳县','安平县','故城县','景县','阜城县','河北衡水高新技术产业开发区','衡水滨湖新区','深州市']},
     '邢台市':{lng:114.5,dist:['襄都区','信都区','任泽区','南和区','临城县','内丘县','柏乡县','隆尧县','宁晋县','巨鹿县','新河县','广宗县','平乡县','威县','清河县','临西县','河北邢台经济开发区','南宫市','沙河市']},
@@ -1959,7 +2003,8 @@ const LOC_DATA = {
     '许昌市':{lng:113.85,dist:['魏都区','建安区','鄢陵县','襄城县','许昌经济技术开发区','禹州市','长葛市']},
     '郑州市':{lng:113.65,dist:['中原区','二七区','管城回族区','金水区','上街区','惠济区','中牟县','郑州经济技术开发区','郑州高新技术产业开发区','郑州航空港经济综合实验区','巩义市','荥阳市','新密市','新郑市','登封市']},
     '驻马店市':{lng:114.02,dist:['驿城区','西平县','上蔡县','平舆县','正阳县','确山县','泌阳县','汝南县','遂平县','新蔡县','河南驻马店经济开发区']},
-    '鹤壁市':{lng:114.3,dist:['鹤山区','山城区','淇滨区','浚县','淇县','鹤壁经济技术开发区']}
+    '鹤壁市':{lng:114.3,dist:['鹤山区','山城区','淇滨区','浚县','淇县','鹤壁经济技术开发区']},
+    '济源市':{lng:112.6,dist:[]}
   }},
   '浙江省':{cities:{
     '丽水市':{lng:119.92,dist:['莲都区','青田县','缙云县','遂昌县','松阳县','云和县','庆元县','景宁畲族自治县','龙泉市']},
@@ -1977,8 +2022,23 @@ const LOC_DATA = {
   '海南省':{cities:{
     '三亚市':{lng:109.51,dist:['海棠区','吉阳区','天涯区','崖州区']},
     '三沙市':{lng:112.34,dist:['西沙群岛','南沙群岛','中沙群岛的岛礁及其海域']},
-    '儋州市':{lng:109.58,dist:['儋州市']},
-    '海口市':{lng:110.32,dist:['秀英区','龙华区','琼山区','美兰区']}
+    '儋州市':{lng:109.58,dist:['那大镇','和庆镇','南丰镇','大成镇','雅星镇','兰洋镇','光村镇','木棠镇','海头镇','峨蔓镇','王五镇','白马井镇','中和镇','排浦镇','东成镇','新州镇','洋浦经济开发区','华南热作学院']},
+    '海口市':{lng:110.32,dist:['秀英区','龙华区','琼山区','美兰区']},
+    '五指山市':{lng:109.52,dist:[]},
+    '琼海市':{lng:110.47,dist:[]},
+    '文昌市':{lng:110.8,dist:[]},
+    '万宁市':{lng:110.39,dist:[]},
+    '东方市':{lng:108.65,dist:[]},
+    '定安县':{lng:110.35,dist:[]},
+    '屯昌县':{lng:110.1,dist:[]},
+    '澄迈县':{lng:110,dist:[]},
+    '临高县':{lng:109.69,dist:[]},
+    '白沙黎族自治县':{lng:109.45,dist:[]},
+    '昌江黎族自治县':{lng:109.05,dist:[]},
+    '乐东黎族自治县':{lng:109.17,dist:[]},
+    '陵水黎族自治县':{lng:110.04,dist:[]},
+    '保亭黎族苗族自治县':{lng:109.7,dist:[]},
+    '琼中黎族苗族自治县':{lng:109.84,dist:[]}
   }},
   '湖北省':{cities:{
     '十堰市':{lng:110.8,dist:['茅箭区','张湾区','郧阳区','郧西县','竹山县','竹溪县','房县','丹江口市']},
@@ -1993,10 +2053,14 @@ const LOC_DATA = {
     '鄂州市':{lng:114.89,dist:['梁子湖区','华容区','鄂城区']},
     '随州市':{lng:113.38,dist:['曾都区','随县','广水市']},
     '黄冈市':{lng:114.88,dist:['黄州区','团风县','红安县','罗田县','英山县','浠水县','蕲春县','黄梅县','龙感湖管理区','麻城市','武穴市']},
-    '黄石市':{lng:115.04,dist:['黄石港区','西塞山区','下陆区','铁山区','阳新县','大冶市']}
+    '黄石市':{lng:115.04,dist:['黄石港区','西塞山区','下陆区','铁山区','阳新县','大冶市']},
+    '仙桃市':{lng:113.45,dist:[]},
+    '潜江市':{lng:112.9,dist:[]},
+    '天门市':{lng:113.17,dist:[]},
+    '神农架林区':{lng:110.68,dist:[]}
   }},
   '湖南省':{cities:{
-    '娄底市':{lng:112.0,dist:['娄星区','双峰县','新化县','冷水江市','涟源市']},
+    '娄底市':{lng:112,dist:['娄星区','双峰县','新化县','冷水江市','涟源市']},
     '岳阳市':{lng:113.13,dist:['岳阳楼区','云溪区','君山区','岳阳县','华容县','湘阴县','平江县','岳阳市屈原管理区','汨罗市','临湘市']},
     '常德市':{lng:111.7,dist:['武陵区','鼎城区','安乡县','汉寿县','澧县','临澧县','桃源县','石门县','常德市西洞庭管理区','津市市']},
     '张家界市':{lng:110.48,dist:['永定区','武陵源区','慈利县','桑植县']},
@@ -2012,11 +2076,11 @@ const LOC_DATA = {
     '长沙市':{lng:112.97,dist:['芙蓉区','天心区','岳麓区','开福区','雨花区','望城区','长沙县','浏阳市','宁乡市']}
   }},
   '澳门':{cities:{
-    '澳门':{lng:113.55}
+    '澳门':{lng:113.55,dist:['']}
   }},
   '甘肃省':{cities:{
     '兰州市':{lng:103.83,dist:['城关区','七里河区','西固区','安宁区','红古区','永登县','皋兰县','榆中县','兰州新区']},
-    '嘉峪关市':{lng:98.29,dist:['嘉峪关市']},
+    '嘉峪关市':{lng:98.29,dist:['雄关街道','钢城街道','新城镇','峪泉镇','文殊镇']},
     '天水市':{lng:105.72,dist:['秦州区','麦积区','清水县','秦安县','甘谷县','武山县','张家川回族自治县']},
     '定西市':{lng:104.63,dist:['安定区','通渭县','陇西县','渭源县','临洮县','漳县','岷县']},
     '平凉市':{lng:106.67,dist:['崆峒区','泾川县','灵台县','崇信县','庄浪县','静宁县','华亭市']},
@@ -2026,7 +2090,9 @@ const LOC_DATA = {
     '白银市':{lng:104.14,dist:['白银区','平川区','靖远县','会宁县','景泰县']},
     '酒泉市':{lng:98.52,dist:['肃州区','金塔县','瓜州县','肃北蒙古族自治县','阿克塞哈萨克族自治县','玉门市','敦煌市']},
     '金昌市':{lng:102.19,dist:['金川区','永昌县']},
-    '陇南市':{lng:104.93,dist:['武都区','成县','文县','宕昌县','康县','西和县','礼县','徽县','两当县']}
+    '陇南市':{lng:104.93,dist:['武都区','成县','文县','宕昌县','康县','西和县','礼县','徽县','两当县']},
+    '临夏回族自治州':{lng:103.21,dist:['临夏市','临夏县','康乐县','永靖县','广河县','和政县','东乡族自治县','积石山保安族东乡族撒拉族自治县']},
+    '甘南藏族自治州':{lng:102.91,dist:['合作市','临潭县','卓尼县','舟曲县','迭部县','玛曲县','碌曲县','夏河县']}
   }},
   '福建省':{cities:{
     '三明市':{lng:117.64,dist:['三元区','沙县区','明溪县','清流县','宁化县','大田县','尤溪县','将乐县','泰宁县','建宁县','永安市']},
@@ -2045,7 +2111,8 @@ const LOC_DATA = {
     '日喀则市':{lng:88.88,dist:['桑珠孜区','南木林县','江孜县','定日县','萨迦县','拉孜县','昂仁县','谢通门县','白朗县','仁布县','康马县','定结县','仲巴县','亚东县','吉隆县','聂拉木县','萨嘎县','岗巴县']},
     '昌都市':{lng:97.18,dist:['卡若区','江达县','贡觉县','类乌齐县','丁青县','察雅县','八宿县','左贡县','芒康县','洛隆县','边坝县']},
     '林芝市':{lng:94.36,dist:['巴宜区','工布江达县','墨脱县','波密县','察隅县','朗县','米林市']},
-    '那曲市':{lng:92.06,dist:['色尼区','嘉黎县','比如县','聂荣县','安多县','申扎县','索县','班戈县','巴青县','尼玛县','双湖县']}
+    '那曲市':{lng:92.06,dist:['色尼区','嘉黎县','比如县','聂荣县','安多县','申扎县','索县','班戈县','巴青县','尼玛县','双湖县']},
+    '阿里地区':{lng:80.11,dist:['普兰县','札达县','噶尔县','日土县','革吉县','改则县','措勤县']}
   }},
   '贵州省':{cities:{
     '六盘水市':{lng:104.83,dist:['钟山区','六枝特区','水城区','盘州市']},
@@ -2053,7 +2120,10 @@ const LOC_DATA = {
     '毕节市':{lng:105.29,dist:['七星关区','大方县','金沙县','织金县','纳雍县','威宁彝族回族苗族自治县','赫章县','黔西市']},
     '贵阳市':{lng:106.63,dist:['南明区','云岩区','花溪区','乌当区','白云区','观山湖区','开阳县','息烽县','修文县','清镇市']},
     '遵义市':{lng:106.93,dist:['红花岗区','汇川区','播州区','桐梓县','绥阳县','正安县','道真仡佬族苗族自治县','务川仡佬族苗族自治县','凤冈县','湄潭县','余庆县','习水县','赤水市','仁怀市']},
-    '铜仁市':{lng:109.19,dist:['碧江区','万山区','江口县','玉屏侗族自治县','石阡县','思南县','印江土家族苗族自治县','德江县','沿河土家族自治县','松桃苗族自治县']}
+    '铜仁市':{lng:109.19,dist:['碧江区','万山区','江口县','玉屏侗族自治县','石阡县','思南县','印江土家族苗族自治县','德江县','沿河土家族自治县','松桃苗族自治县']},
+    '黔西南布依族苗族自治州':{lng:104.9,dist:['兴义市','兴仁市','普安县','晴隆县','贞丰县','望谟县','册亨县','安龙县']},
+    '黔东南苗族侗族自治州':{lng:107.98,dist:['凯里市','黄平县','施秉县','三穗县','镇远县','岑巩县','天柱县','锦屏县','剑河县','台江县','黎平县','榕江县','从江县','雷山县','麻江县','丹寨县']},
+    '黔南布依族苗族自治州':{lng:107.52,dist:['都匀市','福泉市','荔波县','贵定县','瓮安县','独山县','平塘县','罗甸县','长顺县','龙里县','惠水县','三都水族自治县']}
   }},
   '辽宁省':{cities:{
     '丹东市':{lng:124.4,dist:['元宝区','振兴区','振安区','宽甸满族自治县','东港市','凤城市']},
@@ -2072,7 +2142,7 @@ const LOC_DATA = {
     '鞍山市':{lng:122.99,dist:['铁东区','铁西区','立山区','千山区','台安县','岫岩满族自治县','海城市']}
   }},
   '重庆市':{cities:{
-    '重庆市':{lng:106.55,dist:['渝中区','江北区','南岸区','沙坪坝区','九龙坡区','大渡口区','北碚区','渝北区','巴南区','涪陵区','万州区','黔江区','长寿区','江津区','合川区','永川区']}
+    '重庆市':{lng:106.55,dist:['万州区','涪陵区','渝中区','大渡口区','江北区','沙坪坝区','九龙坡区','南岸区','北碚区','綦江区','大足区','渝北区','巴南区','黔江区','长寿区','江津区','合川区','永川区','南川区','璧山区','铜梁区','潼南区','荣昌区','开州区','梁平区','武隆区','城口县','丰都县','垫江县','忠县','云阳县','奉节县','巫山县','巫溪县','石柱土家族自治县','秀山土家族苗族自治县','酉阳土家族苗族自治县','彭水苗族土家族自治县']}
   }},
   '陕西省':{cities:{
     '咸阳市':{lng:108.71,dist:['秦都区','杨陵区','渭城区','三原县','泾阳县','乾县','礼泉县','永寿县','长武县','旬邑县','淳化县','武功县','兴平市','彬州市']},
@@ -2088,13 +2158,19 @@ const LOC_DATA = {
   }},
   '青海省':{cities:{
     '海东市':{lng:102.1,dist:['乐都区','平安区','民和回族土族自治县','互助土族自治县','化隆回族自治县','循化撒拉族自治县']},
-    '西宁市':{lng:101.78,dist:['城东区','城中区','城西区','城北区','湟中区','大通回族土族自治县','湟源县']}
+    '西宁市':{lng:101.78,dist:['城东区','城中区','城西区','城北区','湟中区','大通回族土族自治县','湟源县']},
+    '海北藏族自治州':{lng:100.99,dist:['门源回族自治县','祁连县','海晏县','刚察县']},
+    '黄南藏族自治州':{lng:102.02,dist:['同仁市','尖扎县','泽库县','河南蒙古族自治县']},
+    '海南藏族自治州':{lng:100.62,dist:['共和县','同德县','贵德县','兴海县','贵南县']},
+    '果洛藏族自治州':{lng:100.24,dist:['玛沁县','班玛县','甘德县','达日县','久治县','玛多县']},
+    '玉树藏族自治州':{lng:97.01,dist:['玉树市','杂多县','称多县','治多县','囊谦县','曲麻莱县']},
+    '海西蒙古族藏族自治州':{lng:97.37,dist:['格尔木市','德令哈市','茫崖市','乌兰县','都兰县','天峻县','大柴旦行政委员会']}
   }},
   '香港':{cities:{
-    '香港':{lng:114.17}
+    '香港':{lng:114.17,dist:['']}
   }},
   '黑龙江省':{cities:{
-    '七台河市':{lng:131.0,dist:['新兴区','桃山区','茄子河区','勃利县']},
+    '七台河市':{lng:131,dist:['新兴区','桃山区','茄子河区','勃利县']},
     '伊春市':{lng:128.84,dist:['伊美区','乌翠区','友好区','嘉荫县','汤旺县','丰林县','大箐山县','南岔县','金林区','铁力市']},
     '佳木斯市':{lng:130.32,dist:['向阳区','前进区','东风区','郊区','桦南县','桦川县','汤原县','同江市','富锦市','抚远市']},
     '双鸭山市':{lng:131.16,dist:['尖山区','岭东区','四方台区','宝山区','集贤县','友谊县','宝清县','饶河县']},
@@ -2105,8 +2181,9 @@ const LOC_DATA = {
     '鸡西市':{lng:130.97,dist:['鸡冠区','恒山区','滴道区','梨树区','城子河区','麻山区','鸡东县','虎林市','密山市']},
     '鹤岗市':{lng:130.3,dist:['向阳区','工农区','南山区','兴安区','东山区','兴山区','萝北县','绥滨县']},
     '黑河市':{lng:127.49,dist:['爱辉区','逊克县','孙吴县','北安市','五大连池市','嫩江市']},
-    '齐齐哈尔市':{lng:123.92,dist:['龙沙区','建华区','铁锋区','昂昂溪区','富拉尔基区','碾子山区','梅里斯达斡尔族区','龙江县','依安县','泰来县','甘南县','富裕县','克山县','克东县','拜泉县','讷河市']}
-  }},
+    '齐齐哈尔市':{lng:123.92,dist:['龙沙区','建华区','铁锋区','昂昂溪区','富拉尔基区','碾子山区','梅里斯达斡尔族区','龙江县','依安县','泰来县','甘南县','富裕县','克山县','克东县','拜泉县','讷河市']},
+    '大兴安岭地区':{lng:124.12,dist:['漠河市','呼玛县','塔河县','加格达奇区','松岭区','新林区','呼中区']}
+  }}
 };
 
 
@@ -22373,6 +22450,97 @@ function cmpSetState(entries) {
   }
 })();
 
+// 出生地搜索：跨省/市/区县模糊查找，选中后回填级联下拉（真太阳时录入 + 档案编辑弹窗两处）
+function locSearchBuildIndex() {
+  var flat = [];
+  Object.keys(LOC_DATA).forEach(function(p) {
+    var cities = LOC_DATA[p].cities;
+    Object.keys(cities).forEach(function(c) {
+      var cd = cities[c];
+      var ds = (cd.dist && cd.dist.length) ? cd.dist : [''];
+      ds.forEach(function(d) { flat.push({ p: p, c: c, d: d }); });
+    });
+  });
+  return flat;
+}
+
+function locSearchQuery(flat, q) {
+  q = (q || '').replace(/\s+/g, '');
+  if (!q) return [];
+  var hits = [];
+  for (var i = 0; i < flat.length; i++) {
+    var it = flat[i];
+    var hay = it.p + it.c + it.d;
+    if (hay.indexOf(q) === -1) continue;
+    var rank = (it.c.indexOf(q) === 0) ? 0 : (it.c.indexOf(q) !== -1 ? 1 : (it.d && it.d.indexOf(q) !== -1 ? 2 : (it.p.indexOf(q) !== -1 ? 3 : 4)));
+    hits.push({ it: it, rank: rank });
+  }
+  hits.sort(function(a, b) { return a.rank - b.rank; });
+  return hits.slice(0, 30).map(function(h) { return h.it; });
+}
+
+function locSearchAttach(cfg) {
+  var inp = document.getElementById(cfg.input);
+  var pop = document.getElementById(cfg.pop);
+  if (!inp || !pop) return;
+  var flat = locSearchBuildIndex();
+  var items = [];
+  pop.classList.add('bz-loc-pop');
+  function render() {
+    items = locSearchQuery(flat, inp.value);
+    if (!items.length) { pop.style.display = 'none'; return; }
+    pop.innerHTML = '';
+    items.forEach(function(it, idx) {
+      var d = document.createElement('div');
+      d.className = 'bz-loc-it' + (idx === 0 ? ' act' : '');
+      d.textContent = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+      d.addEventListener('mousedown', function(ev) { ev.preventDefault(); cfg.onPick(it); });
+      pop.appendChild(d);
+    });
+    pop.style.display = '';
+  }
+  function hide() { pop.style.display = 'none'; }
+  inp.addEventListener('input', render);
+  inp.addEventListener('focus', function() { if (inp.value) render(); });
+  inp.addEventListener('blur', function() { setTimeout(hide, 150); });
+  inp.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') { hide(); return; }
+    if (ev.key === 'Enter' && items.length) { ev.preventDefault(); cfg.onPick(items[0]); }
+  });
+  return { render: render, hide: hide };
+}
+
+(function initLocSearchMain() {
+  locSearchAttach({
+    input: 'locSearch', pop: 'locSearchPop',
+    onPick: function(it) {
+      var inp = document.getElementById('locSearch');
+      document.getElementById('inProv').value = it.p;
+      onProvChange();
+      document.getElementById('inCity').value = it.c;
+      onCityChange();
+      if (it.d) document.getElementById('inDist').value = it.d;
+      inp.value = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+      updateSolarPreview();
+    }
+  });
+})();
+
+(function initLocSearchEdit() {
+  locSearchAttach({
+    input: 'editLocSearch', pop: 'editLocSearchPop',
+    onPick: function(it) {
+      var inp = document.getElementById('editLocSearch');
+      document.getElementById('editProv').value = it.p;
+      editProvChange();
+      document.getElementById('editCity').value = it.c;
+      editCityChange();
+      if (it.d) document.getElementById('editDist').value = it.d;
+      inp.value = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+    }
+  });
+})();
+
 function onProvChange() {
   const prov = document.getElementById('inProv').value;
   const cSel = document.getElementById('inCity');
@@ -23799,6 +23967,26 @@ function captureScreenshot() {
   })();
 
   // === 边界测试：真太阳时功能（如存在则验证，不存在则标记跳过）===
+  (function testLocSearch() {
+    tests.push({ section:'边界 — 出生地搜索(v0.105)' });
+    try {
+      var flat = locSearchBuildIndex();
+      tests.push(eq('搜索索引非空', flat.length > 3000, true));
+      var q1 = locSearchQuery(flat, '青秀');
+      tests.push(eq('搜「青秀」命中南宁市青秀区', q1.length > 0 && q1[0].c === '南宁市' && q1[0].d === '青秀区', true));
+      var q2 = locSearchQuery(flat, '大理');
+      tests.push(eq('搜「大理」命中大理白族自治州', q2.some(function(x){return x.c==='大理白族自治州';}), true));
+      var q3 = locSearchQuery(flat, '虎门');
+      tests.push(eq('搜「虎门」命中东莞虎门镇', q3.some(function(x){return x.c==='东莞市'&&x.d==='虎门镇';}), true));
+      tests.push(eq('新数据:大理州经度≈100.27', Math.abs(LOC_DATA['云南省'].cities['大理白族自治州'].lng - 100.27) < 0.6, true));
+      tests.push(eq('新数据:儋州市18镇', (LOC_DATA['海南省'].cities['儋州市'].dist||[]).length >= 18, true));
+      tests.push(eq('搜索框输入存在', !!document.getElementById('locSearch'), true));
+      tests.push(eq('编辑弹窗搜索输入存在', !!document.getElementById('editLocSearch'), true));
+      tests.push(eq('空查询返回空', locSearchQuery(flat, '').length === 0, true));
+    } catch (e) {
+      tests.push(eq('出生地搜索异常', String(e), '无'));
+    }
+  })();
   (function testSolarCrossDay() {
     tests.push({ section:'边界 — 真太阳时' });
     if (typeof adjustToSolarTime === 'function') {
@@ -28731,7 +28919,9 @@ function captureScreenshot() {
       return;
     }
     var SKEY = 'bz_split_pct', RKEY = 'bz_rec_mode';
+    var SSK = 'bz_ssh_selected_v1', GSK = 'bz_gan_selected_v1';
     var sSplit = localStorage.getItem(SKEY), sRec = localStorage.getItem(RKEY);
+    var sSsh = localStorage.getItem(SSK), sGan = localStorage.getItem(GSK);
     var host = document.getElementById('tst-out');
     if (!host) { host = document.createElement('div'); host.id = 'tst-out'; document.body.appendChild(host); }
     var prevCss = host.getAttribute('style') || '';
@@ -28740,6 +28930,8 @@ function captureScreenshot() {
     try {
       localStorage.removeItem(SKEY);
       localStorage.removeItem(RKEY);
+      localStorage.setItem(SSK, '[]');
+      localStorage.setItem(GSK, '[]');
       R.renderChart(pd, undefined, 'tst-out');
       var grip = host.querySelector('.bz-split');
       tests.push(eq(sec + ' P01: 默认两栏模式渲染分隔条且 cursor=col-resize', grip ? getComputedStyle(grip).cursor : 'MISS', 'col-resize'));
@@ -28753,6 +28945,11 @@ function captureScreenshot() {
       R.renderChart(pd, undefined, 'tst-out');
       var cols = host.querySelector('.body-cols');
       grip = cols.querySelector('.bz-split');
+      var dragOk = !!grip && !!cols;
+      if (!dragOk) {
+        tests.push(fail(sec + ' P03: 分隔条未渲染(星曜/十干隔离失效)', 'MISS'));
+        tests.push(fail(sec + ' P06: 跳过(依赖分隔条)', 'SKIP'));
+      } else {
       var mc = cols.querySelector('.main-col');
       var cr = cols.getBoundingClientRect();
       var dragTo = function(frac, id) {
@@ -28772,9 +28969,12 @@ function captureScreenshot() {
       R.renderChart(pd, undefined, 'tst-out');
       var cols2 = host.querySelector('.body-cols');
       tests.push(eq(sec + ' P06: 重渲染后恢复已存宽度', (cols2.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(parseFloat(cols2.style.getPropertyValue('--bz-split-pct'))), 'ON|72'));
+      }
     } finally {
       if (sSplit === null) localStorage.removeItem(SKEY); else localStorage.setItem(SKEY, sSplit);
       if (sRec === null) localStorage.removeItem(RKEY); else localStorage.setItem(RKEY, sRec);
+      if (sSsh === null) localStorage.removeItem(SSK); else localStorage.setItem(SSK, sSsh);
+      if (sGan === null) localStorage.removeItem(GSK); else localStorage.setItem(GSK, sGan);
       host.setAttribute('style', prevCss);
       R.renderChart(pd, undefined, 'tst-out');
     }
@@ -30557,6 +30757,8 @@ window.__testAppend = function(t) {
   // ===== 挂载到全局命名空间 =====
   window.APP = {
     onProvChange: onProvChange,
+    locSearchQuery: locSearchQuery,
+    locSearchBuildIndex: locSearchBuildIndex,
     onCityChange: onCityChange,
     toggleSolar: toggleSolar,
     setupTwinTypeChange: setupTwinTypeChange,

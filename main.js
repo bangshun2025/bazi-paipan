@@ -1,4 +1,4 @@
-/* 八字排盘 v0.103.0 — main.js */
+/* 八字排盘 v0.105.0 — main.js */
 (function() {
 
   // ===== 别名：来自 constants.js =====
@@ -223,6 +223,97 @@
     eSel.innerHTML = '<option value="">—</option>';
     provinces.forEach(function(p) { var o=document.createElement('option'); o.value=p; o.textContent=p; eSel.appendChild(o); });
   }
+})();
+
+// 出生地搜索：跨省/市/区县模糊查找，选中后回填级联下拉（真太阳时录入 + 档案编辑弹窗两处）
+function locSearchBuildIndex() {
+  var flat = [];
+  Object.keys(LOC_DATA).forEach(function(p) {
+    var cities = LOC_DATA[p].cities;
+    Object.keys(cities).forEach(function(c) {
+      var cd = cities[c];
+      var ds = (cd.dist && cd.dist.length) ? cd.dist : [''];
+      ds.forEach(function(d) { flat.push({ p: p, c: c, d: d }); });
+    });
+  });
+  return flat;
+}
+
+function locSearchQuery(flat, q) {
+  q = (q || '').replace(/\s+/g, '');
+  if (!q) return [];
+  var hits = [];
+  for (var i = 0; i < flat.length; i++) {
+    var it = flat[i];
+    var hay = it.p + it.c + it.d;
+    if (hay.indexOf(q) === -1) continue;
+    var rank = (it.c.indexOf(q) === 0) ? 0 : (it.c.indexOf(q) !== -1 ? 1 : (it.d && it.d.indexOf(q) !== -1 ? 2 : (it.p.indexOf(q) !== -1 ? 3 : 4)));
+    hits.push({ it: it, rank: rank });
+  }
+  hits.sort(function(a, b) { return a.rank - b.rank; });
+  return hits.slice(0, 30).map(function(h) { return h.it; });
+}
+
+function locSearchAttach(cfg) {
+  var inp = document.getElementById(cfg.input);
+  var pop = document.getElementById(cfg.pop);
+  if (!inp || !pop) return;
+  var flat = locSearchBuildIndex();
+  var items = [];
+  pop.classList.add('bz-loc-pop');
+  function render() {
+    items = locSearchQuery(flat, inp.value);
+    if (!items.length) { pop.style.display = 'none'; return; }
+    pop.innerHTML = '';
+    items.forEach(function(it, idx) {
+      var d = document.createElement('div');
+      d.className = 'bz-loc-it' + (idx === 0 ? ' act' : '');
+      d.textContent = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+      d.addEventListener('mousedown', function(ev) { ev.preventDefault(); cfg.onPick(it); });
+      pop.appendChild(d);
+    });
+    pop.style.display = '';
+  }
+  function hide() { pop.style.display = 'none'; }
+  inp.addEventListener('input', render);
+  inp.addEventListener('focus', function() { if (inp.value) render(); });
+  inp.addEventListener('blur', function() { setTimeout(hide, 150); });
+  inp.addEventListener('keydown', function(ev) {
+    if (ev.key === 'Escape') { hide(); return; }
+    if (ev.key === 'Enter' && items.length) { ev.preventDefault(); cfg.onPick(items[0]); }
+  });
+  return { render: render, hide: hide };
+}
+
+(function initLocSearchMain() {
+  locSearchAttach({
+    input: 'locSearch', pop: 'locSearchPop',
+    onPick: function(it) {
+      var inp = document.getElementById('locSearch');
+      document.getElementById('inProv').value = it.p;
+      onProvChange();
+      document.getElementById('inCity').value = it.c;
+      onCityChange();
+      if (it.d) document.getElementById('inDist').value = it.d;
+      inp.value = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+      updateSolarPreview();
+    }
+  });
+})();
+
+(function initLocSearchEdit() {
+  locSearchAttach({
+    input: 'editLocSearch', pop: 'editLocSearchPop',
+    onPick: function(it) {
+      var inp = document.getElementById('editLocSearch');
+      document.getElementById('editProv').value = it.p;
+      editProvChange();
+      document.getElementById('editCity').value = it.c;
+      editCityChange();
+      if (it.d) document.getElementById('editDist').value = it.d;
+      inp.value = it.p + ' ' + it.c + (it.d ? ' ' + it.d : '');
+    }
+  });
 })();
 
 function onProvChange() {
@@ -1651,6 +1742,26 @@ function captureScreenshot() {
   })();
 
   // === 边界测试：真太阳时功能（如存在则验证，不存在则标记跳过）===
+  (function testLocSearch() {
+    tests.push({ section:'边界 — 出生地搜索(v0.105)' });
+    try {
+      var flat = locSearchBuildIndex();
+      tests.push(eq('搜索索引非空', flat.length > 3000, true));
+      var q1 = locSearchQuery(flat, '青秀');
+      tests.push(eq('搜「青秀」命中南宁市青秀区', q1.length > 0 && q1[0].c === '南宁市' && q1[0].d === '青秀区', true));
+      var q2 = locSearchQuery(flat, '大理');
+      tests.push(eq('搜「大理」命中大理白族自治州', q2.some(function(x){return x.c==='大理白族自治州';}), true));
+      var q3 = locSearchQuery(flat, '虎门');
+      tests.push(eq('搜「虎门」命中东莞虎门镇', q3.some(function(x){return x.c==='东莞市'&&x.d==='虎门镇';}), true));
+      tests.push(eq('新数据:大理州经度≈100.27', Math.abs(LOC_DATA['云南省'].cities['大理白族自治州'].lng - 100.27) < 0.6, true));
+      tests.push(eq('新数据:儋州市18镇', (LOC_DATA['海南省'].cities['儋州市'].dist||[]).length >= 18, true));
+      tests.push(eq('搜索框输入存在', !!document.getElementById('locSearch'), true));
+      tests.push(eq('编辑弹窗搜索输入存在', !!document.getElementById('editLocSearch'), true));
+      tests.push(eq('空查询返回空', locSearchQuery(flat, '').length === 0, true));
+    } catch (e) {
+      tests.push(eq('出生地搜索异常', String(e), '无'));
+    }
+  })();
   (function testSolarCrossDay() {
     tests.push({ section:'边界 — 真太阳时' });
     if (typeof adjustToSolarTime === 'function') {
@@ -6583,7 +6694,9 @@ function captureScreenshot() {
       return;
     }
     var SKEY = 'bz_split_pct', RKEY = 'bz_rec_mode';
+    var SSK = 'bz_ssh_selected_v1', GSK = 'bz_gan_selected_v1';
     var sSplit = localStorage.getItem(SKEY), sRec = localStorage.getItem(RKEY);
+    var sSsh = localStorage.getItem(SSK), sGan = localStorage.getItem(GSK);
     var host = document.getElementById('tst-out');
     if (!host) { host = document.createElement('div'); host.id = 'tst-out'; document.body.appendChild(host); }
     var prevCss = host.getAttribute('style') || '';
@@ -6592,6 +6705,8 @@ function captureScreenshot() {
     try {
       localStorage.removeItem(SKEY);
       localStorage.removeItem(RKEY);
+      localStorage.setItem(SSK, '[]');
+      localStorage.setItem(GSK, '[]');
       R.renderChart(pd, undefined, 'tst-out');
       var grip = host.querySelector('.bz-split');
       tests.push(eq(sec + ' P01: 默认两栏模式渲染分隔条且 cursor=col-resize', grip ? getComputedStyle(grip).cursor : 'MISS', 'col-resize'));
@@ -6605,6 +6720,11 @@ function captureScreenshot() {
       R.renderChart(pd, undefined, 'tst-out');
       var cols = host.querySelector('.body-cols');
       grip = cols.querySelector('.bz-split');
+      var dragOk = !!grip && !!cols;
+      if (!dragOk) {
+        tests.push(fail(sec + ' P03: 分隔条未渲染(星曜/十干隔离失效)', 'MISS'));
+        tests.push(fail(sec + ' P06: 跳过(依赖分隔条)', 'SKIP'));
+      } else {
       var mc = cols.querySelector('.main-col');
       var cr = cols.getBoundingClientRect();
       var dragTo = function(frac, id) {
@@ -6624,9 +6744,12 @@ function captureScreenshot() {
       R.renderChart(pd, undefined, 'tst-out');
       var cols2 = host.querySelector('.body-cols');
       tests.push(eq(sec + ' P06: 重渲染后恢复已存宽度', (cols2.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(parseFloat(cols2.style.getPropertyValue('--bz-split-pct'))), 'ON|72'));
+      }
     } finally {
       if (sSplit === null) localStorage.removeItem(SKEY); else localStorage.setItem(SKEY, sSplit);
       if (sRec === null) localStorage.removeItem(RKEY); else localStorage.setItem(RKEY, sRec);
+      if (sSsh === null) localStorage.removeItem(SSK); else localStorage.setItem(SSK, sSsh);
+      if (sGan === null) localStorage.removeItem(GSK); else localStorage.setItem(GSK, sGan);
       host.setAttribute('style', prevCss);
       R.renderChart(pd, undefined, 'tst-out');
     }
@@ -8409,6 +8532,8 @@ window.__testAppend = function(t) {
   // ===== 挂载到全局命名空间 =====
   window.APP = {
     onProvChange: onProvChange,
+    locSearchQuery: locSearchQuery,
+    locSearchBuildIndex: locSearchBuildIndex,
     onCityChange: onCityChange,
     toggleSolar: toggleSolar,
     setupTwinTypeChange: setupTwinTypeChange,
