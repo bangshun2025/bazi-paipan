@@ -1565,6 +1565,8 @@ function captureScreenshot() {
     } else {
       el('output').innerHTML = t.html || blankHtml();
       if (t.form) ARCHIVE.setFormData(t.form);
+      // 快照恢复整棵重建 DOM，grip 事件随 innerHTML 丢失，必须补绑（v0.119.5「拖动线失效」根因）
+      if (t.html && window.RENDER && RENDER.bindSplit) RENDER.bindSplit(el('output'));
     }
     if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
   }
@@ -1723,16 +1725,62 @@ function captureScreenshot() {
   // v0.113.0 标签拖动重排：active 按引用跟随，避免换位后增量换算错位
   function moveTab(i, j) {
     if (i === j || i < 0 || j < 0 || i >= tabs.length || j >= tabs.length) return false;
+    var bar = el('bzTabBar');
+    var oldLeft = null;
+    if (bar) {
+      var els = bar.querySelectorAll('.bz-tab');
+      if (els.length === tabs.length) {
+        oldLeft = {};
+        for (var k = 0; k < tabs.length; k++) oldLeft[tabs[k].id] = els[k].getBoundingClientRect().left;
+      }
+    }
     var act = active >= 0 ? tabs[active] : null;
     var moved = tabs.splice(i, 1)[0];
     tabs.splice(j, 0, moved);
     if (act) active = tabs.indexOf(act);
     renderBar();
     persist();
+    if (oldLeft) flipTabs(bar, oldLeft, moved);
     return true;
   }
 
+  // FLIP 让位动画：交换后其余标签从旧位置平滑滑到新槽位
+  function flipTabs(bar, oldLeft, movedTab) {
+    var els = bar.querySelectorAll('.bz-tab');
+    for (var k = 0; k < tabs.length; k++) {
+      var tab = tabs[k];
+      if (tab === movedTab || !oldLeft.hasOwnProperty(tab.id)) continue;
+      var node = els[k];
+      if (!node || node.classList.contains('dragging')) continue;
+      var dx = oldLeft[tab.id] - node.getBoundingClientRect().left;
+      if (!dx) continue;
+      if (node._bzFlipT) clearTimeout(node._bzFlipT);
+      node.style.transition = 'none';
+      node.style.transform = 'translateX(' + dx + 'px)';
+      void node.offsetWidth;
+      node.style.transition = 'transform .16s cubic-bezier(.22,.61,.36,1)';
+      node.style.transform = '';
+      node._bzFlipT = setTimeout(function (n) {
+        return function () { n.style.transition = ''; n._bzFlipT = null; };
+      }(node), 180);
+    }
+  }
+
   var drag = null, suppressClick = false;
+
+  // 拖动标签跟手：scale 使 getBoundingClientRect 含偏移，按前次 follow 值回推真实槽位中心
+  function followDrag(e) {
+    if (!drag || !drag.el) return;
+    var r = drag.el.getBoundingClientRect();
+    var w = r.width / 1.06;
+    var base = r.left - (drag.fx || 0) + (r.width - w) / 2;
+    var dx = e.clientX - (base + w / 2);
+    var max = w * 0.6;
+    if (dx > max) dx = max;
+    if (dx < -max) dx = -max;
+    drag.fx = dx;
+    drag.el.style.transform = 'translateX(' + dx + 'px) scale(1.06) rotate(-1deg)';
+  }
 
   // renderBar 每次 innerHTML 重画，委托必须挂在 bar 上；拖动中每轮 move 重新取节点引用
   function bindDrag(bar) {
@@ -1744,7 +1792,7 @@ function captureScreenshot() {
       if (!tabEl) return;
       var idx = Array.prototype.indexOf.call(bar.querySelectorAll('.bz-tab'), tabEl);
       if (idx < 0) return;
-      drag = { bar: bar, el: tabEl, idx: idx, x0: e.clientX, moved: false };
+      drag = { bar: bar, el: tabEl, idx: idx, x0: e.clientX, moved: false, fx: 0 };
     });
     bar.addEventListener('pointermove', function (e) {
       if (!drag) return;
@@ -1755,6 +1803,8 @@ function captureScreenshot() {
         // 标签 onclick 收不到点击（v0.114.1「拖动后其它标签点了没反应」根因）
         try { bar.setPointerCapture(e.pointerId); } catch (err) {}
         if (drag.el) drag.el.classList.add('dragging');
+        document.body.classList.add('bz-tab-dragging');
+        try { getSelection().removeAllRanges(); } catch (err) {}
       }
       var els = drag.bar.querySelectorAll('.bz-tab');
       if (drag.idx >= els.length) return;
@@ -1766,12 +1816,20 @@ function captureScreenshot() {
         var r = els[i].getBoundingClientRect();
         if (e.clientX >= r.left && e.clientX <= r.right) { target = i; break; }
       }
-      if (target >= 0 && target !== drag.idx && moveTab(drag.idx, target)) drag.idx = target;
+      if (target >= 0 && target !== drag.idx && moveTab(drag.idx, target)) {
+        drag.idx = target;
+        els = drag.bar.querySelectorAll('.bz-tab');
+        drag.el = els[drag.idx];
+        if (drag.el && !drag.el.classList.contains('dragging')) drag.el.classList.add('dragging');
+        drag.fx = 0;
+      }
+      followDrag(e);
     });
     function endDrag() {
       if (!drag) return;
       var wasMoved = drag.moved;
-      if (drag.el) drag.el.classList.remove('dragging');
+      if (drag.el) { drag.el.classList.remove('dragging'); drag.el.style.transform = ''; }
+      document.body.classList.remove('bz-tab-dragging');
       drag = null;
       if (wasMoved) {
         suppressClick = true;
@@ -8885,6 +8943,97 @@ function captureScreenshot() {
         page.style.display = bak;
         return ok;
       })(), true));
+      // ===== v0.119.5 拖动丝滑 TD09-TD11 / 快照恢复补绑分隔条 SP01-SP03 =====
+      tests.push(eq('标签:TD09 拖动中禁选类+跟手位移生效', (function(){
+        var page = document.querySelector('.page');
+        var bak = page.style.display;
+        page.style.display = '';
+        var bar = document.getElementById('bzTabBar');
+        var ok = false;
+        try {
+          if (TB.info().count < 2) { TB.newBlank(); }
+          var el0 = bar.querySelectorAll('.bz-tab')[0];
+          var r0 = el0.getBoundingClientRect();
+          var pe = function(type, x, tgt) {
+            tgt.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: r0.top + 10, button: 0, pointerId: 11 }));
+          };
+          pe('pointerdown', r0.left + 10, el0.querySelector('.bz-tab-t') || el0);
+          pe('pointermove', r0.left + 40, bar);
+          var dEl = bar.querySelector('.bz-tab.dragging');
+          ok = document.body.classList.contains('bz-tab-dragging') && !!dEl && (dEl.style.transform || '').indexOf('translateX') >= 0;
+          pe('pointerup', r0.left + 40, bar);
+          ok = ok && !document.body.classList.contains('bz-tab-dragging');
+        } catch (eT9) { ok = 'ERR:' + eT9; }
+        page.style.display = bak;
+        return ok;
+      })(), true));
+      tests.push(eq('标签:TD10 松手后浮起与跟手残留清空', (function(){
+        var bar = document.getElementById('bzTabBar');
+        var els = bar.querySelectorAll('.bz-tab');
+        for (var li = 0; li < els.length; li++) {
+          if (els[li].classList.contains('dragging')) return false;
+          if ((els[li].style.transform || '') !== '') return false;
+        }
+        return !document.body.classList.contains('bz-tab-dragging');
+      })(), true));
+      tests.push(eq('标签:TD11 moveTab 触发 FLIP 让位过渡', (function(){
+        var page = document.querySelector('.page');
+        var bak = page.style.display;
+        page.style.display = '';
+        var bar = document.getElementById('bzTabBar');
+        var ok = false;
+        try {
+          var inf = TB.info();
+          if (inf.count >= 2) {
+            TB.moveTab(0, inf.count - 1);
+            var els = bar.querySelectorAll('.bz-tab');
+            var any = 0;
+            for (var fi = 0; fi < els.length; fi++) {
+              if ((els[fi].style.transition || '').indexOf('transform') >= 0) any++;
+            }
+            ok = any >= 1;
+          }
+        } catch (eT11) { ok = 'ERR:' + eT11; }
+        page.style.display = bak;
+        return ok;
+      })(), true));
+      tests.push(eq('标签:SP01 bindSplit 已导出', typeof window.RENDER.bindSplit === 'function', true));
+      tests.push(eq('标签:SP02 补绑后 grip._bzBound 为 true', (function(){
+        var tS = document.createElement('div');
+        tS.id = 'tst-split46';
+        tS.innerHTML = '<div class="body-cols"><div class="main-col"></div><div class="bz-split"></div><div class="luck-col"></div></div>';
+        document.body.appendChild(tS);
+        tS.style.cssText = 'position:fixed;left:0;top:0;width:900px;height:400px;display:flex;';
+        var cols = tS.querySelector('.body-cols');
+        cols.style.cssText = 'display:flex;width:900px;height:400px;';
+        var grip = tS.querySelector('.body-cols > .bz-split');
+        if (!grip) return 'no-grip';
+        var was = !!grip._bzBound;
+        window.RENDER.bindSplit(tS);
+        return was === false && grip._bzBound === true;
+      })(), true));
+      tests.push(eq('标签:SP03 补绑后合成拖动更新 pct', (function(){
+        var tS = document.getElementById('tst-split46');
+        if (!tS) return 'no-container';
+        var grip = tS.querySelector('.body-cols > .bz-split');
+        if (!grip) return 'no-grip';
+        var cols = grip.parentElement;
+        var r = grip.getBoundingClientRect();
+        if (!r.width) return 'zero-rect';
+        var y = r.top + r.height / 2;
+        var pe = function(type, x, tgt) {
+          tgt.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 12, button: 0 }));
+        };
+        pe('pointerdown', r.left + 1, grip);
+        pe('pointermove', r.left + 50, document);
+        pe('pointerup', r.left + 50, document);
+        var v = cols.style.getPropertyValue('--bz-split-pct');
+        return !!v && parseFloat(v) > 0;
+      })(), true));
+      try {
+        var tS2 = document.getElementById('tst-split46');
+        if (tS2 && tS2.parentNode) tS2.parentNode.removeChild(tS2);
+      } catch (eSP) {}
       while (TB.info().count > 0) TB.close(TB.info().count - 1);
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));

@@ -6473,6 +6473,7 @@ function cmpSetState(entries) {
     liunianYearOf: liunianYearOf,
     refreshJieqi: refreshJieqi,
     renderChart: renderChart,
+    bindSplit: bindSplitDrag,
     bindEvents: bindEvents,
     toggleRecMode: toggleRecMode,
     bindRecPanel: bindRecPanel,
