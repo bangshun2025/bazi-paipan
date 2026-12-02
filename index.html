@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.104.2 | 2026-11-30 -->
+<!-- 八字排盘 ·  从真版 v0.104.4 | 2026-12-02 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -514,6 +514,13 @@
   .main-col { flex:0 0 auto; min-width:0; }
   .luck-col { flex:1 1 auto; min-width:380px; position:sticky; top:12px; }
 
+  /* ===== v0.104.3 盘面/运流可拖分隔条：仅默认左右两栏模式渲染，拖动调 main-col 宽 ===== */
+  .bz-split { flex:0 0 12px; width:12px; margin:0 -14px; align-self:stretch; min-height:420px; cursor:col-resize; position:relative; z-index:5; touch-action:none; }
+  .bz-split::before { content:''; position:absolute; left:50%; top:0; bottom:0; width:1px; transform:translateX(-.5px); background:var(--c-line); opacity:.45; transition:opacity .15s; }
+  .bz-split:hover::before, .bz-split.dragging::before { opacity:1; background:var(--c-red); }
+  .body-cols.split-on .main-col { flex:0 0 var(--bz-split-pct); }
+  .body-cols.luck-below .bz-split, .body-cols.luck-moved .bz-split, body.bz-ag-push .bz-split { display:none; }
+
   /* ===== v0.43.6 分析记录区：占运流区原位，运流移左下；写入即存 ===== */
   .bz-zodiac, .person-info .bz-zodiac { font-size:13px; white-space:nowrap; }
   .rec-trigger.active { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
@@ -542,6 +549,8 @@
   /* 可用宽 < 996px（主列下限 680 + 缝 16 + 记录 300）时并排已经读不了，改为上下堆叠 */
   @media (max-width:1470px) {
     body.bz-ag-push .body-cols { flex-direction:column; align-items:stretch; }
+    body.bz-ag-push .bz-split { display:none; }
+    body.bz-ag-push .body-cols.split-on .main-col { flex:0 0 auto; }
     body.bz-ag-push .record-panel { width:100%; min-width:0; flex:0 0 auto; position:static; margin-top:14px; }
   }
   .rec-head { display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:rgba(201,169,110,.06); border-bottom:0.5px solid var(--c-line); }
@@ -832,6 +841,8 @@
   @media (max-width:900px) {
     .page { padding:10px 6px 14px; max-width:100%; }
     .body-cols { flex-direction:column; }
+    .bz-split { display:none; }
+    .body-cols.split-on .main-col { flex:0 0 auto; }
     .luck-col { min-width:0; position:static; }
     .chart { min-width:500px; }
     .chart .rg td { font-size:24px; }
@@ -14094,6 +14105,7 @@ function renderChart(data, twin, targetId, opts) {
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
+${!recOn && bodyCls === 'body-cols' ? '<div class="bz-split" title="拖动调整盘面与运流区宽度"></div>' : ''}
 ${recOn ? '' : luckColHtml}
 ${recPanelHtml}
     </div>
@@ -14118,6 +14130,8 @@ ${recPanelHtml}
   container._paipanData = data;
   bindEvents(data, container);
   bindRecPanel(container);
+  applySavedSplit(container);
+  bindSplitDrag(container);
   if (targetId === 'output' || (typeof targetId === 'object' && targetId.id === 'output')) {
     try { renderRecZone(); } catch (e) {}
   }
@@ -14359,6 +14373,64 @@ function loadRecAlt(btn) {
 function recAutogrow(ta) {
   ta.style.height = 'auto';
   ta.style.height = ta.scrollHeight + 'px';
+}
+// ===== v0.104.3 盘面/运流可拖分隔条：仅默认左右两栏模式，拖动调 main-col 宽（24%~72%），松手持久化 =====
+var LS_SPLIT_PCT = 'bz_split_pct';
+function applySavedSplit(container) {
+  try {
+    var cols = container.querySelector('.body-cols');
+    if (!cols || cols.classList.contains('luck-below') || cols.classList.contains('luck-moved')) return;
+    if (!cols.querySelector(':scope > .bz-split')) return;
+    var v = localStorage.getItem(LS_SPLIT_PCT);
+    if (!v) return;
+    cols.classList.add('split-on');
+    cols.style.setProperty('--bz-split-pct', v);
+  } catch (e) {}
+}
+function bindSplitDrag(container) {
+  var cols = container.querySelector('.body-cols');
+  var grip = cols && cols.querySelector(':scope > .bz-split');
+  if (!cols || !grip || grip._bzBound) return;
+  grip._bzBound = true;
+  var startDrag = function (ev) {
+    ev.preventDefault();
+    var onMove = function (mv) {
+      var r = cols.getBoundingClientRect();
+      if (!r.width) return;
+      var pct = (mv.clientX - r.left) / r.width * 100;
+      pct = Math.max(24, Math.min(72, pct));
+      cols.classList.add('split-on');
+      cols.style.setProperty('--bz-split-pct', pct.toFixed(2) + '%');
+    };
+    var onUp = function () {
+      grip.classList.remove('dragging');
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
+      try {
+        var v = cols.style.getPropertyValue('--bz-split-pct');
+        if (v) localStorage.setItem(LS_SPLIT_PCT, v);
+      } catch (err) {}
+    };
+    grip.classList.add('dragging');
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mouseup', onUp, true);
+  };
+  var pointerDowned = false;
+  grip.addEventListener('pointerdown', function (e) {
+    pointerDowned = true;
+    setTimeout(function () { pointerDowned = false; }, 0);
+    startDrag(e);
+  });
+  grip.addEventListener('mousedown', function (e) {
+    if (pointerDowned) return;
+    startDrag(e);
+  });
 }
 function bindRecPanel(container, suffix) {
   var ta = container.querySelector('.rec-text');
@@ -28644,6 +28716,65 @@ function captureScreenshot() {
       if (sGan === null) localStorage.removeItem(GKEY); else localStorage.setItem(GKEY, sGan);
       if (sRec === null) localStorage.removeItem(RKEY); else localStorage.setItem(RKEY, sRec);
       if (wasHidden) R.setFlowVisible('month', false);
+      host.setAttribute('style', prevCss);
+      R.renderChart(pd, undefined, 'tst-out');
+    }
+  })();
+
+  // ===== v0.104.3 盘面/运流可拖分隔条 =====
+  (function() {
+    var sec = '分隔条(v0.104.3)';
+    tests.push({ section: sec });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof paipan !== 'function') {
+      tests.push(fail(sec + ' 前置', 'RENDER/paipan 缺失'));
+      return;
+    }
+    var SKEY = 'bz_split_pct', RKEY = 'bz_rec_mode';
+    var sSplit = localStorage.getItem(SKEY), sRec = localStorage.getItem(RKEY);
+    var host = document.getElementById('tst-out');
+    if (!host) { host = document.createElement('div'); host.id = 'tst-out'; document.body.appendChild(host); }
+    var prevCss = host.getAttribute('style') || '';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:1400px;z-index:-1;';
+    var pd = paipan('SPD分隔条', '男', 1984, 11, 15, 12, 0);
+    try {
+      localStorage.removeItem(SKEY);
+      localStorage.removeItem(RKEY);
+      R.renderChart(pd, undefined, 'tst-out');
+      var grip = host.querySelector('.bz-split');
+      tests.push(eq(sec + ' P01: 默认两栏模式渲染分隔条且 cursor=col-resize', grip ? getComputedStyle(grip).cursor : 'MISS', 'col-resize'));
+      var belowHas = (function(){
+        localStorage.setItem(RKEY, '1');
+        R.renderChart(pd, undefined, 'tst-out');
+        return host.querySelector('.bz-split') ? 'HAS' : 'NONE';
+      })();
+      tests.push(eq(sec + ' P02: 记录下移(luck-below)模式不出分隔条', belowHas, 'NONE'));
+      localStorage.removeItem(RKEY);
+      R.renderChart(pd, undefined, 'tst-out');
+      var cols = host.querySelector('.body-cols');
+      grip = cols.querySelector('.bz-split');
+      var mc = cols.querySelector('.main-col');
+      var cr = cols.getBoundingClientRect();
+      var dragTo = function(frac, id) {
+        var x = cr.left + cr.width * frac;
+        grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, pointerId: id }));
+        grip.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, pointerId: id }));
+        grip.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, pointerId: id }));
+      };
+      dragTo(0.5, 7);
+      var saved = localStorage.getItem(SKEY) || '';
+      var setPct = parseFloat(cols.style.getPropertyValue('--bz-split-pct'));
+      tests.push(eq(sec + ' P03: 拖到50%写入 split-on 与 localStorage', (cols.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(setPct) + '|' + Math.round(parseFloat(saved) || -1), 'ON|50|50'));
+      var mw = mc.getBoundingClientRect().width;
+      tests.push(eq(sec + ' P04: main-col 实宽=容器宽×50%', Math.abs(mw - cr.width * 0.5) < 12 ? 'OK' : Math.round(mw) + '/' + Math.round(cr.width * 0.5), 'OK'));
+      dragTo(0.95, 8);
+      tests.push(eq(sec + ' P05: 超界拖动夹到72%', Math.round(parseFloat(cols.style.getPropertyValue('--bz-split-pct'))), 72));
+      R.renderChart(pd, undefined, 'tst-out');
+      var cols2 = host.querySelector('.body-cols');
+      tests.push(eq(sec + ' P06: 重渲染后恢复已存宽度', (cols2.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(parseFloat(cols2.style.getPropertyValue('--bz-split-pct'))), 'ON|72'));
+    } finally {
+      if (sSplit === null) localStorage.removeItem(SKEY); else localStorage.setItem(SKEY, sSplit);
+      if (sRec === null) localStorage.removeItem(RKEY); else localStorage.setItem(RKEY, sRec);
       host.setAttribute('style', prevCss);
       R.renderChart(pd, undefined, 'tst-out');
     }

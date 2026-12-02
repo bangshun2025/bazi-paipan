@@ -6573,6 +6573,65 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.104.3 盘面/运流可拖分隔条 =====
+  (function() {
+    var sec = '分隔条(v0.104.3)';
+    tests.push({ section: sec });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof paipan !== 'function') {
+      tests.push(fail(sec + ' 前置', 'RENDER/paipan 缺失'));
+      return;
+    }
+    var SKEY = 'bz_split_pct', RKEY = 'bz_rec_mode';
+    var sSplit = localStorage.getItem(SKEY), sRec = localStorage.getItem(RKEY);
+    var host = document.getElementById('tst-out');
+    if (!host) { host = document.createElement('div'); host.id = 'tst-out'; document.body.appendChild(host); }
+    var prevCss = host.getAttribute('style') || '';
+    host.style.cssText = 'position:fixed;left:0;top:0;width:1400px;z-index:-1;';
+    var pd = paipan('SPD分隔条', '男', 1984, 11, 15, 12, 0);
+    try {
+      localStorage.removeItem(SKEY);
+      localStorage.removeItem(RKEY);
+      R.renderChart(pd, undefined, 'tst-out');
+      var grip = host.querySelector('.bz-split');
+      tests.push(eq(sec + ' P01: 默认两栏模式渲染分隔条且 cursor=col-resize', grip ? getComputedStyle(grip).cursor : 'MISS', 'col-resize'));
+      var belowHas = (function(){
+        localStorage.setItem(RKEY, '1');
+        R.renderChart(pd, undefined, 'tst-out');
+        return host.querySelector('.bz-split') ? 'HAS' : 'NONE';
+      })();
+      tests.push(eq(sec + ' P02: 记录下移(luck-below)模式不出分隔条', belowHas, 'NONE'));
+      localStorage.removeItem(RKEY);
+      R.renderChart(pd, undefined, 'tst-out');
+      var cols = host.querySelector('.body-cols');
+      grip = cols.querySelector('.bz-split');
+      var mc = cols.querySelector('.main-col');
+      var cr = cols.getBoundingClientRect();
+      var dragTo = function(frac, id) {
+        var x = cr.left + cr.width * frac;
+        grip.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, pointerId: id }));
+        grip.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, pointerId: id }));
+        grip.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: x, pointerId: id }));
+      };
+      dragTo(0.5, 7);
+      var saved = localStorage.getItem(SKEY) || '';
+      var setPct = parseFloat(cols.style.getPropertyValue('--bz-split-pct'));
+      tests.push(eq(sec + ' P03: 拖到50%写入 split-on 与 localStorage', (cols.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(setPct) + '|' + Math.round(parseFloat(saved) || -1), 'ON|50|50'));
+      var mw = mc.getBoundingClientRect().width;
+      tests.push(eq(sec + ' P04: main-col 实宽=容器宽×50%', Math.abs(mw - cr.width * 0.5) < 12 ? 'OK' : Math.round(mw) + '/' + Math.round(cr.width * 0.5), 'OK'));
+      dragTo(0.95, 8);
+      tests.push(eq(sec + ' P05: 超界拖动夹到72%', Math.round(parseFloat(cols.style.getPropertyValue('--bz-split-pct'))), 72));
+      R.renderChart(pd, undefined, 'tst-out');
+      var cols2 = host.querySelector('.body-cols');
+      tests.push(eq(sec + ' P06: 重渲染后恢复已存宽度', (cols2.classList.contains('split-on') ? 'ON' : 'OFF') + '|' + Math.round(parseFloat(cols2.style.getPropertyValue('--bz-split-pct'))), 'ON|72'));
+    } finally {
+      if (sSplit === null) localStorage.removeItem(SKEY); else localStorage.setItem(SKEY, sSplit);
+      if (sRec === null) localStorage.removeItem(RKEY); else localStorage.setItem(RKEY, sRec);
+      host.setAttribute('style', prevCss);
+      R.renderChart(pd, undefined, 'tst-out');
+    }
+  })();
+
   // ===== v0.69.0 档案防丢：多标签合并 / 删除墓碑 / 备份提醒 =====
   (function() {
     tests.push({ section:'档案防丢(v0.69.0)' });

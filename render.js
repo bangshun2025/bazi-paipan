@@ -1185,6 +1185,7 @@ function renderChart(data, twin, targetId, opts) {
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
+${!recOn && bodyCls === 'body-cols' ? '<div class="bz-split" title="拖动调整盘面与运流区宽度"></div>' : ''}
 ${recOn ? '' : luckColHtml}
 ${recPanelHtml}
     </div>
@@ -1209,6 +1210,8 @@ ${recPanelHtml}
   container._paipanData = data;
   bindEvents(data, container);
   bindRecPanel(container);
+  applySavedSplit(container);
+  bindSplitDrag(container);
   if (targetId === 'output' || (typeof targetId === 'object' && targetId.id === 'output')) {
     try { renderRecZone(); } catch (e) {}
   }
@@ -1450,6 +1453,64 @@ function loadRecAlt(btn) {
 function recAutogrow(ta) {
   ta.style.height = 'auto';
   ta.style.height = ta.scrollHeight + 'px';
+}
+// ===== v0.104.3 盘面/运流可拖分隔条：仅默认左右两栏模式，拖动调 main-col 宽（24%~72%），松手持久化 =====
+var LS_SPLIT_PCT = 'bz_split_pct';
+function applySavedSplit(container) {
+  try {
+    var cols = container.querySelector('.body-cols');
+    if (!cols || cols.classList.contains('luck-below') || cols.classList.contains('luck-moved')) return;
+    if (!cols.querySelector(':scope > .bz-split')) return;
+    var v = localStorage.getItem(LS_SPLIT_PCT);
+    if (!v) return;
+    cols.classList.add('split-on');
+    cols.style.setProperty('--bz-split-pct', v);
+  } catch (e) {}
+}
+function bindSplitDrag(container) {
+  var cols = container.querySelector('.body-cols');
+  var grip = cols && cols.querySelector(':scope > .bz-split');
+  if (!cols || !grip || grip._bzBound) return;
+  grip._bzBound = true;
+  var startDrag = function (ev) {
+    ev.preventDefault();
+    var onMove = function (mv) {
+      var r = cols.getBoundingClientRect();
+      if (!r.width) return;
+      var pct = (mv.clientX - r.left) / r.width * 100;
+      pct = Math.max(24, Math.min(72, pct));
+      cols.classList.add('split-on');
+      cols.style.setProperty('--bz-split-pct', pct.toFixed(2) + '%');
+    };
+    var onUp = function () {
+      grip.classList.remove('dragging');
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+      document.removeEventListener('mousemove', onMove, true);
+      document.removeEventListener('mouseup', onUp, true);
+      try {
+        var v = cols.style.getPropertyValue('--bz-split-pct');
+        if (v) localStorage.setItem(LS_SPLIT_PCT, v);
+      } catch (err) {}
+    };
+    grip.classList.add('dragging');
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    document.addEventListener('mousemove', onMove, true);
+    document.addEventListener('mouseup', onUp, true);
+  };
+  var pointerDowned = false;
+  grip.addEventListener('pointerdown', function (e) {
+    pointerDowned = true;
+    setTimeout(function () { pointerDowned = false; }, 0);
+    startDrag(e);
+  });
+  grip.addEventListener('mousedown', function (e) {
+    if (pointerDowned) return;
+    startDrag(e);
+  });
 }
 function bindRecPanel(container, suffix) {
   var ta = container.querySelector('.rec-text');
