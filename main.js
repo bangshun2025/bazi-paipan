@@ -4247,7 +4247,7 @@ function captureScreenshot() {
     };
     var cross = A.kongWangCross(pool);
     var LB = { nian:'年', yue:'月', ri:'日', shi:'时', tai:'胎', ming:'命', shen:'身', dy:'运', ln:'流' };
-    function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('<br>'); }
+    function exp104(arr, which) { return arr.map(function(k) { return (which === 'zai' ? '在' : '') + LB[k] + (which === 'zai' ? '空' : '此空'); }).join('、'); }
     tests.push(eq('KWZ T4:在哪空年列', zaRows[0].cells[1].innerHTML, exp104(cross.zaiNa.nian, 'zai')));
     tests.push(eq('KWZ T4:在哪空日列', zaRows[0].cells[3].innerHTML, exp104(cross.zaiNa.ri, 'zai')));
     tests.push(eq('KWZ T4:在哪空大运列', zaRows[0].cells[5].innerHTML, exp104(cross.zaiNa.dy, 'zai')));
@@ -8354,6 +8354,16 @@ function captureScreenshot() {
       TB.close(2);
       tInfo = TB.info();
       tests.push(eq('标签:TB12 关标签数量递减', tInfo.count === 3 && tInfo.active === 2, true));
+
+      var barEl2 = document.getElementById('bzTabBar');
+      var xEl = barEl2.querySelector('.bz-tab.on .bz-tab-x');
+      var xRect = xEl ? xEl.getBoundingClientRect() : null;
+      tests.push(eq('标签:TB13 关闭按钮命中区不大于16px', !!xRect && xRect.width <= 16 && xRect.height <= 16, true));
+      var xOn = barEl2.querySelector('.bz-tab.on .bz-tab-x');
+      var xOff = barEl2.querySelector('.bz-tab:not(.on) .bz-tab-x');
+      tests.push(eq('标签:TB14 激活标签关闭钮可见', xOn && parseFloat(getComputedStyle(xOn).opacity) > 0.3, true));
+      tests.push(eq('标签:TB15 非激活标签关闭钮隐藏', xOff && parseFloat(getComputedStyle(xOff).opacity) < 0.05, true));
+      tests.push(eq('标签:TB16 标签栏上方不留空行', parseFloat(getComputedStyle(barEl2).paddingTop) <= 3, true));
     } catch (eTab) {
       tests.push(eq('标签:TB00 测试异常', false, String(eTab)));
     } finally {
@@ -8364,6 +8374,30 @@ function captureScreenshot() {
       if (prevPaipanData === undefined) { try { delete window._paipanData; } catch (eDel) {} } else { window._paipanData = prevPaipanData; }
       ARCHIVE.setFormData(prevForm);
       if (prevLastChart === null) localStorage.removeItem('bz_last_chart'); else localStorage.setItem('bz_last_chart', prevLastChart);
+    }
+
+    // ============ v0.109.0 空亡互见行单行化断言（KW01-KW03） ============
+    try {
+      setFormData({ name: '测试甲', gender: '男', year: 2000, month: 1, day: 1, hour: 12, min: 0, calendarType: 'solar', useSolar: false });
+      RENDER.doPaipan();
+      RENDER.setRowVisible('kongwang', true);
+      RENDER.setRowVisible('zainakong', true);
+      RENDER.setRowVisible('zaicikong', true);
+      var kwRowK = document.querySelector('.chart tr[data-row-type~="kongwang"]');
+      var znRowK = document.querySelector('.chart tr[data-row-type~="zainakong"]');
+      var zcRowK = document.querySelector('.chart tr[data-row-type~="zaicikong"]');
+      tests.push(eq('空亡互见:KW01 三行可显示', !!kwRowK && kwRowK.style.display !== 'none' && !!znRowK && znRowK.style.display !== 'none' && !!zcRowK && zcRowK.style.display !== 'none', true));
+      var znTdK = znRowK.querySelector('td:nth-child(2)');
+      var zcTdK = zcRowK.querySelector('td:nth-child(2)');
+      tests.push(eq('空亡互见:KW02 互见格无竖排br', znTdK.innerHTML.indexOf('<br>') < 0 && zcTdK.innerHTML.indexOf('<br>') < 0, true));
+      var kwH = kwRowK.getBoundingClientRect().height, znH = znRowK.getBoundingClientRect().height;
+      tests.push(eq('空亡互见:KW03 互见行高与空亡行一致', znH > 0 && znH <= kwH + 6, true));
+    } catch (eKw) {
+      tests.push(eq('空亡互见:KW00 异常', false, String(eKw)));
+    } finally {
+      RENDER.setRowVisible('kongwang', false);
+      RENDER.setRowVisible('zainakong', false);
+      RENDER.setRowVisible('zaicikong', false);
     }
 
   var html = '', passed = 0, failed = 0, sections = {};

@@ -275,7 +275,7 @@ function kwPoolFrom(pAll, luck) {
 }
 function kwCrossCellHtml(cross, k, which) {
   var arr = (which === 'zai' ? cross.zaiNa : cross.zaiCi)[k] || [];
-  return arr.map(function(y) { return (which === 'zai' ? '在' : '') + KW_COL_LABEL[y] + (which === 'zai' ? '空' : '此空'); }).join('<br>');
+  return arr.map(function(y) { return (which === 'zai' ? '在' : '') + KW_COL_LABEL[y] + (which === 'zai' ? '空' : '此空'); }).join('、');
 }
 function kwCrossRowHtml(cross, cols, which, type, secAttr, tailHtml) {
   return '<tr class="rm"' + (secAttr ? ' ' + secAttr : '') + ' data-row-type="' + type + '"><td class="rl">' + (which === 'zai' ? '在哪空' : '在此空') + '</td>'
