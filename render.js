@@ -1265,6 +1265,7 @@ function isRecOn() {
 var LS_DIM_LIST = 'bz_dim_list_v1';
 var LS_DIM_VIS = 'bz_dim_vis_';
 var DIM_MAIN = '分析记录';
+var DIM_LN = '流年记录';
 var DIM_SEG_MARK = '§';
 var DIM_NAME_MAX = 12;
 var DIM_COUNT_MAX = 12;
@@ -1299,12 +1300,20 @@ function dimAdd(name) {
 }
 function dimRemove(name) {
   if (name === DIM_MAIN) return { ok: false, err: '「' + DIM_MAIN + '」是默认维度，不能删除' };
+  if (name === DIM_LN) return { ok: false, err: '「' + DIM_LN + '」是每个命盘必备维度，不能删除' };
   var list = dimList();
   var i = list.indexOf(name);
   if (i < 0) return { ok: false, err: '维度不存在' };
   list.splice(i, 1);
   // 只从列表移除；文档数据保留在本机（重新添加同名维度即可找回）
   return dimSetList(list) ? { ok: true, list: list } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+}
+// v0.121.0 流年记录必备维度：全局维度表惰性补齐（启动 / 流年记录保存时调用；?test=1 下启动跳过以护 DIM 断言现场）
+function dimEnsureLn() {
+  var list = dimList();
+  if (list.indexOf(DIM_LN) >= 0) return { ok: true, added: false };
+  var r = dimAdd(DIM_LN);
+  return { ok: !!r.ok, added: !!r.ok, err: r.err };
 }
 function dimVisKey() {
   var d = window._paipanData;
@@ -4620,14 +4629,28 @@ function _mdlPruneLns(data) {
   _mdlPruneLds();
 }
 
-// 多选模式点大运格（仅单人盘；双胞胎/合盘卡点击不响应）
+// 多选模式点大运格（仅单人盘；双胞胎/合盘卡点击不响应）。v0.121.0 加入时该大运十年流年一并显示
 function multiDLPickDy(container, i, clickedEl) {
   if (clickedEl && clickedEl.closest && (clickedEl.closest('.bz-twin-card') || clickedEl.closest('.bz-card-luck'))) return;
   var pos = _multiDL.dys.indexOf(i);
   if (pos >= 0) _multiDL.dys.splice(pos, 1);
-  else { if (_multiDL.dys.length >= 2) _multiDL.dys.shift(); _multiDL.dys.push(i); }
+  else {
+    if (_multiDL.dys.length >= 2) _multiDL.dys.shift();
+    _multiDL.dys.push(i);
+    _mdlFillLnsOfDy(container && container._paipanData, i);
+  }
   _mdlPruneLns(container && container._paipanData);
   if (window.APP && APP.doPaipan) APP.doPaipan();
+}
+
+// v0.121.0 把大运 di 的十年流年年份并入已勾流年（去重升序）
+function _mdlFillLnsOfDy(cd, di) {
+  var d = cd && cd.daYun ? cd.daYun[di] : null;
+  if (!d) return;
+  for (var yr = d.startYear; yr <= d.startYear + 9; yr++) {
+    if (_multiDL.lns.indexOf(yr) < 0) _multiDL.lns.push(yr);
+  }
+  _multiDL.lns.sort(function(a, b) { return a - b; });
 }
 
 // 多选模式点流年格（运前流年与未勾选大运底下的流年不参与）
@@ -4637,8 +4660,9 @@ function multiDLPickLn(container, di, liIdx, clickedEl) {
   var yr = liunianYearOf(container._paipanData, di, liIdx);
   if (yr === null || yr === undefined) return;
   var pos = _multiDL.lns.indexOf(yr);
-  if (pos >= 0) _multiDL.lns.splice(pos, 1);
-  else _multiDL.lns.push(yr);
+  // v0.121.0 已勾流年：弹「移除 / 记录」菜单（移除需二次确认），不再点击即删
+  if (pos >= 0) { showLnPickMenu(container, di, yr, clickedEl); return; }
+  _multiDL.lns.push(yr);
   _multiDL.lns.sort(function(a, b) { return a - b; });
   _multiDL.lms = _multiDL.lms.filter(function(x) { return _multiDL.lns.indexOf(x.y) >= 0; });
   _mdlPruneLds();
@@ -4691,6 +4715,148 @@ function multiDLPickLd(container, y, m, d) {
     });
   }
   return true;
+}
+
+// ============ v0.121.0 多选流年菜单：移除（二次确认）/ 记录（汇总到「流年记录」维度） ============
+function closeLnPickMenu() {
+  var m = document.getElementById('bzLnMenu');
+  if (m) m.remove();
+  document.removeEventListener('click', closeLnPickMenu);
+}
+
+// 移除已勾流年（菜单「确认移除」后调用；流月流日级联剪）
+function multiDLRemoveLn(container, yr) {
+  var p = _multiDL.lns.indexOf(yr);
+  if (p >= 0) _multiDL.lns.splice(p, 1);
+  _multiDL.lms = _multiDL.lms.filter(function(x) { return _multiDL.lns.indexOf(x.y) >= 0; });
+  _mdlPruneLds();
+  if (window.APP && APP.doPaipan) APP.doPaipan();
+}
+
+function lnRecPrefix(cd, di, yr) {
+  var dy = cd && cd.daYun ? cd.daYun[di] : null;
+  if (!dy) return yr + ' ' + gzYearLabel(yr) + '年：';
+  return dy.startYear + '-' + (dy.startYear + 9) + ' ' + dy.gan + dy.zhi + '，' + yr + ' ' + gzYearLabel(yr) + '年：';
+}
+
+function showLnPickMenu(container, di, yr, anchor) {
+  closeLnPickMenu();
+  var cd = container._paipanData || window._paipanData;
+  var gz = gzYearLabel(yr);
+  var m = document.createElement('div');
+  m.id = 'bzLnMenu';
+  m.className = 'tj-menu';
+  var bRm = document.createElement('button');
+  bRm.textContent = '移除 ' + yr + ' ' + gz + '年';
+  bRm.onclick = function(ev) {
+    ev.stopPropagation();
+    m.innerHTML = '';
+    var q = document.createElement('div');
+    q.textContent = '确认移除 ' + yr + ' ' + gz + '年 的显示？';
+    q.style.cssText = 'font-size:13px;color:var(--c-ink,#222);padding:2px 4px;';
+    var ok = document.createElement('button');
+    ok.textContent = '确认移除';
+    ok.onclick = function(ev2) { ev2.stopPropagation(); closeLnPickMenu(); multiDLRemoveLn(container, yr); };
+    var c2 = document.createElement('button');
+    c2.textContent = '取消';
+    c2.onclick = function(ev2) { ev2.stopPropagation(); closeLnPickMenu(); };
+    m.appendChild(q);
+    m.appendChild(ok);
+    m.appendChild(c2);
+  };
+  var bNote = document.createElement('button');
+  bNote.textContent = '记录 ' + yr + ' ' + gz + '年';
+  bNote.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); openLnNoteModal(cd, di, yr); };
+  var bCancel = document.createElement('button');
+  bCancel.textContent = '取消';
+  bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); };
+  m.appendChild(bRm);
+  m.appendChild(bNote);
+  m.appendChild(bCancel);
+  document.body.appendChild(m);
+  var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+  var x = r ? r.left : 80;
+  var y = r ? r.bottom + 6 : 80;
+  m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 12)) + 'px';
+  m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 12)) + 'px';
+  setTimeout(function() { document.addEventListener('click', closeLnPickMenu, { once: true }); }, 0);
+}
+
+function closeLnNoteModal() {
+  var o = document.getElementById('bzLnNoteOverlay');
+  if (o) o.remove();
+}
+
+function openLnNoteModal(cd, di, yr) {
+  closeLnNoteModal();
+  var dy = cd && cd.daYun ? cd.daYun[di] : null;
+  var dyStr = dy ? (dy.startYear + '-' + (dy.startYear + 9) + ' ' + dy.gan + dy.zhi) : '运前';
+  var o = document.createElement('div');
+  o.id = 'bzLnNoteOverlay';
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(30,25,20,.45);display:flex;align-items:center;justify-content:center;';
+  var card = document.createElement('div');
+  card.style.cssText = 'background:var(--c-paper,#fff);border:1px solid var(--c-ink,#333);border-radius:10px;padding:16px;width:min(540px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3);';
+  var title = document.createElement('div');
+  title.textContent = '📝 流年记录 · ' + yr + ' ' + gzYearLabel(yr) + '年';
+  title.style.cssText = 'font-size:15px;font-weight:600;color:var(--c-ink,#222);';
+  var sub = document.createElement('div');
+  sub.textContent = '归属大运：' + dyStr + ' · 保存后汇总到「分析记录 · 流年记录」，行首自动带大运与流年';
+  sub.style.cssText = 'font-size:12px;color:#8a7a60;margin-top:3px;';
+  var ta = document.createElement('textarea');
+  ta.id = 'bzLnNoteTa';
+  ta.placeholder = '这一年发生了什么、做了什么判断、结果如何……';
+  ta.style.cssText = 'width:100%;height:150px;margin-top:10px;padding:8px;border:1px solid rgba(0,0,0,.35);border-radius:6px;font-size:14px;line-height:1.6;resize:vertical;box-sizing:border-box;background:transparent;color:var(--c-ink,#222);font-family:inherit;';
+  var err = document.createElement('div');
+  err.style.cssText = 'font-size:12px;color:#b04a4a;margin-top:6px;min-height:15px;';
+  var row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:8px;';
+  var bSave = document.createElement('button');
+  bSave.textContent = '保存';
+  bSave.style.cssText = 'cursor:pointer;border:1px solid var(--c-ink,#333);background:var(--c-ink,#333);color:#fff;border-radius:6px;padding:7px 18px;font-size:14px;';
+  bSave.onclick = function(ev) {
+    ev.stopPropagation();
+    var r = saveLnNote(cd, di, yr, ta.value);
+    if (!r.ok) { err.textContent = r.err || '保存失败'; return; }
+    closeLnNoteModal();
+    _lnRefreshRecTabs();
+  };
+  var bCancel = document.createElement('button');
+  bCancel.textContent = '取消';
+  bCancel.style.cssText = 'cursor:pointer;border:1px solid var(--c-ink,#333);background:transparent;color:var(--c-ink,#222);border-radius:6px;padding:7px 18px;font-size:14px;';
+  bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnNoteModal(); };
+  row.appendChild(bCancel);
+  row.appendChild(bSave);
+  card.appendChild(title);
+  card.appendChild(sub);
+  card.appendChild(ta);
+  card.appendChild(err);
+  card.appendChild(row);
+  o.appendChild(card);
+  o.addEventListener('click', function(ev) { if (ev.target === o) closeLnNoteModal(); });
+  document.body.appendChild(o);
+  ta.focus();
+}
+
+function saveLnNote(cd, di, yr, text) {
+  var t = String(text == null ? '' : text).trim();
+  if (!t) return { ok: false, err: '内容为空' };
+  var dy = cd && cd.daYun ? cd.daYun[di] : null;
+  if (!dy) return { ok: false, err: '大运数据缺失' };
+  var en = dimEnsureLn();
+  if (!en.ok) return { ok: false, err: en.err || '流年记录维度创建失败' };
+  var key = recNotesKey('', DIM_LN, cd);
+  if (!key) return { ok: false, err: '取不到命盘记录键' };
+  var prev = recNoteGet(key).replace(/\s+$/, '');
+  var line = lnRecPrefix(cd, di, yr) + t;
+  return recNoteSet(key, prev ? prev + '\n' + line + '\n' : line + '\n') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+}
+
+// 保存后刷新所有开着记录区的维度 tabs（不切换当前 tab、不动草稿）
+function _lnRefreshRecTabs() {
+  document.querySelectorAll('.record-panel .rec-text').forEach(function(ta) {
+    var panel = ta.closest('.record-panel');
+    if (panel) renderRecTabs(panel, ta._recSuffix || '');
+  });
 }
 
 function _mdlPill(data) {
@@ -6485,6 +6651,7 @@ function cmpSetState(entries) {
     dimList: dimList,
     dimAdd: dimAdd,
     dimRemove: dimRemove,
+    dimEnsureLn: dimEnsureLn,
     dimVisKey: dimVisKey,
     dimVisGet: dimVisGet,
     dimVisSet: dimVisSet,
@@ -6492,6 +6659,12 @@ function cmpSetState(entries) {
     dimVisibleDims: dimVisibleDims,
     renderRecTabs: renderRecTabs,
     switchRecDim: switchRecDim,
+    showLnPickMenu: showLnPickMenu,
+    closeLnPickMenu: closeLnPickMenu,
+    openLnNoteModal: openLnNoteModal,
+    closeLnNoteModal: closeLnNoteModal,
+    saveLnNote: saveLnNote,
+    multiDLRemoveLn: multiDLRemoveLn,
     toggleDimPop: toggleDimPop,
     dimVisToggle: dimVisToggle,
     dimHideEmptyToggle: dimHideEmptyToggle,
@@ -6629,6 +6802,9 @@ function cmpSetState(entries) {
     buildAiCopyText: buildAiCopyText,
     copyChartForAi: copyChartForAi,
   };
+
+  // v0.121.0 流年记录必备维度：启动即补（测试模式跳过，护 DIM 段默认表断言现场）
+  if (!/[\?&]test=1(&|$)/.test(location.search)) dimEnsureLn();
 
   // ===== v0.41.0 对比页关系高亮：点击柱名/天干/地支 → 上方功能条 → 跨盘标亮，其余变暗 =====
   var CMP_HL_PKS = ['nian','yue','ri','shi','taiNian','tai','ming','shen'];

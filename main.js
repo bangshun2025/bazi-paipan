@@ -6175,6 +6175,107 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.121.0 多选流年：大运带全流年齐上 / 点流年弹「移除/记录」菜单 / 流年记录必备维度（LN） =====
+  (function() {
+    tests.push({ section:'多选流年记录(v0.121.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.dimEnsureLn !== 'function' || typeof R.multiDLPickDy !== 'function' || typeof R.saveLnNote !== 'function' || typeof R.openLnNoteModal !== 'function') {
+      tests.push(fail('LN 前置: RENDER 新接口挂载', '缺失'));
+      return;
+    }
+    var pdL = paipan('流年记录测试', '男', 1982, 10, 18, 5, 1);
+    var tstL = document.createElement('div');
+    tstL.id = 'tst-ln';
+    tstL.style.display = 'none';
+    document.body.appendChild(tstL);
+    var savedListL = localStorage.getItem('bz_dim_list_v1');
+    var keyLn = R.recNotesKey('', '流年记录', pdL);
+    var savedKeyLn = keyLn ? localStorage.getItem(keyLn) : null;
+    var savedRecLn = localStorage.getItem('bz_rec_mode');
+    try {
+      localStorage.removeItem('bz_dim_list_v1');
+      tests.push(eq('LN01: dimEnsureLn 补必备维度', R.dimEnsureLn().added === true && R.dimList().indexOf('流年记录') >= 0, true));
+      tests.push(eq('LN02: 流年记录维度不可删', R.dimRemove('流年记录').ok, false));
+      tests.push(eq('LN03: 再补幂等(added=false)', R.dimEnsureLn().added, false));
+      tstL._paipanData = pdL;
+      R.setMultiDLState({ on: true, dys: [], lns: [], lms: [], lds: [] });
+      var d0 = 1, d1x = Math.min(4, pdL.daYun.length - 1);
+      if (d1x === d0) d0 = 0;
+      R.multiDLPickDy(tstL, d0, null);
+      var exp0 = [];
+      for (var yy = pdL.daYun[d0].startYear; yy <= pdL.daYun[d0].startYear + 9; yy++) exp0.push(yy);
+      tests.push(eq('LN04: 点大运带十年流年', JSON.stringify(R.multiDLState().lns), JSON.stringify(exp0)));
+      R.multiDLPickDy(tstL, d1x, null);
+      var stL = R.multiDLState();
+      var expAll = exp0.slice();
+      for (var y2 = pdL.daYun[d1x].startYear; y2 <= pdL.daYun[d1x].startYear + 9; y2++) expAll.push(y2);
+      expAll.sort(function(a, b) { return a - b; });
+      tests.push(eq('LN05: 第二大运流年并集', JSON.stringify(stL.lns), JSON.stringify(expAll)));
+      tests.push(eq('LN06: 大运仍两列', stL.dys.join(','), d0 + ',' + d1x));
+      var yrL = expAll[0];
+      var fakeLi = document.createElement('div');
+      tstL.appendChild(fakeLi);
+      R.multiDLPickLn(tstL, d0, yrL - pdL.daYun[d0].startYear, fakeLi);
+      tests.push(eq('LN07: 点已勾流年不直接移除', R.multiDLState().lns.length, expAll.length));
+      var menuL = document.getElementById('bzLnMenu');
+      tests.push(eq('LN08: 弹层含移除与记录', !!(menuL && menuL.textContent.indexOf('移除') >= 0 && menuL.textContent.indexOf('记录') >= 0), true));
+      var bRmL = menuL ? [].slice.call(menuL.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('移除') === 0; })[0] : null;
+      if (bRmL) bRmL.click();
+      var menu2 = document.getElementById('bzLnMenu');
+      var okB = menu2 ? [].slice.call(menu2.querySelectorAll('button')).filter(function(b) { return b.textContent === '确认移除'; })[0] : null;
+      tests.push(eq('LN09: 移除出确认态', !!okB, true));
+      if (okB) okB.click();
+      tests.push(eq('LN10: 确认后流年少一年', R.multiDLState().lns.length, expAll.length - 1));
+      tests.push(eq('LN11: 弹层已关', !document.getElementById('bzLnMenu'), true));
+      var yrN = R.multiDLState().lns[0];
+      R.openLnNoteModal(pdL, d0, yrN);
+      var ovL = document.getElementById('bzLnNoteOverlay');
+      tests.push(eq('LN12: 记录弹窗出现', !!(ovL && document.getElementById('bzLnNoteTa')), true));
+      var bSaveL = ovL ? [].slice.call(ovL.querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
+      if (bSaveL) bSaveL.click();
+      var ovStill = document.getElementById('bzLnNoteOverlay');
+      tests.push(eq('LN13: 空内容拒保存弹窗留存', !!(ovStill && (localStorage.getItem(keyLn) || '') === ''), true));
+      var taL = document.getElementById('bzLnNoteTa');
+      if (taL) taL.value = '这一年的关键决策';
+      if (bSaveL) bSaveL.click();
+      var dy0 = pdL.daYun[d0];
+      var gzN = R.gzYearLabel(yrN);
+      var expPrefix = dy0.startYear + '-' + (dy0.startYear + 9) + ' ' + dy0.gan + dy0.zhi + '，' + yrN + ' ' + gzN + '年：';
+      tests.push(eq('LN14: 保存落键行首带大运流年', localStorage.getItem(keyLn), expPrefix + '这一年的关键决策\n'));
+      tests.push(eq('LN15: 保存时维度自动在表', R.dimList().indexOf('流年记录') >= 0, true));
+      var yrN2 = R.multiDLState().lns[1];
+      R.openLnNoteModal(pdL, d0, yrN2);
+      var taL2 = document.getElementById('bzLnNoteTa');
+      if (taL2) taL2.value = '第二条';
+      var bSave2 = document.getElementById('bzLnNoteOverlay') ? [].slice.call(document.getElementById('bzLnNoteOverlay').querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
+      if (bSave2) bSave2.click();
+      var txt2 = localStorage.getItem(keyLn) || '';
+      var gzN2 = R.gzYearLabel(yrN2);
+      tests.push(eq('LN16: 第二条汇总追加', txt2.indexOf('，' + yrN2 + ' ' + gzN2 + '年：第二条\n') >= 0 && txt2.split('\n').length >= 2, true));
+      R.renderChart(pdL, undefined, 'tst-ln');
+      R.toggleRecMode(true, tstL);
+      var hasLnTab = [].slice.call(tstL.querySelectorAll('.rec-tab')).some(function(t) { return t.getAttribute('data-dim') === '流年记录'; });
+      tests.push(eq('LN17: 记录区出现流年记录tab', hasLnTab, true));
+      var d2x = d1x + 1 < pdL.daYun.length ? d1x + 1 : d1x - 1;
+      R.multiDLPickDy(tstL, d2x, null);
+      var stL2 = R.multiDLState();
+      tests.push(eq('LN18: 溢出挤最早大运', stL2.dys.join(','), d1x + ',' + d2x));
+      var okPrune = stL2.lns.every(function(y) {
+        return (y >= pdL.daYun[d1x].startYear && y <= pdL.daYun[d1x].startYear + 9) || (y >= pdL.daYun[d2x].startYear && y <= pdL.daYun[d2x].startYear + 9);
+      });
+      tests.push(eq('LN19: 挤出大运流年联动清', okPrune, true));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnNoteModal();
+      R.closeLnPickMenu();
+      if (savedListL === null) localStorage.removeItem('bz_dim_list_v1'); else localStorage.setItem('bz_dim_list_v1', savedListL);
+      if (savedKeyLn === null) localStorage.removeItem(keyLn); else localStorage.setItem(keyLn, savedKeyLn);
+      if (savedRecLn === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecLn);
+      if (tstL.parentNode) tstL.parentNode.removeChild(tstL);
+      tests.push(eq('LN 现场还原: 容器与键已清理', !document.getElementById('tst-ln') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
+    }
+  })();
+
   // ===== v0.63.0 多选流月/流日（层级关联：流日∈流月∈流年∈大运） =====
   (function() {
     tests.push({ section:'多选流月流日(v0.63.0)' });
@@ -6252,11 +6353,14 @@ function captureScreenshot() {
       R.multiDLPickLm(tst63, lnA63, 2);
       tests.push(eq('MLM: 取消流月后lms减1', R.multiDLState().lms.length, 2));
       tests.push(eq('MLM: 取消流月其流日被清', R.multiDLState().lds.length, 0));
-      // 约束4：取消流年联动清其流月（multiDLPickLn 级联）
+      // 约束4：取消流年联动清其流月（v0.121.0 起已勾流年点击先弹「移除/记录」菜单，移除走确认路径 multiDLRemoveLn）
       R.multiDLPickLm(tst63, lnA63, 4);
       var lnIdx63 = -1;
       for (var q63 = 0; q63 < 10; q63++) { if (R.liunianYearOf(pd63, dA63, q63) === lnA63) { lnIdx63 = q63; break; } }
       R.multiDLPickLn(tst63, dA63, lnIdx63, null);
+      tests.push(eq('MLM: 点已勾流年弹菜单不直删', R.multiDLState().lns.indexOf(lnA63) >= 0 && !!document.getElementById('bzLnMenu'), true));
+      R.closeLnPickMenu();
+      R.multiDLRemoveLn(tst63, lnA63);
       var stLn63 = R.multiDLState();
       tests.push(eq('MLM: 取消流年后其流月被清', stLn63.lms.length, 0));
       tests.push(eq('MLM: 级联后lds同步清空', stLn63.lds.length, 0));
