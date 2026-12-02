@@ -1991,6 +1991,11 @@ function captureScreenshot() {
     + '<div id="test-time" style="color:#888;font-size:12px;margin-top:12px"></div>';
   document.body.appendChild(root);
 
+  window.addEventListener('error', function (e) {
+    var s = document.getElementById('test-summary');
+    if (s && /运行中/.test(s.textContent)) s.textContent = '💥 未捕获异常: ' + e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno;
+  });
+
   function eq(label, actual, expected) {
     const ok = actual === expected;
     return { label, ok, detail: ok ? '=' + expected : '期望 "' + expected + '", 实际 "' + actual + '"' };
@@ -3879,6 +3884,55 @@ function captureScreenshot() {
     C.clear(); C.close();
     if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
     tests.push(eq('测试后状态还原', localStorage.getItem('bz_cmp_state'), savedCmp));
+  })();
+
+  // ===== 档案·标签页打所选(v0.120.1) =====
+  tests.push({ section:'档案·标签页打所选(v0.120.1)' });
+  (function() {
+    try {
+    var TB = window.BZ_TABS;
+    var preHtml = document.getElementById('output').innerHTML;
+    var ars = ARCHIVE.getArchives();
+    var a1 = null, a2 = null;
+    for (var i = 0; i < ars.length; i++) {
+      if (ars[i].name === '杨禹赫') a1 = ars[i];
+      else if (a1 && !a2) a2 = ars[i];
+    }
+    tests.push(eq('OT01 预置档案可取两个', (a1 && a2) ? 'Y' : 'N', 'Y'));
+    var savedCmp = localStorage.getItem('bz_cmp_state');
+    localStorage.removeItem('bz_cmp_state');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var btn = document.querySelector('.archive-open-tabs');
+    tests.push(eq('OT02 按钮存在', btn ? 'Y' : 'N', 'Y'));
+    tests.push(eq('OT03 无勾选时disabled', btn && btn.disabled ? 'Y' : 'N', 'Y'));
+    localStorage.setItem('bz_cmp_state', JSON.stringify([{type:'arch', id:a1.id},{type:'arch', id:a2.id}]));
+    ARCHIVE.renderArchiveModal();
+    btn = document.querySelector('.archive-open-tabs');
+    tests.push(eq('OT04 有勾选时启用且文案含数', btn && !btn.disabled && btn.textContent.indexOf('标签页打所选（2）') >= 0 ? 'Y' : 'N', 'Y'));
+    var c0 = TB.info().count;
+    ov.classList.add('show');
+    btn.click();
+    var inf = TB.info();
+    tests.push(eq('OT05 标签数+2', String(inf.count - c0), '2'));
+    tests.push(eq('OT06 标题含两档案标题口径', (function(){
+      var s = inf.titles.join(',');
+      var t1 = ARCHIVE.getChartDisplayName({name:a1.name, yiming:a1.yiming});
+      var t2 = ARCHIVE.getChartDisplayName({name:a2.name, yiming:a2.yiming});
+      return s.indexOf(t1) >= 0 && s.indexOf(t2) >= 0 ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('OT07 档案面板已收起', !ov.classList.contains('show') ? 'Y' : 'N', 'Y'));
+    tests.push(eq('OT08 勾选保留', (function(){ var s=localStorage.getItem('bz_cmp_state')||''; return s.indexOf(String(a1.id))>=0 && s.indexOf(String(a2.id))>=0 ? 'Y' : 'N'; })(), 'Y'));
+    var guard = 0;
+    while (TB.info().count > c0 && guard++ < 10) TB.close(TB.info().count - 1);
+    tests.push(eq('OT09 清场后标签数还原', String(TB.info().count), String(c0)));
+    document.getElementById('output').innerHTML = preHtml;
+    if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
+    ARCHIVE.renderArchiveModal();
+    } catch (eOt) {
+      tests.push(eq('OT00 测试异常', false, String(eOt)));
+    }
   })();
 
   // ===== 盘面对比·档案勾选与工具栏(v0.38.0) =====

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.120.0 | 2026-12-02 -->
+<!-- 八字排盘 ·  从真版 v0.120.1 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -8537,6 +8537,10 @@ function renderSortBar() {
   html += '<button class="archive-clear-cmp"' + (nPick ? '' : ' disabled')
     + ' title="清空所有档案行勾选 = 清空盘面对比的选择"'
     + ' onclick="ARCHIVE.clearCmpPicks()">清空勾选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
+  // v0.120.1 标签页打所选：将勾选档案逐个打开为标签页
+  html += '<button class="archive-open-tabs"' + (nPick ? '' : ' disabled')
+    + ' title="将勾选的档案按显示顺序逐个打开为标签页"'
+    + ' onclick="ARCHIVE.openSelectedTabs()">标签页打所选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
   bar.innerHTML = html;
 }
 
@@ -8585,6 +8589,36 @@ function clearCmpPicks() {
   if (window.COMPARE && typeof COMPARE.clear === 'function') COMPARE.clear();
   else localStorage.setItem('bz_cmp_state', '[]');
   renderArchiveModal();
+}
+
+// v0.120.1 标签页打所选：将勾选的档案按面板显示顺序逐个打开为标签页（勾选保留，打开后收起面板）
+function pickedArchiveIds() {
+  var ids = [];
+  try {
+    var st = JSON.parse(localStorage.getItem('bz_cmp_state'));
+    if (Array.isArray(st)) {
+      for (var i = 0; i < st.length; i++) { if (st[i] && st[i].type === 'arch') ids.push(String(st[i].id)); }
+    }
+  } catch (e) {}
+  return ids;
+}
+
+function openSelectedTabs() {
+  var ids = pickedArchiveIds();
+  if (!ids.length) return 0;
+  if (!window.BZ_TABS || typeof BZ_TABS.openFromArchive !== 'function') return 0;
+  var list = sortArchives(getArchives());
+  var opened = 0;
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (!a || ids.indexOf(String(a.id)) < 0) continue;
+    BZ_TABS.openFromArchive(a);
+    opened++;
+  }
+  var ov = document.getElementById('archiveOverlay');
+  if (ov) ov.classList.remove('show');
+  renderSortBar();
+  return opened;
 }
 
 // v0.40.0 选盘状态与「盘面对比」标签互为镜像：勾上补标、取消摘标（手动标签不受影响）
@@ -9665,6 +9699,8 @@ function openChartMd() {
     renderArchiveModal: renderArchiveModal,
     cmpPick: cmpPick,
     clearCmpPicks: clearCmpPicks,
+    pickedArchiveIds: pickedArchiveIds,
+    openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,
     onArchiveSearch: onArchiveSearch,
     filterArchives: filterArchives,
@@ -24366,6 +24402,11 @@ function captureScreenshot() {
     + '<div id="test-time" style="color:#888;font-size:12px;margin-top:12px"></div>';
   document.body.appendChild(root);
 
+  window.addEventListener('error', function (e) {
+    var s = document.getElementById('test-summary');
+    if (s && /运行中/.test(s.textContent)) s.textContent = '💥 未捕获异常: ' + e.message + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno;
+  });
+
   function eq(label, actual, expected) {
     const ok = actual === expected;
     return { label, ok, detail: ok ? '=' + expected : '期望 "' + expected + '", 实际 "' + actual + '"' };
@@ -26254,6 +26295,55 @@ function captureScreenshot() {
     C.clear(); C.close();
     if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
     tests.push(eq('测试后状态还原', localStorage.getItem('bz_cmp_state'), savedCmp));
+  })();
+
+  // ===== 档案·标签页打所选(v0.120.1) =====
+  tests.push({ section:'档案·标签页打所选(v0.120.1)' });
+  (function() {
+    try {
+    var TB = window.BZ_TABS;
+    var preHtml = document.getElementById('output').innerHTML;
+    var ars = ARCHIVE.getArchives();
+    var a1 = null, a2 = null;
+    for (var i = 0; i < ars.length; i++) {
+      if (ars[i].name === '杨禹赫') a1 = ars[i];
+      else if (a1 && !a2) a2 = ars[i];
+    }
+    tests.push(eq('OT01 预置档案可取两个', (a1 && a2) ? 'Y' : 'N', 'Y'));
+    var savedCmp = localStorage.getItem('bz_cmp_state');
+    localStorage.removeItem('bz_cmp_state');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var btn = document.querySelector('.archive-open-tabs');
+    tests.push(eq('OT02 按钮存在', btn ? 'Y' : 'N', 'Y'));
+    tests.push(eq('OT03 无勾选时disabled', btn && btn.disabled ? 'Y' : 'N', 'Y'));
+    localStorage.setItem('bz_cmp_state', JSON.stringify([{type:'arch', id:a1.id},{type:'arch', id:a2.id}]));
+    ARCHIVE.renderArchiveModal();
+    btn = document.querySelector('.archive-open-tabs');
+    tests.push(eq('OT04 有勾选时启用且文案含数', btn && !btn.disabled && btn.textContent.indexOf('标签页打所选（2）') >= 0 ? 'Y' : 'N', 'Y'));
+    var c0 = TB.info().count;
+    ov.classList.add('show');
+    btn.click();
+    var inf = TB.info();
+    tests.push(eq('OT05 标签数+2', String(inf.count - c0), '2'));
+    tests.push(eq('OT06 标题含两档案标题口径', (function(){
+      var s = inf.titles.join(',');
+      var t1 = ARCHIVE.getChartDisplayName({name:a1.name, yiming:a1.yiming});
+      var t2 = ARCHIVE.getChartDisplayName({name:a2.name, yiming:a2.yiming});
+      return s.indexOf(t1) >= 0 && s.indexOf(t2) >= 0 ? 'Y' : 'N';
+    })(), 'Y'));
+    tests.push(eq('OT07 档案面板已收起', !ov.classList.contains('show') ? 'Y' : 'N', 'Y'));
+    tests.push(eq('OT08 勾选保留', (function(){ var s=localStorage.getItem('bz_cmp_state')||''; return s.indexOf(String(a1.id))>=0 && s.indexOf(String(a2.id))>=0 ? 'Y' : 'N'; })(), 'Y'));
+    var guard = 0;
+    while (TB.info().count > c0 && guard++ < 10) TB.close(TB.info().count - 1);
+    tests.push(eq('OT09 清场后标签数还原', String(TB.info().count), String(c0)));
+    document.getElementById('output').innerHTML = preHtml;
+    if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
+    ARCHIVE.renderArchiveModal();
+    } catch (eOt) {
+      tests.push(eq('OT00 测试异常', false, String(eOt)));
+    }
   })();
 
   // ===== 盘面对比·档案勾选与工具栏(v0.38.0) =====
