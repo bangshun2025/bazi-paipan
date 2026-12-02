@@ -10,3 +10,4 @@
 *service_role*
 # Supabase 配置记录档案（含数据库密码，仅存人生资产档案目录）
 Supabase配置记录*
+__pycache__/
