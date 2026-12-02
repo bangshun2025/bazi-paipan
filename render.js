@@ -1177,7 +1177,8 @@ function renderChart(data, twin, targetId, opts) {
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
-  const bodyCls = opts.luckBelow ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols');
+  // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）
+  const bodyCls = opts.luckBelow ? 'body-cols luck-below' : (_multiDL.on ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols'));
   const luckColHtml = `
       <div class="luck-col${recOn ? ' luck-rec-below' : ''}${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">
         <div class="luck-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">

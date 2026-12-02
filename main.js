@@ -4898,6 +4898,41 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.119.4 多选模式运流区下移（MS）：bodyCls 读 _multiDL.on，复用 luck-below 纵排全宽 =====
+  (function() {
+    var oldPdM = window._paipanData, savedMdl = null;
+    try {
+      var pdM = paipan('测试甲', '男', 1980, 6, 15, 10, 0);
+      window._paipanData = pdM;
+      var tM = document.createElement('div');
+      tM.id = 'tst-msel';
+      document.body.appendChild(tM);
+      savedMdl = window.RENDER.multiDLState();
+      window.RENDER.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      window.RENDER.renderChart(pdM, undefined, 'tst-msel');
+      var bcM = tM.querySelector('.body-cols');
+      tests.push(eq('MS01: 多选关 body-cols 不带 luck-below', bcM.classList.contains('luck-below'), false));
+      window.RENDER.setMultiDLState({ on: true, dys: [], lns: [], lms: [], lds: [] });
+      window.RENDER.renderChart(pdM, undefined, 'tst-msel');
+      bcM = tM.querySelector('.body-cols');
+      tests.push(eq('MS02: 多选开 body-cols 带 luck-below（运流下移全宽）', bcM.classList.contains('luck-below'), true));
+      tests.push(eq('MS02: 纵排模式不渲染分隔条', !!bcM.querySelector('.bz-split'), false));
+      tests.push(eq('MS02: 运流区为 body-cols 直接子级', bcM.querySelector('.luck-col').parentElement === bcM, true));
+      window.RENDER.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      window.RENDER.renderChart(pdM, undefined, 'tst-msel');
+      bcM = tM.querySelector('.body-cols');
+      tests.push(eq('MS03: 多选关恢复默认左右两栏', bcM.classList.contains('luck-below'), false));
+    } catch (e) {
+      tests.push(eq('MS 断言异常', String(e && e.message || e), ''));
+    } finally {
+      try {
+        window.RENDER.setMultiDLState(savedMdl || { on: false, dys: [], lns: [], lms: [], lds: [] });
+        window._paipanData = oldPdM;
+        var tM2 = document.getElementById('tst-msel'); if (tM2 && tM2.parentNode) tM2.parentNode.removeChild(tM2);
+      } catch (e) {}
+    }
+  })();
+
   // ===== v0.87.0 分析维度：全局维度表 + 每命盘显隐 + 维度 tabs 写入即存 =====
   (function() {
     tests.push({ section: '分析维度(v0.87.0)' });
@@ -8733,7 +8768,7 @@ function captureScreenshot() {
         TB.close(ci);
         return TB.info().titles.indexOf('盘面对比') < 0;
       })(), true));
-      // v0.119.3 无快照有表单的标签切换自动重排（重启恢复场景）
+      // v0.119.4 无快照有表单的标签切换自动重排（重启恢复场景）
       tests.push(eq('标签:TB22 无快照标签切换重排不空白', (function(){
         var c0 = TB.info().count;
         TB.newBlank();
