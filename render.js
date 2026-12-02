@@ -1131,7 +1131,7 @@ function renderChart(data, twin, targetId, opts) {
     tstTag = '<span class="meta-tag true-solar">☀ 真太阳时 ' + pad(data.trueSolar.h)+':'+pad(data.trueSolar.mi)+' ('+(data.trueSolar.offsetMin>=0?'+':'')+Math.round(data.trueSolar.offsetMin)+'分)</span>';
   }
   if (data.julian) {
-    jlTag = '<span class="meta-tag" title="输入日期按儒略历解读，已换算为格里历排盘">📅 儒略历 ' + data.julian.fromY + '年' + data.julian.fromM + '月' + data.julian.fromD + '日</span>';
+    jlTag = '<span class="meta-tag" title="输入日期按儒略历解读，已换算为格里历排盘">📅 儒略历 ' + (ARCHIVE.getPrivacyMode() ? '****年**月**日' : data.julian.fromY + '年' + data.julian.fromM + '月' + data.julian.fromD + '日') + '</span>';
   }
   if (renYuan) {
     ryTag = '<span class="meta-tag">'+renYuan+'</span>';
@@ -1142,7 +1142,7 @@ function renderChart(data, twin, targetId, opts) {
   const shunLabel = data.qiYun ? buildShunLabel(data.qiYun.shun, data.gender, data.nian.gan) : '';
   const topBarHtml = opts.noTopBar ? '' : `
     <div class="top-bar">
-      <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${y}年${m}月${d}日 ${pad(h)}:${pad(mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
+      <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${bzMetaDate(y,m,d,h,mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
       <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button><button class="btn-simple ai-set-trigger" onclick="RENDER_AI.aiOpenSettings()" title="AI 设置（全局）：接口、模型选择、参考文件夹">⚙ AI 设置</button></div>
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
@@ -5193,7 +5193,7 @@ function renderTwinCardsHtml(data, targetId) {
   if (renYuan) ryTag = '<span class="meta-tag">'+renYuan+'</span>';
   var nowYearCn = '（当前 ' + nowYear + ' 年）';
 
-  var html = '\n    <div class="top-bar">\n      <div class="person-info"><b>'+(data.displayName || data.name)+'</b><span class="sex-tag">'+(gender==='男'?'乾造':'坤造')+'</span><span class="meta">'+gender+' · '+y+'年'+m+'月'+d+'日 '+pad(h)+':'+pad(mi)+'</span>'+tstTag+ryTag+'</div>\n      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button><div class="person-info meta bz-zodiac">'+nian.gan+nian.zhi+'年生 · 属'+shengXiao+' '+nowYearCn+'</div></div>\n    </div>\n'
+  var html = '\n    <div class="top-bar">\n      <div class="person-info"><b>'+(data.displayName || data.name)+'</b><span class="sex-tag">'+(gender==='男'?'乾造':'坤造')+'</span><span class="meta">'+gender+' · '+bzMetaDate(y,m,d,h,mi)+'</span>'+tstTag+ryTag+'</div>\n      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button><div class="person-info meta bz-zodiac">'+nian.gan+nian.zhi+'年生 · 属'+shengXiao+' '+nowYearCn+'</div></div>\n    </div>\n'
     + '\n    <div class="bz-twin-tabs">\n      <button class="bz-twin-tab active" data-mode="both" onclick="RENDER.switchTwinMode(this,\'both\')">并排对比</button>\n      <button class="bz-twin-tab" data-mode="twin1" onclick="RENDER.switchTwinMode(this,\'twin1\')">仅看老大</button>\n      <button class="bz-twin-tab" data-mode="twin2" onclick="RENDER.switchTwinMode(this,\'twin2\')">仅看老二</button>\n      ' + renderGongWeiPanel() + GAN.renderPanel() + SSH.renderPanel() + renderTwinPillarPanel() + flowControlsHTML() + twinSecControlsHTML() + twinRecBtnHtml() + '\n    </div>\n'
     + '\n    <div class="bz-twin-cards">\n' + card1 + '\n' + card2 + '\n    </div>\n'
     + twinRecPanelHtml()
@@ -5316,7 +5316,7 @@ function renderLongFengCardsHtml(d1, d2, targetId) {
   var lbl1 = (g1==='男'?'👦':'👧')+' 老大';
   var lbl2 = (g2==='男'?'👦':'👧')+' 老二';
 
-  var html = '\n    <div class="top-bar">\n      <div class="person-info"><b>'+(d1.displayName || d1.name)+'</b><span class="sex-tag">龙凤胎</span><span class="meta">'+sexTag+' · '+y+'年'+m+'月'+d+'日 '+pad(h)+':'+pad(mi)+'</span>'+tstTag+ryTag+'</div>\n      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button><div class="person-info meta bz-zodiac">'+nian.gan+nian.zhi+'年生 · 属'+shengXiao+' '+nowYearCn+'</div></div>\n    </div>\n'
+  var html = '\n    <div class="top-bar">\n      <div class="person-info"><b>'+(d1.displayName || d1.name)+'</b><span class="sex-tag">龙凤胎</span><span class="meta">'+sexTag+' · '+bzMetaDate(y,m,d,h,mi)+'</span>'+tstTag+ryTag+'</div>\n      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button><div class="person-info meta bz-zodiac">'+nian.gan+nian.zhi+'年生 · 属'+shengXiao+' '+nowYearCn+'</div></div>\n    </div>\n'
     + '\n    <div class="bz-twin-tabs">\n      <button class="bz-twin-tab active" data-mode="both" onclick="RENDER.switchTwinMode(this,\'both\')">并排对比</button>\n      <button class="bz-twin-tab" data-mode="twin1" onclick="RENDER.switchTwinMode(this,\'twin1\')">仅看老大</button>\n      <button class="bz-twin-tab" data-mode="twin2" onclick="RENDER.switchTwinMode(this,\'twin2\')">仅看老二</button>\n      ' + renderGongWeiPanel() + GAN.renderPanel() + SSH.renderPanel() + renderTwinPillarPanel() + flowControlsHTML() + twinSecControlsHTML() + twinRecBtnHtml() + '\n    </div>\n'
     + '\n    <div class="bz-twin-cards">\n' + card1 + '\n' + card2 + '\n    </div>\n'
     + twinRecPanelHtml()
@@ -5368,12 +5368,18 @@ function injectCurDaYunLiuNian(data) {
 }
 
 // ============ 入口 ============
+// v0.106.0 隐私开时 header 生辰数字全遮（**），数据层 y/m/d/h/mi 真值不动
+function bzMetaDate(y, m, d, h, mi) {
+  if (ARCHIVE.getPrivacyMode()) return '****年**月**日 **:**';
+  return y + '年' + m + '月' + d + '日 ' + pad(h) + ':' + pad(mi);
+}
 function doPaipan() {
   // v0.97.0 造盘横幅只属于上一张示例盘，正常排盘即收起
   if (window.APP && typeof APP.hideGenBanner === 'function') APP.hideGenBanner();
   const name = document.getElementById('inName').value || '未命名';
   // v0.19.0 隐私模式：构造显示名（data.name 保持真名不动，仅显示层替换）
-  const displayName = ARCHIVE.getDisplayName({
+  // v0.106.0 盘面 header 永远走艺名/匿名口径（getChartDisplayName），不随隐私开关变化
+  const displayName = ARCHIVE.getChartDisplayName({
     name: name,
     nickname: document.getElementById('inNickname').value,
     yiming: document.getElementById('inYiming').value
@@ -5669,7 +5675,7 @@ function renderChartToHtml(data, arch) {
   var info = '<div style="font-family:var(--font-display);font-size:14px;color:var(--c-ink);margin-bottom:6px;">'
     + '<b>' + ARCHIVE.getDisplayName(arch) + '</b> '
     + '<span class="sex-tag" style="font-family:var(--font-display);font-size:14px;color:var(--c-red);margin-left:4px;">' + (arch.gender === '男' ? '乾造' : '坤造') + '</span>'
-    + ' <span style="color:var(--c-gray);font-size:13px;">' + arch.gender + ' · ' + arch.year + '年' + arch.month + '月' + arch.day + '日 ' + pad(arch.hour) + ':' + pad(arch.min||0) + '</span>'
+    + ' <span style="color:var(--c-gray);font-size:13px;">' + arch.gender + ' · ' + bzMetaDate(arch.year, arch.month, arch.day, arch.hour, arch.min||0) + '</span>'
     + ' <span style="color:var(--c-gray);font-size:13px;">' + data.nian.gan + data.nian.zhi + '年生 · 属' + sx + '</span>'
     + '</div>';
 
@@ -5770,7 +5776,7 @@ function _cmpCardHtml(meta, idx) {
     + '<span class="cmp-card-pos">' + (idx + 1) + '</span>'
     + '<span class="cmp-card-name">' + _cmpEsc(meta.name) + '</span>'
     + '<span class="sex-tag">' + (meta.gender === '男' ? '乾造' : '坤造') + '</span>'
-    + '<span class="cmp-card-meta">' + meta.year + '年' + meta.month + '月' + meta.day + '日 ' + pad(meta.hour) + ':' + pad(meta.min || 0) + '</span>'
+    + '<span class="cmp-card-meta">' + bzMetaDate(meta.year, meta.month, meta.day, meta.hour, meta.min || 0) + '</span>'
     + (meta.siLing ? '<span class="cmp-card-siling">' + _cmpEsc(meta.siLing) + '</span>' : '')
     + '<button class="cmp-card-close" onclick="COMPARE.removeAt(' + idx + ')" title="移除此盘">✕ 移除</button>'
     + '</div>'
@@ -6116,7 +6122,7 @@ function renderCmpPicker() {
       + '<input type="checkbox"' + (on ? ' checked' : '') + '>'
       + '<span class="cmp-pick-name">' + _cmpEsc(ARCHIVE.getDisplayName(a)) + '</span>'
       + '<span class="sex-tag">' + (a.gender === '男' ? '乾造' : '坤造') + '</span>'
-      + '<span class="cmp-pick-meta">' + a.year + '年' + a.month + '月' + a.day + '日 ' + pad(a.hour) + ':' + pad(a.min || 0) + '</span>'
+      + '<span class="cmp-pick-meta">' + bzMetaDate(a.year, a.month, a.day, a.hour, a.min || 0) + '</span>'
       + '</div>';
   }
   p.innerHTML = html;
@@ -6361,6 +6367,7 @@ function cmpSetState(entries) {
   // ===== 挂载到全局命名空间 =====
   window.RENDER = {
     gzYearLabel: gzYearLabel,
+    bzMetaDate: bzMetaDate,
     toggleLevel: toggleLevel,
     setLevelPreset: setLevelPreset,
     setRowVisible: setRowVisible,

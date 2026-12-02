@@ -360,6 +360,11 @@ function getDisplayName(a) {
     : (a.nickname && a.nickname.trim()) ? a.nickname
     : '匿名';
 }
+// 盘面 header 专用：永远艺名优先，空则匿名（不随隐私开关变化）
+function getChartDisplayName(a) {
+  if (!a) return '匿名';
+  return (a.yiming && a.yiming.trim()) ? a.yiming.trim() : '匿名';
+}
 // 切换开关：更新两处按钮状态 + 重渲染档案面板（若开）+ 重排当前标题（若 output 有数据）
 function togglePrivacy() {
   var on = !getPrivacyMode();
@@ -375,6 +380,8 @@ function togglePrivacy() {
   });
   // 重渲染档案面板（若开）
   refreshArchiveModalIfOpen();
+  // 输入框遮罩随开关刷新（v0.106.0）
+  if (window.APP && typeof APP.applyInputPrivacy === 'function') APP.applyInputPrivacy();
   // 重排当前标题（若 output 有数据）
   if (window.APP && document.getElementById('output') && document.getElementById('output').innerHTML.indexOf('person-info') >= 0) {
     // P0-01 修复：统一走守卫入口（原直连 RENDER.doPaipan 可绕过未登录拦截）
@@ -2714,6 +2721,7 @@ function openChartMd() {
     getPrivacyMode: getPrivacyMode,
     setPrivacyMode: setPrivacyMode,
     getDisplayName: getDisplayName,
+    getChartDisplayName: getChartDisplayName,
     togglePrivacy: togglePrivacy,
     loadFromArchive: loadFromArchive,
     // v0.43.0 命盘分析记录
@@ -2953,6 +2961,8 @@ function openChartMd() {
           useSolar: true, prov: '四川省', city: '乐山市', dist: '市中区', calendarType: 'solar',
           updatedAt: '2026-09-19T00:00:00.000Z' }
       ]));
+      var pvBak34 = ARCHIVE.getPrivacyMode();
+      ARCHIVE.setPrivacyMode(false);
       loadFromArchive(0);
       var outEl = document.getElementById('output');
       var txt = outEl ? outEl.innerText : '';
@@ -2960,6 +2970,7 @@ function openChartMd() {
         txt.replace(/\s+/g, ' ').slice(0, 48));
       t('v0.34 T04:真太阳时随出生地生效', txt.indexOf('真太阳时') >= 0);
       t('v0.34 T04:点击后排盘弹窗已关闭', !document.getElementById('archiveOverlay').classList.contains('show'));
+      ARCHIVE.setPrivacyMode(pvBak34);
 
       // T05/T06 农历档案回填（v0.43.6）：旧版走 ALGO.toggleCalendar（内部引用未定义 calendarType）
       // → ReferenceError 中断，农历档案点「排盘」无反应

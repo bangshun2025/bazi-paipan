@@ -1,4 +1,4 @@
-/* 八字排盘 v0.105.0 — main.js */
+/* 八字排盘 v0.106.0 — main.js */
 (function() {
 
   // ===== 别名：来自 constants.js =====
@@ -285,6 +285,44 @@ function locSearchAttach(cfg) {
   return { render: render, hide: hide };
 }
 
+// v0.106.0 隐私脱敏：输入框真值不动，遮罩层盖显示，聚焦露出
+var PV_FIELDS = [
+  { id: 'inName', mask: '**' },
+  { id: 'inYear', mask: '****' },
+  { id: 'inMonth', mask: '**' },
+  { id: 'inMonthSelect', mask: '**' },
+  { id: 'inDay', mask: '**' },
+  { id: 'inHour', mask: '**' },
+  { id: 'inMin', mask: '**' }
+];
+
+function applyInputPrivacy() {
+  if (!window.ARCHIVE || typeof ARCHIVE.getPrivacyMode !== 'function') return;
+  var on = ARCHIVE.getPrivacyMode();
+  for (var i = 0; i < PV_FIELDS.length; i++) {
+    var el = document.getElementById(PV_FIELDS[i].id);
+    if (!el) continue;
+    var wrap = el.parentElement;
+    if (!wrap || !wrap.classList || !wrap.classList.contains('bz-pv-wrap')) {
+      wrap = document.createElement('span');
+      wrap.className = 'bz-pv-wrap';
+      el.parentElement.insertBefore(wrap, el);
+      wrap.appendChild(el);
+      var mask = document.createElement('span');
+      mask.className = 'bz-pv-mask';
+      wrap.appendChild(mask);
+    }
+    var maskEl = wrap.querySelector('.bz-pv-mask');
+    if (maskEl) maskEl.textContent = PV_FIELDS[i].mask;
+    wrap.classList.toggle('pv-on', on);
+  }
+}
+
+(function initInputPrivacy() {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyInputPrivacy);
+  else applyInputPrivacy();
+})();
+
 (function initLocSearchMain() {
   locSearchAttach({
     input: 'locSearch', pop: 'locSearchPop',
@@ -437,6 +475,7 @@ function toggleCalendar(type, convert) {
   }
   document.getElementById('calSolar').checked = !isLunar;
   document.getElementById('calLunar').checked = isLunar;
+  if (typeof applyInputPrivacy === 'function') applyInputPrivacy();
 }
 
 function updateSolarPreview() {
@@ -2132,6 +2171,43 @@ function captureScreenshot() {
     } finally {
       ARCHIVE.setPrivacyMode(prevPrivacy);
     }
+
+    // ============ v0.106.0 隐私脱敏断言（P01-P05） ============
+    try {
+    try {
+      applyInputPrivacy();
+      var pvPrev = ARCHIVE.getPrivacyMode();
+      var pName = document.getElementById('inName');
+      var pWrap = pName ? pName.parentElement : null;
+      tests.push(eq('脱敏:P01 inName被wrap', !!(pWrap && pWrap.classList.contains('bz-pv-wrap')), true));
+      var pMask = pWrap ? pWrap.querySelector('.bz-pv-mask') : null;
+      tests.push(eq('脱敏:P01 遮罩存在', pMask ? '存在' : '缺失', '存在'));
+
+      var prevName = pName ? pName.value : '';
+      ARCHIVE.setPrivacyMode(true);
+      applyInputPrivacy();
+      tests.push(eq('脱敏:P02 隐私开→pv-on', !!(pWrap && pWrap.classList.contains('pv-on')), true));
+      tests.push(eq('脱敏:P02 姓名遮罩**', pMask ? pMask.textContent : '', '**'));
+      tests.push(eq('脱敏:P02 真值未动', pName ? pName.value : '', prevName));
+      tests.push(eq('脱敏:P02 年遮罩****', ((document.getElementById('inYear').parentElement.querySelector('.bz-pv-mask') || {}).textContent) || '', '****'));
+
+      ARCHIVE.setPrivacyMode(false);
+      applyInputPrivacy();
+      tests.push(eq('脱敏:P03 隐私关→无pv-on', !!(pWrap && pWrap.classList.contains('pv-on')), false));
+
+      tests.push(eq('脱敏:P04 艺名优先', ARCHIVE.getChartDisplayName({ name: '邦顺', nickname: '小名', yiming: '小荷' }), '小荷'));
+      tests.push(eq('脱敏:P04 空艺名→匿名', ARCHIVE.getChartDisplayName({ name: '邦顺', yiming: '' }), '匿名'));
+      tests.push(eq('脱敏:P04 null→匿名', ARCHIVE.getChartDisplayName(null), '匿名'));
+
+      ARCHIVE.setPrivacyMode(false);
+      tests.push(eq('脱敏:P05 隐私关明文', RENDER.bzMetaDate(1982, 5, 21, 5, 30), '1982年5月21日 05:30'));
+      ARCHIVE.setPrivacyMode(true);
+      tests.push(eq('脱敏:P05 隐私开遮蔽', RENDER.bzMetaDate(1982, 5, 21, 5, 30), '****年**月**日 **:**'));
+    } finally {
+      ARCHIVE.setPrivacyMode(pvPrev);
+      if (typeof applyInputPrivacy === 'function') applyInputPrivacy();
+    }
+    } catch (ePv) { window.__PV_ERR = (ePv && ePv.message) || String(ePv); }
 
     // T05: 字符清洗纯函数直测
     var s5 = sanitizeFilename('小/荷 花');
@@ -8538,6 +8614,7 @@ window.__testAppend = function(t) {
     toggleSolar: toggleSolar,
     setupTwinTypeChange: setupTwinTypeChange,
     toggleCalendar: toggleCalendar,
+    applyInputPrivacy: applyInputPrivacy,
     updateSolarPreview: updateSolarPreview,
     setCurrentBaziResult: setCurrentBaziResult,
     getCurrentBaziResult: getCurrentBaziResult,
