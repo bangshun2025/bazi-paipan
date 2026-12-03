@@ -5882,6 +5882,8 @@ function bzMetaDate(y, m, d, h, mi) {
     updateGongWeiTags();
     autoSaveArchive();
     saveLastChart();
+    // v0.130.5 原地排盘即时归账当前标签，防 output 与标签脱钩后被 activate 复制串盘
+    if (window.BZ_TABS && typeof BZ_TABS.snapshotActive === 'function') BZ_TABS.snapshotActive();
   } catch(e) {
     document.getElementById('output').innerHTML = '<div class="loading" style="color:var(--c-red)">排盘出错：' + e.message + '</div>';
     console.error(e);

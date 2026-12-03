@@ -727,15 +727,13 @@ function doAiParse() {
     toggleSolar();
     document.getElementById('inProv').value = r.prov;
     onProvChange();
-    setTimeout(() => {
-      if (r.city) { document.getElementById('inCity').value = r.city; onCityChange(); }
-      setTimeout(() => {
-        if (r.dist) document.getElementById('inDist').value = r.dist;
-        hideAiInput();
-        // P0-01 修复：统一走守卫入口，禁止绕过未登录拦截
-        window.APP.doPaipan();
-      }, 100);
-    }, 100);
+    // v0.130.5 同步建 option 已有保证（v0.34），不再走 setTimeout 链：
+    // 异步窗口内切标签会把半填表单 snapshot 进旧标签（串盘）
+    if (r.city) { document.getElementById('inCity').value = r.city; onCityChange(); }
+    if (r.dist) document.getElementById('inDist').value = r.dist;
+    hideAiInput();
+    // P0-01 修复：统一走守卫入口，禁止绕过未登录拦截
+    window.APP.doPaipan();
   } else {
     document.getElementById('useSolar').checked = false;
     toggleSolar();
@@ -1600,6 +1598,13 @@ function captureScreenshot() {
     persist();
   }
 
+  // v0.130.5 修复标签串盘：原地排盘（主按钮/AI识别/控件重排）不经过标签系统，
+  // output 与 active 标签脱钩后，每次 activate 的 snapshot 会把别人的盘复制进切走的标签
+  function snapshotActive() {
+    snapshot();
+    persist();
+  }
+
   function close(i) {
     if (!tabs[i]) return;
     var wasCompare = tabs[i].kind === 'compare';
@@ -1862,7 +1867,7 @@ function captureScreenshot() {
     for (var i = 0; i < tabs.length; i++) { titles.push(tabs[i].title); ids.push(tabs[i].id); }
     return { count: tabs.length, active: active, titles: titles, ids: ids };
   }
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab };
+  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive };
 })();
 
 // ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；v0.119.1 工具栏不动，缩放以 transform:scale 涂顶栏以下子元素，width/负margin 补偿占位；一屏 fit 只算顶栏以下内容）=====
@@ -4021,6 +4026,59 @@ function captureScreenshot() {
     ARCHIVE.renderArchiveModal();
     } catch (eAs) {
       tests.push(eq('AS00 测试异常', false, String(eAs)));
+    }
+  })();
+
+  // ===== 标签·串盘修复(v0.130.5) =====
+  tests.push({ section:'标签·串盘修复(v0.130.5)' });
+  (function() {
+    try {
+    var TAB_KEY = 'bz_tabs_v1';
+    var preTab = localStorage.getItem(TAB_KEY);
+    var preHtml = document.getElementById('output').innerHTML;
+    function formOf(name, y, m, d) {
+      return { name: name, gender: '男', year: y, month: m, day: d, hour: 12, min: 0, calendarType: 'solar', useSolar: false };
+    }
+    try { localStorage.removeItem(TAB_KEY); } catch (eT0) {}
+    var n0 = (window.BZ_TABS && BZ_TABS.info) ? BZ_TABS.info().count : 0;
+    for (var tc = 0; tc < n0; tc++) BZ_TABS.close(BZ_TABS.info().count - 1);
+    BZ_TABS.openFromArchive({ name: '测试甲标签', gender: '男', year: 1980, month: 1, day: 1, hour: 8, min: 0, calendarType: 'solar', useSolar: false });
+    BZ_TABS.openFromArchive({ name: '测试乙标签', gender: '女', year: 1992, month: 6, day: 15, hour: 14, min: 30, calendarType: 'solar', useSolar: false });
+    tests.push(eq('TS01 双标签就绪', BZ_TABS.info().count, 2));
+    var idxA = 0;
+    BZ_TABS.activate(idxA);
+    var nameA1 = document.getElementById('inName').value;
+    // 原地排盘（模拟主按钮/控件的 APP.doPaipan，不经标签系统）
+    ARCHIVE.setFormData(formOf('测试丙乱入', 2001, 3, 3));
+    window.RENDER.doPaipan();
+    tests.push(eq('TS02 排盘后快照即时归账', (function() {
+      var st = JSON.parse(localStorage.getItem(TAB_KEY) || '{}');
+      return (st.tabs && st.tabs[idxA]) ? st.tabs[idxA].form.name : '';
+    })(), '测试丙乱入'));
+    // 切到乙再切回甲：甲必须还是丙（刚排的），乙不得被串
+    BZ_TABS.activate(1);
+    var nameB = document.getElementById('inName').value;
+    tests.push(eq('TS03 切走时乙标签不串盘', nameB, '测试乙标签'));
+    BZ_TABS.activate(idxA);
+    var nameA2 = document.getElementById('inName').value;
+    tests.push(eq('TS04 回到甲标签仍是刚排的盘', nameA2, '测试丙乱入'));
+    // 再从乙切甲：甲保持丙、乙保持乙（此前 bug：甲被复制成乙/丙互相污染）
+    BZ_TABS.activate(1);
+    BZ_TABS.activate(idxA);
+    tests.push(eq('TS05 往返后甲仍不串', document.getElementById('inName').value, '测试丙乱入'));
+    tests.push(eq('TS06 往返后乙仍不串', (function() {
+      BZ_TABS.activate(1);
+      var v = document.getElementById('inName').value;
+      BZ_TABS.activate(idxA);
+      return v;
+    })(), '测试乙标签'));
+    tests.push(eq('TS07 snapshotActive 已导出', typeof BZ_TABS.snapshotActive, 'function'));
+    // 清场
+    while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
+    if (preTab === null) localStorage.removeItem(TAB_KEY); else localStorage.setItem(TAB_KEY, preTab);
+    document.getElementById('output').innerHTML = preHtml;
+    } catch (eTs) {
+      tests.push(eq('TS00 测试异常', false, String(eTs)));
     }
   })();
 
