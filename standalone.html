@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.130.2 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.130.3 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -829,13 +829,13 @@
   .archive-tag-default-opt { display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--c-ink); margin:0 14px 6px 0; cursor:pointer; font-family:var(--font-body); }
   .archive-tag-default-opt input { cursor:pointer; margin:0; }
   .archive-tag-default-opt .n { font-size:11px; color:var(--c-gray); }
-  .archive-row-tags { font-size:12px; width:150px; flex-shrink:0; padding:3px 8px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); color:var(--c-ink); font-family:var(--font-body); }
+  .archive-row-tags { font-size:12px; width:240px; flex-shrink:0; padding:3px 8px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); color:var(--c-ink); font-family:var(--font-body); }
   .archive-row-tags:focus { outline:none; border-color:var(--c-ink); }
   .archive-row-tags::placeholder { color:var(--c-gray); }
   @media (max-width:560px) {
     .archive-modal { width:96%; }
     .archive-modal-row { padding:10px 12px; }
-    .archive-row-tags { width:88px; }
+    .archive-row-tags { width:120px; }
   }
 
   /* v0.12.0 档案行内操作按钮 */
@@ -26773,6 +26773,29 @@ function captureScreenshot() {
     ARCHIVE.renderArchiveModal();
     } catch (eOt) {
       tests.push(eq('OT00 测试异常', false, String(eOt)));
+    }
+  })();
+
+  // ===== 档案·标签框加宽(v0.130.3) =====
+  tests.push({ section:'档案·标签框加宽(v0.130.3)' });
+  (function() {
+    try {
+    var preHtml = document.getElementById('output').innerHTML;
+    var savedCmp = localStorage.getItem('bz_cmp_state');
+    localStorage.removeItem('bz_cmp_state');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var inp = document.querySelector('#archive-modal-list .archive-row-tags');
+    tests.push(eq('ATW01 标签输入框存在', inp ? 'Y' : 'N', 'Y'));
+    var w = inp ? Math.round(inp.getBoundingClientRect().width) : 0;
+    tests.push(eq('ATW02 标签框宽≥240', w >= 240 ? 'Y' : 'N(' + w + ')', 'Y'));
+    ov.classList.remove('show');
+    document.getElementById('output').innerHTML = preHtml;
+    if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
+    ARCHIVE.renderArchiveModal();
+    } catch (eAtw) {
+      tests.push(eq('ATW00 测试异常', false, String(eAtw)));
     }
   })();
 

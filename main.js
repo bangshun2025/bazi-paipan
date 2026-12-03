@@ -3951,6 +3951,29 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== 档案·标签框加宽(v0.130.3) =====
+  tests.push({ section:'档案·标签框加宽(v0.130.3)' });
+  (function() {
+    try {
+    var preHtml = document.getElementById('output').innerHTML;
+    var savedCmp = localStorage.getItem('bz_cmp_state');
+    localStorage.removeItem('bz_cmp_state');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var inp = document.querySelector('#archive-modal-list .archive-row-tags');
+    tests.push(eq('ATW01 标签输入框存在', inp ? 'Y' : 'N', 'Y'));
+    var w = inp ? Math.round(inp.getBoundingClientRect().width) : 0;
+    tests.push(eq('ATW02 标签框宽≥240', w >= 240 ? 'Y' : 'N(' + w + ')', 'Y'));
+    ov.classList.remove('show');
+    document.getElementById('output').innerHTML = preHtml;
+    if (savedCmp === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', savedCmp);
+    ARCHIVE.renderArchiveModal();
+    } catch (eAtw) {
+      tests.push(eq('ATW00 测试异常', false, String(eAtw)));
+    }
+  })();
+
   // ===== 盘面对比·档案勾选与工具栏(v0.38.0) =====
   tests.push({ section:'盘面对比·档案勾选与工具栏(v0.38.0)' });
   (function() {
