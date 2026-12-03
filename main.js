@@ -6794,6 +6794,7 @@ function captureScreenshot() {
       tests.push(eq('周历：日期整体连续递增', ms78.length > 27 && ms78.every(function(v, i) { return i === 0 || v - ms78[i - 1] === 86400000; }), true));
       tests.push(eq('顺排：流月日期与干支仍两行式', (function() { var b = flowTables74[0].querySelector('[data-flow-month]'); return b.querySelector('.flow-date').getBoundingClientRect().bottom <= b.querySelector('.flow-gz').getBoundingClientRect().top + 1; })(), true));
     } finally {
+      RENDER.closeLnPickMenu();
       RENDER.setFlowVisible('month', false);
       window._paipanData = oldData;
       flowRoot.remove();
@@ -9476,6 +9477,51 @@ function captureScreenshot() {
     } catch (eZo) {
       tests.push(eq('缩放:ZO00 测试异常', false, String(eZo)));
     }
+
+  // ===== v0.125.0 多选不泄漏到盘面对比卡 =====
+  (function() {
+    tests.push({ section:'多选对比卡隔离(v0.125.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.setMultiDLState !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('MC 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdMC = paipan('盘面对比多选', '男', 1980, 6, 15, 10, 1);
+    var wrapMC = document.createElement('div');
+    wrapMC.className = 'cmp-card';
+    wrapMC.style.display = 'none';
+    var bodyMC = document.createElement('div');
+    bodyMC.id = 'tst-mc';
+    bodyMC.style.display = 'none';
+    wrapMC.appendChild(bodyMC);
+    document.body.appendChild(wrapMC);
+    try {
+      bodyMC._paipanData = pdMC;
+      R.setMultiDLState({ on: true, dys: [1], lns: [], lms: [], lds: [] });
+      R.renderChart(pdMC, undefined, 'tst-mc');
+      tests.push(eq('MC01: 对比卡不注入多选流年列', bodyMC.querySelectorAll('th.col-ln-act').length, 0));
+      var dyHi = bodyMC.querySelector('[data-dy="1"]');
+      tests.push(eq('MC02: 对比卡已勾大运格不标亮', !!(dyHi && dyHi.classList.contains('msel')), false));
+      var dyMC = bodyMC.querySelector('[data-dy="2"]');
+      if (dyMC) dyMC.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MC03: 多选开点对比卡大运不追加勾选', R.multiDLState().dys.indexOf(2), -1));
+      var liMC = bodyMC.querySelector('.liu-row .li');
+      if (liMC) liMC.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MC04: 对比卡点流年不弹记录菜单', !!document.getElementById('bzLnMenu'), false));
+      tests.push(eq('MC05: 对比卡点流年不追加勾选', R.multiDLState().lns.length, 0));
+      var fpMC = bodyMC.querySelector('.flow-panel');
+      tests.push(eq('MC06: 对比卡流月面板无多选提示', !!(fpMC && fpMC.querySelector('.flow-msel-hint')), false));
+      var lmsBefore = R.multiDLState().lms.length;
+      var fmBtn = fpMC && fpMC.querySelector('[data-flow-month]');
+      if (fmBtn) fmBtn.onclick();
+      tests.push(eq('MC07: 对比卡点流月不追加多选', R.multiDLState().lms.length, lmsBefore));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnPickMenu();
+      if (wrapMC.parentNode) wrapMC.parentNode.removeChild(wrapMC);
+      tests.push(eq('MC 现场还原: 容器移除且多选关', !document.getElementById('tst-mc') && !R.multiDLState().on, true));
+    }
+  })();
 
   var html = '', passed = 0, failed = 0, sections = {};
 

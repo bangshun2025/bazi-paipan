@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.124.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.125.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -16983,6 +16983,8 @@ function refreshFlow(root, data, year) {
 }
 function _refreshFlowInner(root, data, year) {
   if (!root || !data) return;
+  // v0.125.0 对比卡内流月/流日不参与多选（保持单选联动）
+  var isCmp = !!(root.closest && root.closest('.cmp-card'));
   var table = root.querySelector('table.chart');
   var luck = root.querySelector('.luck-section');
   if (!luck && root.classList.contains('bz-twin-card')) {
@@ -17071,11 +17073,11 @@ function _refreshFlowInner(root, data, year) {
     }
     return '<div class="flow-table-wrap"><table class="luck-table flow-table"><tbody><tr class="luck-row liu-row"><td class="cell rtag">' + title + '</td>' + cells.join('') + '</tr></tbody></table></div>';
   }
-  panel.innerHTML = '<div class="luck-table-label">' + (flowNewCal ? state.year + ' 年' : gzYearLabel(state.year) + '年') + ' · 十二节气月</div>' + (_multiDL.on ? '<div class="flow-msel-hint">多选模式：先在运表勾大运/流年，再勾流月（≤' + MDL_LM_MAX + '）与流日（≤' + MDL_LD_MAX + '）；未勾流年的月不响应，取消上层联动清下层</div>' : '') + flowTable(months, 'month', '流月') + (flowDayOn ? '<div class="luck-table-label flow-day-label">' + selected.gan + selected.zhi + '月 · 流日</div>' + flowTable(days, 'day', '流日') + '<div class="flow-note">' + (days.length ? '交节日同时列入相邻两月，以交节时刻为界。' : '该年份节气数据超出范围，无法展开流日。') + '</div>' : '');
+  panel.innerHTML = '<div class="luck-table-label">' + (flowNewCal ? state.year + ' 年' : gzYearLabel(state.year) + '年') + ' · 十二节气月</div>' + (_multiDL.on && !isCmp ? '<div class="flow-msel-hint">多选模式：先在运表勾大运/流年，再勾流月（≤' + MDL_LM_MAX + '）与流日（≤' + MDL_LD_MAX + '）；未勾流年的月不响应，取消上层联动清下层</div>' : '') + flowTable(months, 'month', '流月') + (flowDayOn ? '<div class="luck-table-label flow-day-label">' + selected.gan + selected.zhi + '月 · 流日</div>' + flowTable(days, 'day', '流日') + '<div class="flow-note">' + (days.length ? '交节日同时列入相邻两月，以交节时刻为界。' : '该年份节气数据超出范围，无法展开流日。') + '</div>' : '');
   panel.querySelectorAll('[data-flow-month]').forEach(function(buttonEl) {
     var mIdx = Number(buttonEl.dataset.flowMonth);
     buttonEl.onclick = function() {
-      if (_multiDL.on) {
+      if (_multiDL.on && !isCmp) {
         state.month = mIdx; state.day = null;
         multiDLPickLm(root, state.year, mIdx);
         return;
@@ -17086,7 +17088,7 @@ function _refreshFlowInner(root, data, year) {
   panel.querySelectorAll('[data-flow-day]').forEach(function(buttonEl) {
     var dMs = Number(buttonEl.dataset.flowDay);
     buttonEl.onclick = function() {
-      if (_multiDL.on) { multiDLPickLd(root, state.year, state.month, dMs); return; }
+      if (_multiDL.on && !isCmp) { multiDLPickLd(root, state.year, state.month, dMs); return; }
       state.day = dMs; refreshFlow(root, data);
     };
   });
@@ -17325,6 +17327,8 @@ function bindEvents(data, container) {
   const { daYun, ri, y } = data;
   const riGan = ri.gan;
   container = container || document;
+  // v0.125.0 多选岁运仅主盘行为：对比卡（.cmp-card 内渲染）不参与多选勾选/标亮/菜单
+  var isMainOut = !(container.closest && container.closest('.cmp-card'));
   var cards = container.querySelectorAll('.bz-twin-card');
   if (cards.length) cards.forEach(function(card) { refreshFlow(card, card._cardData || data); });
   else refreshFlow(container, data);
@@ -17335,8 +17339,8 @@ function bindEvents(data, container) {
   container.querySelectorAll('[data-dy]').forEach(c => {
     c.addEventListener('click', () => {
       const i = parseInt(c.dataset.dy);
-      // v0.57.0 多选岁运：单人盘勾选大运（≤2，取消时联动清其流年）
-      if (_multiDL.on) { multiDLPickDy(container, i, c); return; }
+      // v0.57.0 多选岁运：单人盘勾选大运（≤2，取消时联动清其流年）；v0.125.0 对比卡不参与
+      if (isMainOut && _multiDL.on) { multiDLPickDy(container, i, c); return; }
       var cardEl = c.closest('.bz-twin-card');
       // 龙凤胎: 大运行在 .bz-card-luck 中, 按 data-card-index 找对应卡片
       if (!cardEl) {
@@ -17368,8 +17372,8 @@ function bindEvents(data, container) {
       e.stopPropagation();
       const di = parseInt(li.dataset.di);
       const liIdx = parseInt(li.dataset.li);
-      // v0.57.0 多选岁运：单人盘勾选流年（运前流年不参与）
-      if (_multiDL.on) { multiDLPickLn(container, di, liIdx, li); return; }
+      // v0.57.0 多选岁运：单人盘勾选流年（运前流年不参与）；v0.125.0 对比卡不参与
+      if (isMainOut && _multiDL.on) { multiDLPickLn(container, di, liIdx, li); return; }
       var cardEl2 = li.closest('.bz-twin-card');
       // 龙凤胎: 流年在 .bz-card-luck 中, 按 data-card-index 找对应卡片
       if (!cardEl2) {
@@ -17396,13 +17400,13 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
-      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单）
-      if (yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
+      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单；v0.125.0 对比卡不弹）
+      if (isMainOut && yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
     });
   });
 
   // v0.123.0 多选勾选态运流区标亮恢复（勾的大运列 + 已勾流年格，重渲染后统一刷）
-  refreshMselHi(container);
+  if (isMainOut) refreshMselHi(container);
 }
 
 // v0.123.0 多选勾选态在运流区的持久标亮：.msel 类，多个可同时亮（区别于单选联动 .cc/.cur）
@@ -18072,6 +18076,8 @@ function _mdlBindLnCell(cell, container, di, yr) {
 
 function applyMultiDL(root, data) {
   syncMultiDLBtn();
+  // v0.125.0 多选列注入仅主盘：对比卡内不注入
+  if (root.closest && root.closest('.cmp-card')) return;
   var table = root.querySelector ? root.querySelector('table.chart') : null;
   if (!table || !data || !data.daYun || !data.daYun.length) return;
   if (!_multiDL.on) return;
@@ -29439,6 +29445,7 @@ function captureScreenshot() {
       tests.push(eq('周历：日期整体连续递增', ms78.length > 27 && ms78.every(function(v, i) { return i === 0 || v - ms78[i - 1] === 86400000; }), true));
       tests.push(eq('顺排：流月日期与干支仍两行式', (function() { var b = flowTables74[0].querySelector('[data-flow-month]'); return b.querySelector('.flow-date').getBoundingClientRect().bottom <= b.querySelector('.flow-gz').getBoundingClientRect().top + 1; })(), true));
     } finally {
+      RENDER.closeLnPickMenu();
       RENDER.setFlowVisible('month', false);
       window._paipanData = oldData;
       flowRoot.remove();
@@ -32121,6 +32128,51 @@ function captureScreenshot() {
     } catch (eZo) {
       tests.push(eq('缩放:ZO00 测试异常', false, String(eZo)));
     }
+
+  // ===== v0.125.0 多选不泄漏到盘面对比卡 =====
+  (function() {
+    tests.push({ section:'多选对比卡隔离(v0.125.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.setMultiDLState !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('MC 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdMC = paipan('盘面对比多选', '男', 1980, 6, 15, 10, 1);
+    var wrapMC = document.createElement('div');
+    wrapMC.className = 'cmp-card';
+    wrapMC.style.display = 'none';
+    var bodyMC = document.createElement('div');
+    bodyMC.id = 'tst-mc';
+    bodyMC.style.display = 'none';
+    wrapMC.appendChild(bodyMC);
+    document.body.appendChild(wrapMC);
+    try {
+      bodyMC._paipanData = pdMC;
+      R.setMultiDLState({ on: true, dys: [1], lns: [], lms: [], lds: [] });
+      R.renderChart(pdMC, undefined, 'tst-mc');
+      tests.push(eq('MC01: 对比卡不注入多选流年列', bodyMC.querySelectorAll('th.col-ln-act').length, 0));
+      var dyHi = bodyMC.querySelector('[data-dy="1"]');
+      tests.push(eq('MC02: 对比卡已勾大运格不标亮', !!(dyHi && dyHi.classList.contains('msel')), false));
+      var dyMC = bodyMC.querySelector('[data-dy="2"]');
+      if (dyMC) dyMC.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MC03: 多选开点对比卡大运不追加勾选', R.multiDLState().dys.indexOf(2), -1));
+      var liMC = bodyMC.querySelector('.liu-row .li');
+      if (liMC) liMC.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MC04: 对比卡点流年不弹记录菜单', !!document.getElementById('bzLnMenu'), false));
+      tests.push(eq('MC05: 对比卡点流年不追加勾选', R.multiDLState().lns.length, 0));
+      var fpMC = bodyMC.querySelector('.flow-panel');
+      tests.push(eq('MC06: 对比卡流月面板无多选提示', !!(fpMC && fpMC.querySelector('.flow-msel-hint')), false));
+      var lmsBefore = R.multiDLState().lms.length;
+      var fmBtn = fpMC && fpMC.querySelector('[data-flow-month]');
+      if (fmBtn) fmBtn.onclick();
+      tests.push(eq('MC07: 对比卡点流月不追加多选', R.multiDLState().lms.length, lmsBefore));
+    } finally {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.closeLnPickMenu();
+      if (wrapMC.parentNode) wrapMC.parentNode.removeChild(wrapMC);
+      tests.push(eq('MC 现场还原: 容器移除且多选关', !document.getElementById('tst-mc') && !R.multiDLState().on, true));
+    }
+  })();
 
   var html = '', passed = 0, failed = 0, sections = {};
 

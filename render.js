@@ -3886,6 +3886,8 @@ function refreshFlow(root, data, year) {
 }
 function _refreshFlowInner(root, data, year) {
   if (!root || !data) return;
+  // v0.125.0 对比卡内流月/流日不参与多选（保持单选联动）
+  var isCmp = !!(root.closest && root.closest('.cmp-card'));
   var table = root.querySelector('table.chart');
   var luck = root.querySelector('.luck-section');
   if (!luck && root.classList.contains('bz-twin-card')) {
@@ -3974,11 +3976,11 @@ function _refreshFlowInner(root, data, year) {
     }
     return '<div class="flow-table-wrap"><table class="luck-table flow-table"><tbody><tr class="luck-row liu-row"><td class="cell rtag">' + title + '</td>' + cells.join('') + '</tr></tbody></table></div>';
   }
-  panel.innerHTML = '<div class="luck-table-label">' + (flowNewCal ? state.year + ' 年' : gzYearLabel(state.year) + '年') + ' · 十二节气月</div>' + (_multiDL.on ? '<div class="flow-msel-hint">多选模式：先在运表勾大运/流年，再勾流月（≤' + MDL_LM_MAX + '）与流日（≤' + MDL_LD_MAX + '）；未勾流年的月不响应，取消上层联动清下层</div>' : '') + flowTable(months, 'month', '流月') + (flowDayOn ? '<div class="luck-table-label flow-day-label">' + selected.gan + selected.zhi + '月 · 流日</div>' + flowTable(days, 'day', '流日') + '<div class="flow-note">' + (days.length ? '交节日同时列入相邻两月，以交节时刻为界。' : '该年份节气数据超出范围，无法展开流日。') + '</div>' : '');
+  panel.innerHTML = '<div class="luck-table-label">' + (flowNewCal ? state.year + ' 年' : gzYearLabel(state.year) + '年') + ' · 十二节气月</div>' + (_multiDL.on && !isCmp ? '<div class="flow-msel-hint">多选模式：先在运表勾大运/流年，再勾流月（≤' + MDL_LM_MAX + '）与流日（≤' + MDL_LD_MAX + '）；未勾流年的月不响应，取消上层联动清下层</div>' : '') + flowTable(months, 'month', '流月') + (flowDayOn ? '<div class="luck-table-label flow-day-label">' + selected.gan + selected.zhi + '月 · 流日</div>' + flowTable(days, 'day', '流日') + '<div class="flow-note">' + (days.length ? '交节日同时列入相邻两月，以交节时刻为界。' : '该年份节气数据超出范围，无法展开流日。') + '</div>' : '');
   panel.querySelectorAll('[data-flow-month]').forEach(function(buttonEl) {
     var mIdx = Number(buttonEl.dataset.flowMonth);
     buttonEl.onclick = function() {
-      if (_multiDL.on) {
+      if (_multiDL.on && !isCmp) {
         state.month = mIdx; state.day = null;
         multiDLPickLm(root, state.year, mIdx);
         return;
@@ -3989,7 +3991,7 @@ function _refreshFlowInner(root, data, year) {
   panel.querySelectorAll('[data-flow-day]').forEach(function(buttonEl) {
     var dMs = Number(buttonEl.dataset.flowDay);
     buttonEl.onclick = function() {
-      if (_multiDL.on) { multiDLPickLd(root, state.year, state.month, dMs); return; }
+      if (_multiDL.on && !isCmp) { multiDLPickLd(root, state.year, state.month, dMs); return; }
       state.day = dMs; refreshFlow(root, data);
     };
   });
@@ -4228,6 +4230,8 @@ function bindEvents(data, container) {
   const { daYun, ri, y } = data;
   const riGan = ri.gan;
   container = container || document;
+  // v0.125.0 多选岁运仅主盘行为：对比卡（.cmp-card 内渲染）不参与多选勾选/标亮/菜单
+  var isMainOut = !(container.closest && container.closest('.cmp-card'));
   var cards = container.querySelectorAll('.bz-twin-card');
   if (cards.length) cards.forEach(function(card) { refreshFlow(card, card._cardData || data); });
   else refreshFlow(container, data);
@@ -4238,8 +4242,8 @@ function bindEvents(data, container) {
   container.querySelectorAll('[data-dy]').forEach(c => {
     c.addEventListener('click', () => {
       const i = parseInt(c.dataset.dy);
-      // v0.57.0 多选岁运：单人盘勾选大运（≤2，取消时联动清其流年）
-      if (_multiDL.on) { multiDLPickDy(container, i, c); return; }
+      // v0.57.0 多选岁运：单人盘勾选大运（≤2，取消时联动清其流年）；v0.125.0 对比卡不参与
+      if (isMainOut && _multiDL.on) { multiDLPickDy(container, i, c); return; }
       var cardEl = c.closest('.bz-twin-card');
       // 龙凤胎: 大运行在 .bz-card-luck 中, 按 data-card-index 找对应卡片
       if (!cardEl) {
@@ -4271,8 +4275,8 @@ function bindEvents(data, container) {
       e.stopPropagation();
       const di = parseInt(li.dataset.di);
       const liIdx = parseInt(li.dataset.li);
-      // v0.57.0 多选岁运：单人盘勾选流年（运前流年不参与）
-      if (_multiDL.on) { multiDLPickLn(container, di, liIdx, li); return; }
+      // v0.57.0 多选岁运：单人盘勾选流年（运前流年不参与）；v0.125.0 对比卡不参与
+      if (isMainOut && _multiDL.on) { multiDLPickLn(container, di, liIdx, li); return; }
       var cardEl2 = li.closest('.bz-twin-card');
       // 龙凤胎: 流年在 .bz-card-luck 中, 按 data-card-index 找对应卡片
       if (!cardEl2) {
@@ -4299,13 +4303,13 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
-      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单）
-      if (yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
+      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单；v0.125.0 对比卡不弹）
+      if (isMainOut && yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
     });
   });
 
   // v0.123.0 多选勾选态运流区标亮恢复（勾的大运列 + 已勾流年格，重渲染后统一刷）
-  refreshMselHi(container);
+  if (isMainOut) refreshMselHi(container);
 }
 
 // v0.123.0 多选勾选态在运流区的持久标亮：.msel 类，多个可同时亮（区别于单选联动 .cc/.cur）
@@ -4975,6 +4979,8 @@ function _mdlBindLnCell(cell, container, di, yr) {
 
 function applyMultiDL(root, data) {
   syncMultiDLBtn();
+  // v0.125.0 多选列注入仅主盘：对比卡内不注入
+  if (root.closest && root.closest('.cmp-card')) return;
   var table = root.querySelector ? root.querySelector('table.chart') : null;
   if (!table || !data || !data.daYun || !data.daYun.length) return;
   if (!_multiDL.on) return;
