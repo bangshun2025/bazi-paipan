@@ -418,6 +418,7 @@ function updateGongWeiTags() {
   }
   if (!selectedGongWei.length) {
     updateGzTriggerText();
+    if (typeof syncHRowHeights === 'function') syncHRowHeights();
     return;
   }
 
@@ -456,6 +457,7 @@ function updateGongWeiTags() {
   // 4. 同步 checkbox 状态
   syncGzCheckboxes();
   syncTaiNianCheckboxes();
+  if (typeof syncHRowHeights === 'function') syncHRowHeights();
 }
 
 // 更新面板按钮文字（v0.38.0 起支持多实例：主页面 + 盘面对比工具栏各一份）

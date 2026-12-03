@@ -24,7 +24,7 @@ P0-01 守卫修复只落在内联，外部文件落后）。
 """
 import sys, os, hashlib
 
-MODULES = ['constants', 'algorithm', 'archive', 'render', 'main']
+MODULES = ['constants', 'algorithm', 'archive', 'gongwei', 'render', 'main']
 MARKER = '/* 八字排盘 v'
 
 

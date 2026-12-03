@@ -6477,6 +6477,49 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.130.2 HR: 横排双表行高同步（表头/主星/干/支/藏气等行两表纵向对齐） =====
+  (function() {
+    tests.push({ section:'横排双表行高同步(v0.130.2)' });
+    var R = window.RENDER;
+    var outH2 = document.getElementById('output');
+    if (!R || typeof R.toggleLayoutMode !== 'function' || typeof R.syncHRowHeights !== 'function' || !outH2) {
+      tests.push(fail('HR 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedLayH2 = localStorage.getItem('bz_layout_h');
+    var _t0 = null;
+    function rowRel(sySel, ppSel) {
+      var a = outH2.querySelector('table.sy-table ' + sySel);
+      var b = outH2.querySelector('table.pillar-table ' + ppSel);
+      if (!a || !b) return null;
+      var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      if ((ra.width === 0 && ra.height === 0) || (rb.width === 0 && rb.height === 0)) return null;
+      var ta = a.closest('table').getBoundingClientRect().top, tb = b.closest('table').getBoundingClientRect().top;
+      return { relA: ra.top - ta, relB: rb.top - tb, hA: ra.height, hB: rb.height };
+    }
+    function pairOK(sySel, ppSel) {
+      var p = rowRel(sySel, ppSel);
+      if (!p) return true; // 行被分级隐藏（rect 全零）时跳过对账
+      return Math.abs(p.relA - p.relB) < 1 && Math.abs(p.hA - p.hB) < 1;
+    }
+    try {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      R.toggleLayoutMode();
+      tests.push(eq('HR00: 横排双表在位', !!(outH2.querySelector('.chart-h-row') && outH2.querySelector('table.sy-table') && outH2.querySelector('table.pillar-table')), true));
+      tests.push(eq('HR01: 表头行等高(±1px)', (function(){ var a=outH2.querySelector('table.sy-table tr.hd'), b=outH2.querySelector('table.pillar-table tr.hd'); if(!a||!b) return false; return Math.abs(a.getBoundingClientRect().height - b.getBoundingClientRect().height) < 1; })(), true));
+      R.syncHRowHeights();
+      tests.push(eq('HR02: 主星行对齐', pairOK('tr[data-row-type="sy-rs"]', 'tr[data-row-type~="dy1"]'), true));
+      tests.push(eq('HR03: 天干行对齐', pairOK('tr[data-row-type="sy-gan"]', 'tr[data-row-type~="ln1"]'), true));
+      tests.push(eq('HR04: 地支行对齐', pairOK('tr[data-row-type="sy-zhi"]', 'tr[data-row-type~="dy2"]'), true));
+      tests.push(eq('HR05: 藏气行对齐', pairOK('tr[data-row-type="sy-cg"]', 'tr[data-row-type~="ln2"]'), true));
+      tests.push(eq('HR06: 纳音行对齐', pairOK('tr[data-row-type="nayin"]', 'tr[data-row-type~="nayin"]'), true));
+      tests.push(eq('HR07: 重复同步幂等', (function(){ R.syncHRowHeights(); return pairOK('tr[data-row-type="sy-cg"]', 'tr[data-row-type~="ln2"]'); })(), true));
+    } finally {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      if (savedLayH2 === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH2);
+    }
+  })();
+
   // ===== v0.130.0 MR: 主盘换人多选自动清空（防跨盘泄漏），快照回填接口在位 =====
   (function() {
     tests.push({ section:'换盘多选重置(v0.130.0)' });

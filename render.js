@@ -359,6 +359,7 @@ function applyLevelRows() {
   var label = '简分：' + (m >= 0 ? LEVEL_LABELS[m] : '自定义');
   document.querySelectorAll('.cmp-level-wrap > .btn-simple').forEach(function(b) { b.textContent = label; });
   applyCmpSecs();
+  syncHRowHeights();
 }
 
 function levelItemHTML(k) {
@@ -479,6 +480,7 @@ function applyChartSecs() {
     var dr = document.getElementById('bzAgentDrawer');
     if (dr && dr.classList.contains('open')) window.AGENT.close();
   }
+  syncHRowHeights();
 }
 
 function setChartSecVisible(k, v) {
@@ -486,6 +488,40 @@ function setChartSecVisible(k, v) {
   _chartSecs[k] = !!v;
   applyChartSecs();
   refreshOpenLevelPops();
+}
+
+// ===== v0.130.2 横排双表行高同步：sy 表与四柱表同序行取两表最大高 =====
+// 两张独立 table 行高各自计算（表头年份副行、藏气换行数不同），逐行累积错位；
+// 渲染/分级/区块变化后按 data-row-type 配对，把矮的一侧 tr.style.height 抬到同高
+var H_ROW_MAP = { 'sy-rs': 'dy1', 'sy-gan': 'ln1', 'sy-zhi': 'dy2', 'sy-cg': 'ln2' };
+var H_SY_ONLY = { zuotai: 1, zuoming: 1, zuoshen: 1 }; // 三垣表专属行（坐胎/坐命/坐身）
+function _hRowTok(tr) {
+  var gw = tr.getAttribute('data-gw-type');
+  if (gw) return '__gw:' + gw;
+  var t = tr.getAttribute('data-row-type');
+  if (t) return t.split(/\s+/)[0];
+  if (tr.classList.contains('hd')) return '__hd';
+  return '';
+}
+function syncHRowHeights() {
+  document.querySelectorAll('.chart-h-row').forEach(function(wrap) {
+    var tabs = wrap.querySelectorAll('table.chart');
+    if (tabs.length !== 2) return;
+    var rowsA = [].slice.call(tabs[0].rows).filter(function(tr) { return tr.offsetParent !== null; });
+    var rowsB = [].slice.call(tabs[1].rows).filter(function(tr) { return tr.offsetParent !== null; });
+    var i = 0, j = 0;
+    while (i < rowsA.length && j < rowsB.length) {
+      var ta = _hRowTok(rowsA[i]), tb = _hRowTok(rowsB[j]);
+      if (ta === tb || H_ROW_MAP[ta] === tb || H_ROW_MAP[tb] === ta) {
+        rowsA[i].style.height = ''; rowsB[j].style.height = '';
+        var ha = rowsA[i].getBoundingClientRect().height, hb = rowsB[j].getBoundingClientRect().height;
+        var h = Math.max(ha, hb);
+        if (h > 0 && Math.abs(ha - hb) > 0.5) { rowsA[i].style.height = h + 'px'; rowsB[j].style.height = h + 'px'; }
+        i++; j++;
+      } else if (H_SY_ONLY[ta]) { rowsA[i].style.height = ''; i++; }
+      else break;
+    }
+  });
 }
 
 // ===== v0.48.0 双胞胎卡区显隐（同步对比卡勾选；状态独立于 _cmpSecs，默认全显示） =====
@@ -1282,6 +1318,7 @@ ${recPanelHtml}
   // 此前只有 doPaipan/renderCmpTrack/applyTaiji 显式补挂，十神/十干面板的 refresh() 漏挂，
   // 表现为勾选/清空十神十干后宫位标签行消失（勾选数据本身未丢）
   if (window.GONGWEI && typeof GONGWEI.updateGongWeiTags === 'function') GONGWEI.updateGongWeiTags();
+  syncHRowHeights();
 }
 
 // ===== v0.43.6 分析记录：记录区占运流区原位，运流移左下；写入即存 localStorage =====
@@ -4198,6 +4235,7 @@ function applyTaiji(info, isCur) {
   if (!data) return;
   renderChart(data, 1, 'output');
   if (window.GONGWEI && typeof GONGWEI.updateGongWeiTags === 'function') GONGWEI.updateGongWeiTags();
+  syncHRowHeights();
 }
 
 // v0.51.0 对比排盘太极点菜单：本盘（仅该卡换算）/ 全局（所有对比卡以该干为中心）
@@ -6180,6 +6218,7 @@ function renderCmpTrack() {
     }
   }
   if (window.GONGWEI && typeof GONGWEI.updateGongWeiTags === 'function') GONGWEI.updateGongWeiTags();
+  syncHRowHeights();
   applyLevelRows();
   _cmpApplyZoom();
   renderCmpBar();
@@ -6766,6 +6805,7 @@ function cmpSetState(entries) {
     locateFlowDate: locateFlowDate,
     refreshFlow: refreshFlow,
     applyLevelRows: applyLevelRows,
+    syncHRowHeights: syncHRowHeights,
     refreshXingyaoRows: refreshXingyaoRows,
     applyTaiNianColumn: applyTaiNianColumn,
     insertBeforeNayin: insertBeforeNayin,
