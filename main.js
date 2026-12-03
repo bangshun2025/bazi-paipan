@@ -4082,6 +4082,69 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== 藏录·顺畅唤出(v0.130.6) =====
+  tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });
+  (function() {
+    try {
+    var KEY = 'bz_input_hide';
+    var preKey = localStorage.getItem(KEY);
+    var preHide = document.body.classList.contains('bz-input-hide');
+    var preScroll = window.scrollY;
+    function mv(y) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: y, bubbles: true }));
+    }
+    function peekOn() { return document.body.classList.contains('bz-input-peek'); }
+    window.bzCangLu(true);
+    document.body.classList.remove('bz-input-peek');
+    tests.push(eq('TP01 藏录开启', document.body.classList.contains('bz-input-hide') ? 'Y' : 'N', 'Y'));
+    mv(10);
+    tests.push(eq('TP02 热区立即不展开(150ms 停留判定)', peekOn() ? 'Y' : 'N', 'N'));
+    setTimeout(function() {
+      try {
+        window.bzCangLu(true);
+        tests.push(eq('TP03 停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
+        mv(700);
+        tests.push(eq('TP04 下移离场收起', peekOn() ? 'Y' : 'N', 'N'));
+        mv(10);
+        mv(30);
+        tests.push(eq('TP05 收起后热区内不动不重展(armed 防抖)', peekOn() ? 'Y' : 'N', 'N'));
+        mv(120);
+        setTimeout(function() {
+          try {
+            window.bzCangLu(true);
+            mv(10);
+            setTimeout(function() {
+              try {
+                window.bzCangLu(true);
+                tests.push(eq('TP06 离开热区后再次唤出', peekOn() ? 'Y' : 'N', 'Y'));
+                var filler = document.createElement('div');
+                filler.style.height = '2000px';
+                filler.id = 'bzTxFiller';
+                document.getElementById('output').appendChild(filler);
+                document.body.classList.remove('bz-input-peek');
+                window.scrollTo(0, 600);
+                mv(10);
+                setTimeout(function() {
+                  try {
+                    tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
+                    filler.remove();
+                    window.scrollTo(0, preScroll);
+                    window.bzCangLu(preHide);
+                    document.body.classList.remove('bz-input-peek');
+                    if (preKey === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, preKey);
+                  } catch (eT7) { tests.push(eq('TP07b 清场异常', false, String(eT7))); }
+                }, 220);
+              } catch (eT6) { tests.push(eq('TP06b 异常', false, String(eT6))); }
+            }, 220);
+          } catch (eT5) { tests.push(eq('TP05b 异常', false, String(eT5))); }
+        }, 60);
+      } catch (eT3) { tests.push(eq('TP03b 异常', false, String(eT3))); }
+    }, 220);
+    } catch (eTp) {
+      tests.push(eq('TP00 测试异常', false, String(eTp)));
+    }
+  })();
+
   // ===== 盘面对比·档案勾选与工具栏(v0.38.0) =====
   tests.push({ section:'盘面对比·档案勾选与工具栏(v0.38.0)' });
   (function() {

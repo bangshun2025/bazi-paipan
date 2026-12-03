@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.130.5 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.130.6 | 2026-12-03 -->
 <!-- v0.102.2: 全局「AI 设置」面板 —— 模型选择与参考文件夹搬出 Agent 抽屉：顶栏「⚙ AI 设置」入口，模型改下拉（「跟随欢喜默认」+ GET /models 段级 id 列表缓存 bz_ai_models + 刷新按钮 + 不可用自动回落守门），参考文件夹行列表（句柄存 IndexedDB bz_agent_ref，.md/.txt 按预算注入【参考文件夹】上下文）；Agent 抽屉瘦身只消费全局配置。断言 +5（AGP T24~T28）。 -->
 <!-- v0.102.1: 弹窗让位 —— 挤压态下 11 个全屏居中层（档案/记录/记录详情/对比/AI分析/AI配置/六爻设置/干支设置/干支编辑/编辑/登录）收窄到抽屉左侧，内容不再被 ✦Agent 抽屉盖住；≤1080px 小屏抽屉为浮层时回退全宽。断言 +3（AGP T21/T22/T23）。（修复在 index/standalone 静态 CSS，split 版见外部 render/main 引用与本文件 124 行区规则；外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud） -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud。 -->
@@ -139,7 +139,7 @@
   body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
   body.bz-input-hide .input-section { max-height:520px; }
   #bzInputHandle { display:none; }
-  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:12px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
+  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:18px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
   body.bz-input-hide #bzInputHandle:hover { opacity:1; }
   .input-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:relative; }
   .input-row label { font-size:13px; color:var(--c-gray); white-space:nowrap; }
@@ -1774,17 +1774,41 @@
     apply(on);
     if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
     if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
+    // v0.130.6 顺畅唤出：原 14px 热区太窄（鼠标常停在 15~40px 漂过）、快速上移事件采样漂移、
+    // 页面下滚后表单展开在视口外看不见——改为热区停留 150ms 唤出 + 滚走时跳顶 + 收起后须先离开热区
+    var _clTimer = null, _clArmed = true;
+    function clTryPeek() {
+      var sec = document.querySelector('.input-section');
+      if (!sec) return;
+      body.classList.add('bz-input-peek');
+      var r = sec.getBoundingClientRect();
+      if (r.top < -2) window.scrollTo(0, 0);
+    }
+    if (handle) handle.addEventListener('mouseenter', clTryPeek);
     document.addEventListener('mousemove', function(e) {
       if (!isOn()) return;
+      var y = e.clientY;
+      if (y > 44) _clArmed = true;
       var peek = body.classList.contains('bz-input-peek');
       var sec = document.querySelector('.input-section');
       if (!sec) return;
       if (!peek) {
-        if (e.clientY <= 14) body.classList.add('bz-input-peek');
+        if (_clArmed && y <= 44) {
+          if (!_clTimer) _clTimer = setTimeout(function() { _clTimer = null; clTryPeek(); }, 150);
+        } else if (_clTimer && y > 44) {
+          clearTimeout(_clTimer); _clTimer = null;
+        }
       } else {
+        if (_clTimer) { clearTimeout(_clTimer); _clTimer = null; }
         var r = sec.getBoundingClientRect();
-        if (e.clientY > r.bottom + 24) body.classList.remove('bz-input-peek');
+        if (y > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
       }
+    }, { passive: true });
+    // peek 态下页面下滚把表单顶出视口即收，防止一直遮挡盘面
+    window.addEventListener('scroll', function() {
+      if (!isOn() || !body.classList.contains('bz-input-peek')) return;
+      var sec = document.querySelector('.input-section');
+      if (sec && sec.getBoundingClientRect().top < -2) body.classList.remove('bz-input-peek');
     }, { passive: true });
   })();
   </script>

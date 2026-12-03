@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.130.5 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.130.6 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -168,7 +168,7 @@
   body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
   body.bz-input-hide .input-section { max-height:520px; }
   #bzInputHandle { display:none; }
-  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:12px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
+  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:18px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
   body.bz-input-hide #bzInputHandle:hover { opacity:1; }
   .input-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:relative; }
   .row-spacer { flex:1; min-width:8px; }
@@ -1524,17 +1524,41 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     apply(on);
     if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
     if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
+    // v0.130.6 顺畅唤出：原 14px 热区太窄（鼠标常停在 15~40px 漂过）、快速上移事件采样漂移、
+    // 页面下滚后表单展开在视口外看不见——改为热区停留 150ms 唤出 + 滚走时跳顶 + 收起后须先离开热区
+    var _clTimer = null, _clArmed = true;
+    function clTryPeek() {
+      var sec = document.querySelector('.input-section');
+      if (!sec) return;
+      body.classList.add('bz-input-peek');
+      var r = sec.getBoundingClientRect();
+      if (r.top < -2) window.scrollTo(0, 0);
+    }
+    if (handle) handle.addEventListener('mouseenter', clTryPeek);
     document.addEventListener('mousemove', function(e) {
       if (!isOn()) return;
+      var y = e.clientY;
+      if (y > 44) _clArmed = true;
       var peek = body.classList.contains('bz-input-peek');
       var sec = document.querySelector('.input-section');
       if (!sec) return;
       if (!peek) {
-        if (e.clientY <= 14) body.classList.add('bz-input-peek');
+        if (_clArmed && y <= 44) {
+          if (!_clTimer) _clTimer = setTimeout(function() { _clTimer = null; clTryPeek(); }, 150);
+        } else if (_clTimer && y > 44) {
+          clearTimeout(_clTimer); _clTimer = null;
+        }
       } else {
+        if (_clTimer) { clearTimeout(_clTimer); _clTimer = null; }
         var r = sec.getBoundingClientRect();
-        if (e.clientY > r.bottom + 24) body.classList.remove('bz-input-peek');
+        if (y > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
       }
+    }, { passive: true });
+    // peek 态下页面下滚把表单顶出视口即收，防止一直遮挡盘面
+    window.addEventListener('scroll', function() {
+      if (!isOn() || !body.classList.contains('bz-input-peek')) return;
+      var sec = document.querySelector('.input-section');
+      if (sec && sec.getBoundingClientRect().top < -2) body.classList.remove('bz-input-peek');
     }, { passive: true });
   })();
   </script>
@@ -26930,6 +26954,69 @@ function captureScreenshot() {
     document.getElementById('output').innerHTML = preHtml;
     } catch (eTs) {
       tests.push(eq('TS00 测试异常', false, String(eTs)));
+    }
+  })();
+
+  // ===== 藏录·顺畅唤出(v0.130.6) =====
+  tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });
+  (function() {
+    try {
+    var KEY = 'bz_input_hide';
+    var preKey = localStorage.getItem(KEY);
+    var preHide = document.body.classList.contains('bz-input-hide');
+    var preScroll = window.scrollY;
+    function mv(y) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: y, bubbles: true }));
+    }
+    function peekOn() { return document.body.classList.contains('bz-input-peek'); }
+    window.bzCangLu(true);
+    document.body.classList.remove('bz-input-peek');
+    tests.push(eq('TP01 藏录开启', document.body.classList.contains('bz-input-hide') ? 'Y' : 'N', 'Y'));
+    mv(10);
+    tests.push(eq('TP02 热区立即不展开(150ms 停留判定)', peekOn() ? 'Y' : 'N', 'N'));
+    setTimeout(function() {
+      try {
+        window.bzCangLu(true);
+        tests.push(eq('TP03 停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
+        mv(700);
+        tests.push(eq('TP04 下移离场收起', peekOn() ? 'Y' : 'N', 'N'));
+        mv(10);
+        mv(30);
+        tests.push(eq('TP05 收起后热区内不动不重展(armed 防抖)', peekOn() ? 'Y' : 'N', 'N'));
+        mv(120);
+        setTimeout(function() {
+          try {
+            window.bzCangLu(true);
+            mv(10);
+            setTimeout(function() {
+              try {
+                window.bzCangLu(true);
+                tests.push(eq('TP06 离开热区后再次唤出', peekOn() ? 'Y' : 'N', 'Y'));
+                var filler = document.createElement('div');
+                filler.style.height = '2000px';
+                filler.id = 'bzTxFiller';
+                document.getElementById('output').appendChild(filler);
+                document.body.classList.remove('bz-input-peek');
+                window.scrollTo(0, 600);
+                mv(10);
+                setTimeout(function() {
+                  try {
+                    tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
+                    filler.remove();
+                    window.scrollTo(0, preScroll);
+                    window.bzCangLu(preHide);
+                    document.body.classList.remove('bz-input-peek');
+                    if (preKey === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, preKey);
+                  } catch (eT7) { tests.push(eq('TP07b 清场异常', false, String(eT7))); }
+                }, 220);
+              } catch (eT6) { tests.push(eq('TP06b 异常', false, String(eT6))); }
+            }, 220);
+          } catch (eT5) { tests.push(eq('TP05b 异常', false, String(eT5))); }
+        }, 60);
+      } catch (eT3) { tests.push(eq('TP03b 异常', false, String(eT3))); }
+    }, 220);
+    } catch (eTp) {
+      tests.push(eq('TP00 测试异常', false, String(eTp)));
     }
   })();
 
