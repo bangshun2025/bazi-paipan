@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.130.3 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.130.4 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -794,7 +794,9 @@
   .archive-sort-btn:hover { border-color:var(--c-water); color:var(--c-water); }
   .archive-sort-btn.active { background:var(--c-water); color:#fff; border-color:var(--c-water); }
   /* v0.88.2 一键清空档案行勾选 */
-  .archive-clear-cmp { margin-left:auto; font-size:12px; padding:4px 10px; background:var(--c-paper); color:var(--c-red); border:1px solid var(--c-line); border-radius:12px; cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
+  .archive-select-all-cmp { margin-left:auto; font-size:12px; padding:4px 10px; background:var(--c-paper); color:var(--c-ink); border:1px solid var(--c-line); border-radius:12px; cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
+  .archive-select-all-cmp:hover:not(:disabled) { border-color:var(--c-water); color:var(--c-water); }
+  .archive-clear-cmp { font-size:12px; padding:4px 10px; background:var(--c-paper); color:var(--c-red); border:1px solid var(--c-line); border-radius:12px; cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
   .archive-clear-cmp:hover:not(:disabled) { background:var(--c-red); color:#fff; border-color:var(--c-red); }
   .archive-clear-cmp:disabled { opacity:.35; cursor:default; }
   .archive-modal-list { flex:1; overflow-y:auto; min-height:0; padding:4px 0; overscroll-behavior:contain; }
@@ -8589,6 +8591,8 @@ function renderSortBar() {
       for (var j = 0; j < st.length; j++) { if (st[j] && st[j].type === 'arch') nPick++; }
     }
   } catch (e) { nPick = 0; }
+  html += '<button class="archive-select-all-cmp" title="全选当前标签筛选（含搜索词）下的所有档案"'
+    + ' onclick="ARCHIVE.selectAllVisible()">全选</button>';
   html += '<button class="archive-clear-cmp"' + (nPick ? '' : ' disabled')
     + ' title="清空所有档案行勾选 = 清空盘面对比的选择"'
     + ' onclick="ARCHIVE.clearCmpPicks()">清空勾选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
@@ -8644,6 +8648,25 @@ function clearCmpPicks() {
   if (window.COMPARE && typeof COMPARE.clear === 'function') COMPARE.clear();
   else localStorage.setItem('bz_cmp_state', '[]');
   renderArchiveModal();
+}
+
+// v0.130.4 全选当前筛选下所有档案（标签 + 搜索词 + AI 过滤口径与列表渲染一致）
+function selectAllVisible() {
+  var aiOn = !!(window.RENDER_AI && RENDER_AI.aiActive && RENDER_AI.aiActive());
+  var k = aiOn ? '' : _searchKeyword.trim().toLowerCase();
+  var list = sortArchives(getArchives());
+  var n = 0;
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (!a) continue;
+    if (!matchTagFilter(a, _activeTag)) continue;
+    if (aiOn && !RENDER_AI.aiMatch(a)) continue;
+    if (k && !archiveMatchesKeyword(a, k)) continue;
+    cmpPick(a.id, true);
+    n++;
+  }
+  renderArchiveModal();
+  return n;
 }
 
 // v0.120.1 标签页打所选：将勾选的档案按面板显示顺序逐个打开为标签页（勾选保留，打开后收起面板）
@@ -9754,6 +9777,7 @@ function openChartMd() {
     renderArchiveModal: renderArchiveModal,
     cmpPick: cmpPick,
     clearCmpPicks: clearCmpPicks,
+    selectAllVisible: selectAllVisible,
     pickedArchiveIds: pickedArchiveIds,
     openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,
@@ -26796,6 +26820,56 @@ function captureScreenshot() {
     ARCHIVE.renderArchiveModal();
     } catch (eAtw) {
       tests.push(eq('ATW00 测试异常', false, String(eAtw)));
+    }
+  })();
+
+  // ===== 档案·全选当前筛选(v0.130.4) =====
+  tests.push({ section:'档案·全选当前筛选(v0.130.4)' });
+  (function() {
+    try {
+    var CMP_TAG = '盘面对比';
+    var preState = localStorage.getItem('bz_cmp_state');
+    var preIds = {};
+    try { var pst = JSON.parse(preState); if (Array.isArray(pst)) for (var pi = 0; pi < pst.length; pi++) { if (pst[pi] && pst[pi].type === 'arch') preIds[String(pst[pi].id)] = 1; } } catch (eP) {}
+    function cleanup(newIds) {
+      for (var ci = 0; ci < newIds.length; ci++) { if (!preIds[String(newIds[ci])]) ARCHIVE.cmpPick(newIds[ci], false); }
+      if (preState === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', preState);
+    }
+    var preHtml = document.getElementById('output').innerHTML;
+    localStorage.setItem('bz_cmp_state', '[]');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var btnAll = document.querySelector('#archive-modal-sortbar .archive-select-all-cmp');
+    var btnClear = document.querySelector('#archive-modal-sortbar .archive-clear-cmp');
+    tests.push(eq('AS01 全选按钮存在', btnAll ? 'Y' : 'N', 'Y'));
+    tests.push(eq('AS02 全选在清空勾选之前', btnAll && btnClear && (btnAll.compareDocumentPosition(btnClear) & Node.DOCUMENT_POSITION_FOLLOWING) ? 'Y' : 'N', 'Y'));
+    var total = ARCHIVE.getArchives().length;
+    var n1 = ARCHIVE.selectAllVisible();
+    tests.push(eq('AS03 无筛选全选数=档案总数', String(n1), String(total)));
+    tests.push(eq('AS04 选中态写入=全选数', String(ARCHIVE.pickedArchiveIds().length), String(total)));
+    tests.push(eq('AS05 行勾选框全 checked', String(document.querySelectorAll('#archive-modal-list .archive-row-cmp:checked').length), String(total)));
+    cleanup(ARCHIVE.pickedArchiveIds());
+    var ars = ARCHIVE.getArchives();
+    var t0 = '';
+    for (var ai = 0; ai < ars.length && !t0; ai++) {
+      var tags = ARCHIVE.getArchiveTags(ars[ai]);
+      for (var aj = 0; aj < tags.length; aj++) { if (tags[aj] !== CMP_TAG) { t0 = tags[aj]; break; } }
+    }
+    var useTag = t0 || ARCHIVE.TAG_UNTAGGED;
+    var hit = 0;
+    for (var hi = 0; hi < ars.length; hi++) { if (ARCHIVE.matchTagFilter(ars[hi], useTag)) hit++; }
+    ARCHIVE.setTagFilter(useTag);
+    var n2 = ARCHIVE.selectAllVisible();
+    tests.push(eq('AS06 标签筛选下全选数=命中数(' + useTag + ')', String(n2), String(hit)));
+    tests.push(eq('AS07 筛选态选中数=全选数', String(ARCHIVE.pickedArchiveIds().length), String(n2)));
+    cleanup(ARCHIVE.pickedArchiveIds());
+    ARCHIVE.setTagFilter('');
+    ov.classList.remove('show');
+    document.getElementById('output').innerHTML = preHtml;
+    ARCHIVE.renderArchiveModal();
+    } catch (eAs) {
+      tests.push(eq('AS00 测试异常', false, String(eAs)));
     }
   })();
 

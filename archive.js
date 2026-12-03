@@ -1564,6 +1564,8 @@ function renderSortBar() {
       for (var j = 0; j < st.length; j++) { if (st[j] && st[j].type === 'arch') nPick++; }
     }
   } catch (e) { nPick = 0; }
+  html += '<button class="archive-select-all-cmp" title="全选当前标签筛选（含搜索词）下的所有档案"'
+    + ' onclick="ARCHIVE.selectAllVisible()">全选</button>';
   html += '<button class="archive-clear-cmp"' + (nPick ? '' : ' disabled')
     + ' title="清空所有档案行勾选 = 清空盘面对比的选择"'
     + ' onclick="ARCHIVE.clearCmpPicks()">清空勾选' + (nPick ? '（' + nPick + '）' : '') + '</button>';
@@ -1619,6 +1621,25 @@ function clearCmpPicks() {
   if (window.COMPARE && typeof COMPARE.clear === 'function') COMPARE.clear();
   else localStorage.setItem('bz_cmp_state', '[]');
   renderArchiveModal();
+}
+
+// v0.130.4 全选当前筛选下所有档案（标签 + 搜索词 + AI 过滤口径与列表渲染一致）
+function selectAllVisible() {
+  var aiOn = !!(window.RENDER_AI && RENDER_AI.aiActive && RENDER_AI.aiActive());
+  var k = aiOn ? '' : _searchKeyword.trim().toLowerCase();
+  var list = sortArchives(getArchives());
+  var n = 0;
+  for (var i = 0; i < list.length; i++) {
+    var a = list[i];
+    if (!a) continue;
+    if (!matchTagFilter(a, _activeTag)) continue;
+    if (aiOn && !RENDER_AI.aiMatch(a)) continue;
+    if (k && !archiveMatchesKeyword(a, k)) continue;
+    cmpPick(a.id, true);
+    n++;
+  }
+  renderArchiveModal();
+  return n;
 }
 
 // v0.120.1 标签页打所选：将勾选的档案按面板显示顺序逐个打开为标签页（勾选保留，打开后收起面板）
@@ -2729,6 +2750,7 @@ function openChartMd() {
     renderArchiveModal: renderArchiveModal,
     cmpPick: cmpPick,
     clearCmpPicks: clearCmpPicks,
+    selectAllVisible: selectAllVisible,
     pickedArchiveIds: pickedArchiveIds,
     openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,

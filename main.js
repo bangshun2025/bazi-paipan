@@ -3974,6 +3974,56 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== 档案·全选当前筛选(v0.130.4) =====
+  tests.push({ section:'档案·全选当前筛选(v0.130.4)' });
+  (function() {
+    try {
+    var CMP_TAG = '盘面对比';
+    var preState = localStorage.getItem('bz_cmp_state');
+    var preIds = {};
+    try { var pst = JSON.parse(preState); if (Array.isArray(pst)) for (var pi = 0; pi < pst.length; pi++) { if (pst[pi] && pst[pi].type === 'arch') preIds[String(pst[pi].id)] = 1; } } catch (eP) {}
+    function cleanup(newIds) {
+      for (var ci = 0; ci < newIds.length; ci++) { if (!preIds[String(newIds[ci])]) ARCHIVE.cmpPick(newIds[ci], false); }
+      if (preState === null) localStorage.removeItem('bz_cmp_state'); else localStorage.setItem('bz_cmp_state', preState);
+    }
+    var preHtml = document.getElementById('output').innerHTML;
+    localStorage.setItem('bz_cmp_state', '[]');
+    ARCHIVE.renderArchiveModal();
+    var ov = document.getElementById('archiveOverlay');
+    ov.classList.add('show');
+    var btnAll = document.querySelector('#archive-modal-sortbar .archive-select-all-cmp');
+    var btnClear = document.querySelector('#archive-modal-sortbar .archive-clear-cmp');
+    tests.push(eq('AS01 全选按钮存在', btnAll ? 'Y' : 'N', 'Y'));
+    tests.push(eq('AS02 全选在清空勾选之前', btnAll && btnClear && (btnAll.compareDocumentPosition(btnClear) & Node.DOCUMENT_POSITION_FOLLOWING) ? 'Y' : 'N', 'Y'));
+    var total = ARCHIVE.getArchives().length;
+    var n1 = ARCHIVE.selectAllVisible();
+    tests.push(eq('AS03 无筛选全选数=档案总数', String(n1), String(total)));
+    tests.push(eq('AS04 选中态写入=全选数', String(ARCHIVE.pickedArchiveIds().length), String(total)));
+    tests.push(eq('AS05 行勾选框全 checked', String(document.querySelectorAll('#archive-modal-list .archive-row-cmp:checked').length), String(total)));
+    cleanup(ARCHIVE.pickedArchiveIds());
+    var ars = ARCHIVE.getArchives();
+    var t0 = '';
+    for (var ai = 0; ai < ars.length && !t0; ai++) {
+      var tags = ARCHIVE.getArchiveTags(ars[ai]);
+      for (var aj = 0; aj < tags.length; aj++) { if (tags[aj] !== CMP_TAG) { t0 = tags[aj]; break; } }
+    }
+    var useTag = t0 || ARCHIVE.TAG_UNTAGGED;
+    var hit = 0;
+    for (var hi = 0; hi < ars.length; hi++) { if (ARCHIVE.matchTagFilter(ars[hi], useTag)) hit++; }
+    ARCHIVE.setTagFilter(useTag);
+    var n2 = ARCHIVE.selectAllVisible();
+    tests.push(eq('AS06 标签筛选下全选数=命中数(' + useTag + ')', String(n2), String(hit)));
+    tests.push(eq('AS07 筛选态选中数=全选数', String(ARCHIVE.pickedArchiveIds().length), String(n2)));
+    cleanup(ARCHIVE.pickedArchiveIds());
+    ARCHIVE.setTagFilter('');
+    ov.classList.remove('show');
+    document.getElementById('output').innerHTML = preHtml;
+    ARCHIVE.renderArchiveModal();
+    } catch (eAs) {
+      tests.push(eq('AS00 测试异常', false, String(eAs)));
+    }
+  })();
+
   // ===== 盘面对比·档案勾选与工具栏(v0.38.0) =====
   tests.push({ section:'盘面对比·档案勾选与工具栏(v0.38.0)' });
   (function() {
