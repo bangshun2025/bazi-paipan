@@ -453,6 +453,20 @@ function setSecVisible(k, v) {
 var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区'], ['sanyuan', '三垣区'], ['jieqi', '节气区'], ['recai', '录音及AI']];
 var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: false, recai: true }; // v0.126.0 节气区默认不勾选
 
+// ===== v0.129.0 显示模式：竖排（默认，三垣区在四柱下方）/ 横排（三垣表与四柱表并排，运流区下方） =====
+var _layoutH = false;
+try { _layoutH = localStorage.getItem('bz_layout_h') === '1'; } catch (e) {}
+
+function isLayoutH() { return _layoutH; }
+
+function toggleLayoutMode() {
+  _layoutH = !_layoutH;
+  try { localStorage.setItem('bz_layout_h', _layoutH ? '1' : '0'); } catch (e) {}
+  var out = document.getElementById('output');
+  var d = out && out._paipanData;
+  if (d) renderChart(d);
+}
+
 function applyChartSecs() {
   var out = document.getElementById('output');
   if (!out) return;
@@ -1179,12 +1193,17 @@ function renderChart(data, twin, targetId, opts) {
   const topBarHtml = opts.noTopBar ? '' : `
     <div class="top-bar">
       <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${bzMetaDate(y,m,d,h,mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
-      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><span class="cz-zoom-wrap" title="拖动即时缩放盘面（50%~100%）"><input type="range" class="cz-zoom-slider" min="50" max="100" step="1" value="100" oninput="CHARTZOOM.set(this.value)"><span class="cz-zoom-val">100%</span></span><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
+      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><span class="cz-zoom-wrap" title="拖动即时缩放盘面（50%~100%）"><input type="range" class="cz-zoom-slider" min="50" max="100" step="1" value="100" oninput="CHARTZOOM.set(this.value)"><span class="cz-zoom-val">100%</span></span><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple layout-trigger${_layoutH ? ' active' : ''}" onclick="RENDER.toggleLayoutMode()" title="显示模式：竖排=三垣区在四柱下方（默认）；横排=三垣表与四柱表并排（三垣在前、四柱在中、运流项在后），运流区移到下方">${_layoutH ? '横排' : '竖排'}</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
-  // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）
-  const bodyCls = opts.luckBelow ? 'body-cols luck-below' : (_multiDL.on ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols'));
+  const layoutH = _layoutH && !_multiDL.on && !opts.luckBelow; // v0.129.0 横排：多选/已下移态不叠加
+  const syTableRows = layoutH
+    ? syRows.map(function(r) { return r.replace(/<td class="sep"><\/td><td class="col-ln"><\/td><\/tr>$/, '</tr>'); })
+    : null;
+  const pillarTableRows = layoutH ? chartRows.slice(0, 1 + mainRows.length) : null;
+  // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）；横排时运流区也固定下方
+  const bodyCls = (opts.luckBelow || _multiDL.on || layoutH) ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols');
   const luckColHtml = `
       <div class="luck-col${recOn ? ' luck-rec-below' : ''}${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">
         <div class="luck-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -1218,7 +1237,7 @@ function renderChart(data, twin, targetId, opts) {
     <div class="${bodyCls}">
       <div class="main-col">
         <div class="chart-wrap">
-        <table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>
+        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
@@ -6727,6 +6746,8 @@ function cmpSetState(entries) {
     openLnNoteModal: openLnNoteModal,
     closeLnNoteModal: closeLnNoteModal,
     saveLnNote: saveLnNote,
+    isLayoutH: isLayoutH,
+    toggleLayoutMode: toggleLayoutMode,
     multiDLRemoveLn: multiDLRemoveLn,
     toggleDimPop: toggleDimPop,
     dimVisToggle: dimVisToggle,

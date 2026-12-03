@@ -6305,6 +6305,37 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.129.0 LM: 显示模式（竖排默认 / 横排=三垣表与四柱表并排，运流区下方） =====
+  (function() {
+    var R = window.RENDER;
+    var outL = document.getElementById('output');
+    var savedLay = localStorage.getItem('bz_layout_h');
+    try {
+      tests.push(eq('LM01: 默认竖排（无 sy-table）', !!outL.querySelector('.sy-table'), false));
+      tests.push(eq('LM02: 默认三垣区在主表内', !!outL.querySelector('#output .chart tr[data-sec~="sanyuan"]'), true));
+      tests.push(eq('LM03: 默认按钮文案竖排', (outL.querySelector('.layout-trigger') || {}).textContent, '竖排'));
+      R.toggleLayoutMode();
+      var tabsL = [].slice.call(outL.querySelectorAll('.chart-h-row > table'));
+      tests.push(eq('LM04: 横排出两表(sy+pillar)', tabsL.length === 2 && !!outL.querySelector('.sy-table') && !!outL.querySelector('.pillar-table'), true));
+      tests.push(eq('LM05: 三垣表在前', tabsL.indexOf(outL.querySelector('.sy-table')), 0));
+      tests.push(eq('LM06: sy 表行 5 列(尾列已去)', outL.querySelector('.sy-table tr[data-row-type="sy-rs"]').cells.length, 5));
+      tests.push(eq('LM07: 四柱表 7 列(含运流项)', outL.querySelector('.pillar-table tr[data-row-type="ln1"]').cells.length, 7));
+      tests.push(eq('LM08: 横排运流区下方', outL.querySelector('.body-cols').className.indexOf('luck-below') >= 0, true));
+      tests.push(eq('LM09: 横排持久化', localStorage.getItem('bz_layout_h'), '1'));
+      R.setChartSecVisible('sanyuan', false);
+      var syHid = getComputedStyle(outL.querySelector('.sy-table')).display === 'none';
+      R.setChartSecVisible('sanyuan', true);
+      var syBack = getComputedStyle(outL.querySelector('.sy-table')).display !== 'none';
+      tests.push(eq('LM10: 三垣区显隐作用 sy 表', syHid && syBack, true));
+      R.toggleLayoutMode();
+      tests.push(eq('LM11: 切回竖排单表', !outL.querySelector('.sy-table') && outL.querySelectorAll('table.chart').length === 1, true));
+      tests.push(eq('LM12: 竖排还原持久化', localStorage.getItem('bz_layout_h'), '0'));
+    } finally {
+      if (RENDER.isLayoutH()) R.toggleLayoutMode();
+      if (savedLay === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLay);
+    }
+  })();
+
   // ===== v0.122.0 多选卡片流年列点击弹「移除/记录」菜单（CL：与运流区流年格同一菜单） =====
   (function() {
     tests.push({ section:'多选卡片列弹层(v0.122.0)' });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.128.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.129.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -387,6 +387,11 @@
 
   /* 主盘 */
   .chart-wrap { width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; margin-bottom:12px; position:relative; }
+  /* v0.129.0 显示模式：横排=三垣表与四柱表并排（三垣前/四柱中/运流项在后），运流区下方 */
+  .chart-h-row { display:flex; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+  .chart-h-row .sy-table { flex:0 0 auto; width:auto; }
+  .chart-h-row .pillar-table { flex:1 1 0; min-width:0; }
+  #output.sec-sanyuan-off .chart-h-row .sy-table { display:none; }
   .chart { width:100%; min-width:680px; border-collapse:collapse; table-layout:auto; }
   .chart th, .chart td { border:0.5px solid var(--c-line); text-align:center; vertical-align:middle; font-family:var(--font-display); padding:3px 5px; }
   .chart td.rl, .chart th.rl { width:54px; min-width:54px; background:rgba(201,169,110,.06); font-size:14px; color:var(--c-gray); letter-spacing:.1em; font-weight:500; padding:3px 2px; white-space:nowrap; }
@@ -13591,6 +13596,20 @@ function setSecVisible(k, v) {
 var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区'], ['sanyuan', '三垣区'], ['jieqi', '节气区'], ['recai', '录音及AI']];
 var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: false, recai: true }; // v0.126.0 节气区默认不勾选
 
+// ===== v0.129.0 显示模式：竖排（默认，三垣区在四柱下方）/ 横排（三垣表与四柱表并排，运流区下方） =====
+var _layoutH = false;
+try { _layoutH = localStorage.getItem('bz_layout_h') === '1'; } catch (e) {}
+
+function isLayoutH() { return _layoutH; }
+
+function toggleLayoutMode() {
+  _layoutH = !_layoutH;
+  try { localStorage.setItem('bz_layout_h', _layoutH ? '1' : '0'); } catch (e) {}
+  var out = document.getElementById('output');
+  var d = out && out._paipanData;
+  if (d) renderChart(d);
+}
+
 function applyChartSecs() {
   var out = document.getElementById('output');
   if (!out) return;
@@ -14317,12 +14336,17 @@ function renderChart(data, twin, targetId, opts) {
   const topBarHtml = opts.noTopBar ? '' : `
     <div class="top-bar">
       <div class="person-info"><b>${data.displayName || data.name}</b><span class="sex-tag">${gender === '男' ? '乾造' : '坤造'}</span><span class="meta">${gender} · ${bzMetaDate(y,m,d,h,mi)}</span>${tstTag}${jlTag}${ryTag}${shunLabel}<span class="meta bz-zodiac">${nian.gan}${nian.zhi}年生 · 属${shengXiao} ${nowYearCn}</span></div>
-      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><span class="cz-zoom-wrap" title="拖动即时缩放盘面（50%~100%）"><input type="range" class="cz-zoom-slider" min="50" max="100" step="1" value="100" oninput="CHARTZOOM.set(this.value)"><span class="cz-zoom-val">100%</span></span><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
+      <div style="display:flex;align-items:baseline;gap:8px;"><span class="cmp-level-wrap"><button class="btn-simple active" onclick="RENDER.toggleLevel(event)" title="简分级别（点击展开设置）">简分：少</button><div class="cmp-level-pop" onclick="event.stopPropagation()"></div></span><button class="btn-simple xy-trigger" onclick="XINGYAO.openSettings()" title="星曜设置">星曜</button>${renderGongWeiPanel()}${GAN.renderPanel()}${SSH.renderPanel()}<span class="tb-sep"></span>${flowControlsHTML()}<span class="tb-sep"></span><span class="cz-zoom-wrap" title="拖动即时缩放盘面（50%~100%）"><input type="range" class="cz-zoom-slider" min="50" max="100" step="1" value="100" oninput="CHARTZOOM.set(this.value)"><span class="cz-zoom-val">100%</span></span><button class="btn-simple cz-fit-trigger" onclick="CHARTZOOM.fit()" title="一屏显示：自动缩放让七柱（四柱+三垣）与流年大运一屏完整显示，不含录音 AI 交互区">一屏</button><button class="btn-simple layout-trigger${_layoutH ? ' active' : ''}" onclick="RENDER.toggleLayoutMode()" title="显示模式：竖排=三垣区在四柱下方（默认）；横排=三垣表与四柱表并排（三垣在前、四柱在中、运流项在后），运流区移到下方">${_layoutH ? '横排' : '竖排'}</button><button class="btn-simple rec-trigger${isRecOn() ? ' active' : ''}" onclick="RENDER.toggleRecMode()" title="记录八字分析：运流区移至左下，记录区写入即保存">分析记录</button><button class="btn-simple chart-md-trigger" onclick="ARCHIVE.openChartMd()" title="在本地同步目录里打开该命盘最新的「盘面-姓名.md」">📄 档案md</button><span class="tb-sep"></span><button class="btn-simple agent-trigger" onclick="AGENT.toggle()" title="✦ Agent：依据盘面信息、分析记录、录音稿与档案卡片库对话"><span class="ag-star">✦</span><span>Agent</span></button></div>
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
-  // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）
-  const bodyCls = opts.luckBelow ? 'body-cols luck-below' : (_multiDL.on ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols'));
+  const layoutH = _layoutH && !_multiDL.on && !opts.luckBelow; // v0.129.0 横排：多选/已下移态不叠加
+  const syTableRows = layoutH
+    ? syRows.map(function(r) { return r.replace(/<td class="sep"><\/td><td class="col-ln"><\/td><\/tr>$/, '</tr>'); })
+    : null;
+  const pillarTableRows = layoutH ? chartRows.slice(0, 1 + mainRows.length) : null;
+  // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）；横排时运流区也固定下方
+  const bodyCls = (opts.luckBelow || _multiDL.on || layoutH) ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols');
   const luckColHtml = `
       <div class="luck-col${recOn ? ' luck-rec-below' : ''}${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">
         <div class="luck-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -14356,7 +14380,7 @@ function renderChart(data, twin, targetId, opts) {
     <div class="${bodyCls}">
       <div class="main-col">
         <div class="chart-wrap">
-        <table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>
+        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
@@ -19865,6 +19889,8 @@ function cmpSetState(entries) {
     openLnNoteModal: openLnNoteModal,
     closeLnNoteModal: closeLnNoteModal,
     saveLnNote: saveLnNote,
+    isLayoutH: isLayoutH,
+    toggleLayoutMode: toggleLayoutMode,
     multiDLRemoveLn: multiDLRemoveLn,
     toggleDimPop: toggleDimPop,
     dimVisToggle: dimVisToggle,
@@ -29002,6 +29028,37 @@ function captureScreenshot() {
       if (savedRecLn === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecLn);
       if (tstL.parentNode) tstL.parentNode.removeChild(tstL);
       tests.push(eq('LN 现场还原: 容器与键已清理', !document.getElementById('tst-ln') && !document.getElementById('bzLnMenu') && !document.getElementById('bzLnNoteOverlay'), true));
+    }
+  })();
+
+  // ===== v0.129.0 LM: 显示模式（竖排默认 / 横排=三垣表与四柱表并排，运流区下方） =====
+  (function() {
+    var R = window.RENDER;
+    var outL = document.getElementById('output');
+    var savedLay = localStorage.getItem('bz_layout_h');
+    try {
+      tests.push(eq('LM01: 默认竖排（无 sy-table）', !!outL.querySelector('.sy-table'), false));
+      tests.push(eq('LM02: 默认三垣区在主表内', !!outL.querySelector('#output .chart tr[data-sec~="sanyuan"]'), true));
+      tests.push(eq('LM03: 默认按钮文案竖排', (outL.querySelector('.layout-trigger') || {}).textContent, '竖排'));
+      R.toggleLayoutMode();
+      var tabsL = [].slice.call(outL.querySelectorAll('.chart-h-row > table'));
+      tests.push(eq('LM04: 横排出两表(sy+pillar)', tabsL.length === 2 && !!outL.querySelector('.sy-table') && !!outL.querySelector('.pillar-table'), true));
+      tests.push(eq('LM05: 三垣表在前', tabsL.indexOf(outL.querySelector('.sy-table')), 0));
+      tests.push(eq('LM06: sy 表行 5 列(尾列已去)', outL.querySelector('.sy-table tr[data-row-type="sy-rs"]').cells.length, 5));
+      tests.push(eq('LM07: 四柱表 7 列(含运流项)', outL.querySelector('.pillar-table tr[data-row-type="ln1"]').cells.length, 7));
+      tests.push(eq('LM08: 横排运流区下方', outL.querySelector('.body-cols').className.indexOf('luck-below') >= 0, true));
+      tests.push(eq('LM09: 横排持久化', localStorage.getItem('bz_layout_h'), '1'));
+      R.setChartSecVisible('sanyuan', false);
+      var syHid = getComputedStyle(outL.querySelector('.sy-table')).display === 'none';
+      R.setChartSecVisible('sanyuan', true);
+      var syBack = getComputedStyle(outL.querySelector('.sy-table')).display !== 'none';
+      tests.push(eq('LM10: 三垣区显隐作用 sy 表', syHid && syBack, true));
+      R.toggleLayoutMode();
+      tests.push(eq('LM11: 切回竖排单表', !outL.querySelector('.sy-table') && outL.querySelectorAll('table.chart').length === 1, true));
+      tests.push(eq('LM12: 竖排还原持久化', localStorage.getItem('bz_layout_h'), '0'));
+    } finally {
+      if (RENDER.isLayoutH()) R.toggleLayoutMode();
+      if (savedLay === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLay);
     }
   })();
 
