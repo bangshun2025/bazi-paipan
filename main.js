@@ -1527,6 +1527,26 @@ function captureScreenshot() {
     }
     return -1;
   }
+  // v0.131.2 同盘判重改编号口径：标签挂档案编号 bh=档案id，改名/改生日/改真太阳时选地不漂移不串盘；
+  // 与 v0.103.0 编号挂载（记录/录音挂 #id）同一哲学。有编号只认编号；无编号自由盘才退回 fpOf(生辰组合)。
+  function findTabByBh(bh) {
+    if (bh == null || bh === '') return -1;
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].kind || tabs[i].bh == null) continue;
+      if (String(tabs[i].bh) === String(bh)) return i;
+    }
+    return -1;
+  }
+  // 编号认领制：参数匹配只允许命中无 bh 的未认领标签（旧口径标签/自由盘），
+  // 已认领标签只归其编号所有——同参数不同编号的两档案绝不合并
+  function findUnclaimedByFp(fp) {
+    if (!fp) return -1;
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].kind || !tabs[i].form || tabs[i].bh != null) continue;
+      if (fpOf(tabs[i].form) === fp) return i;
+    }
+    return -1;
+  }
   function hasChart() {
     var out = el('output');
     return !!(out && out.innerHTML.indexOf('person-info') >= 0);
@@ -1676,13 +1696,34 @@ function captureScreenshot() {
   // 但 window.APP 挂载在 main 尾部，回归测试同步段执行期不可用
   function paipanClick() {
     if (active < 0) newTab('新标签');
-    var hit = findTabByFp(fpOf(ARCHIVE.getFormData()));
-    if (hit >= 0 && hit !== active) { activate(hit); return; }
-    if (hit === active && hasChart()) { RENDER.doPaipan(); snapshot(); persist(); return; }
-    if (hit < 0 && hasChart()) {
-      snapshotHtml();
-      newTab(titleOf(ARCHIVE.getFormData()));
+    var form = ARCHIVE.getFormData();
+    var arch = ARCHIVE.findArchiveByNameGender ? ARCHIVE.findArchiveByNameGender(form.name, form.gender) : null;
+    var hasId = arch && arch.id != null;
+    var hit = hasId ? findTabByBh(arch.id) : findTabByFp(fpOf(form));
+    if (hit < 0 && hasId) hit = findUnclaimedByFp(fpOf(form));
+    if (hit >= 0) {
+      if (hit !== active) {
+        snapshotHtml();
+        activate(hit);
+        // activate 的 showTab 会用标签旧 form 覆盖表单：参数漂移时须还原用户参数再排
+        if (fpOf(form) !== fpOf(tabs[hit].form)) {
+          ARCHIVE.setFormData(form);
+          RENDER.doPaipan();
+        }
+        if (hasId) tabs[hit].bh = arch.id;
+        snapshot(); persist();
+        return;
+      }
+      if (hasChart()) { RENDER.doPaipan(); snapshot(); }
+      if (hasId) tabs[hit].bh = arch.id;
+      persist();
+      return;
     }
+    if (hasChart()) {
+      snapshotHtml();
+      newTab(titleOf(form));
+    }
+    if (hasId) tabs[active].bh = arch.id;
     RENDER.doPaipan();
     snapshot();
     persist();
@@ -1690,13 +1731,24 @@ function captureScreenshot() {
 
   // 档案行「排盘」：同一盘已有标签则聚焦，不再重复开（v0.131.0）
   function openFromArchive(a) {
-    var hit = findTabByFp(fpOf(a));
+    var hit = (a && a.id != null) ? findTabByBh(a.id) : findTabByFp(fpOf(a));
+    if (hit < 0 && a && a.id != null) hit = findUnclaimedByFp(fpOf(a));
     if (hit >= 0) {
       if (hit !== active) activate(hit);
+      // 编号命中但档案内容变了（改生日/改选地）：标签跟人走，原地刷成档案最新内容
+      if (fpOf(a) !== fpOf(tabs[hit].form)) {
+        ARCHIVE.setFormData(a);
+        RENDER.doPaipan();
+        tabs[hit].bh = (a && a.id != null) ? a.id : tabs[hit].bh;
+        snapshot(); persist();
+      } else if (a && a.id != null) {
+        tabs[hit].bh = a.id;
+      }
       return;
     }
     snapshotHtml();
     newTab(titleOf(a));
+    if (a && a.id != null) tabs[active].bh = a.id;
     ARCHIVE.setFormData(a);
     RENDER.doPaipan();
     snapshot();
@@ -1706,7 +1758,7 @@ function captureScreenshot() {
   function persist() {
     try {
       var data = [];
-      for (var i = 0; i < tabs.length; i++) if (!tabs[i].kind) data.push({ title: tabs[i].title, form: tabs[i].form || null });
+      for (var i = 0; i < tabs.length; i++) if (!tabs[i].kind) data.push({ title: tabs[i].title, form: tabs[i].form || null, bh: tabs[i].bh != null ? tabs[i].bh : null });
       var ai = -1;
       if (active >= 0 && tabs[active] && !tabs[active].kind) {
         ai = 0;
@@ -1722,7 +1774,7 @@ function captureScreenshot() {
     try { raw = JSON.parse(localStorage.getItem(TAB_KEY)); } catch (e) {}
     if (raw && raw.tabs && raw.tabs.length) {
       for (var i = 0; i < raw.tabs.length; i++) {
-        tabs.push({ id: ++seq, title: raw.tabs[i].title || '新标签', form: raw.tabs[i].form || null, html: null });
+        tabs.push({ id: ++seq, title: raw.tabs[i].title || '新标签', form: raw.tabs[i].form || null, bh: raw.tabs[i].bh != null ? raw.tabs[i].bh : null, html: null });
       }
       active = (typeof raw.active === 'number' && raw.active >= 0 && raw.active < tabs.length) ? raw.active : tabs.length - 1;
       var t = tabs[active];
@@ -4149,6 +4201,19 @@ function captureScreenshot() {
     var info3 = BZ_TABS.info();
     tests.push(eq('TF07 改参数排盘开新标签', info3.count, c3 + 1));
     tests.push(eq('TF08 新标签表单为丙盘', document.getElementById('inName').value, '测试丙判重'));
+    // v0.131.2 编号判重：同参数不同编号是两个档案各自开标签；档案改内容后编号命中原地刷新
+    var archD1 = { id: 'tf90001', name: '测试丁判重', gender: '男', year: 1975, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false };
+    var archD2 = { id: 'tf90002', name: '测试丁判重', gender: '男', year: 1975, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false };
+    var c4 = BZ_TABS.info().count;
+    BZ_TABS.openFromArchive(archD1);
+    BZ_TABS.openFromArchive(archD2);
+    tests.push(eq('TF09 同参数不同编号各自开标签', BZ_TABS.info().count, c4 + 2));
+    archD1.year = 1976;
+    BZ_TABS.openFromArchive(archD1);
+    tests.push(eq('TF10 档案改生日后编号命中不新增标签', BZ_TABS.info().count, c4 + 2));
+    tests.push(eq('TF11 编号命中后原地刷成档案最新生日', document.getElementById('inYear').value, '1976'));
+    BZ_TABS.openFromArchive({ id: null, name: '测试丁判重', gender: '男', year: 1976, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false });
+    tests.push(eq('TF12 无编号自由盘退回参数匹配聚焦不新增', BZ_TABS.info().count, c4 + 2));
     while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
     if (preTab === null) localStorage.removeItem(TAB_KEY); else localStorage.setItem(TAB_KEY, preTab);
     document.getElementById('output').innerHTML = preHtml;
