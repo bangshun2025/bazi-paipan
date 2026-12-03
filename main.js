@@ -4060,8 +4060,9 @@ function captureScreenshot() {
     tests.push(eq('主页简分面板打开', mPop && mPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     var mSecCks = [].slice.call(mPop.querySelectorAll('input[data-csec]'));
     tests.push(eq('主页面板区块七勾序', String(mSecCks.map(function(i){ return i.getAttribute('data-csec'); }).join(',')), 'gongwei,cangqi,yunxiang,yunliu,sanyuan,jieqi,recai'));
-    tests.push(eq('区块默认全勾', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111111'));
-    tests.push(eq('主页output无off类', document.getElementById('output').className.indexOf('sec-') < 0 ? 'Y' : 'N', 'Y'));
+    tests.push(eq('区块默认勾选(v0.126.0节气默认关)', String(mSecCks.map(function(i){ return i.checked ? 1 : 0; }).join('')), '1111101'));
+    var offCls = document.getElementById('output').className;
+    tests.push(eq('主页output仅节气off类', offCls.indexOf('sec-jieqi-off') >= 0 && ['gongwei','cangqi','yunxiang','yunliu','sanyuan','recai'].every(function(k){ return offCls.indexOf('sec-' + k + '-off') < 0; }) ? 'Y' : 'N', 'Y'));
     var gwRow0 = document.createElement('tr');
     gwRow0.className = 'gz-tags';
     gwRow0.innerHTML = '<td class="rl">命宫</td><td>父</td><td>兄</td><td>命</td><td>子</td>';
@@ -6385,7 +6386,7 @@ function captureScreenshot() {
       tests.push(fail('SR 前置: RENDER 接口', '缺失'));
       return;
     }
-    ['gongwei','cangqi','yunxiang','yunliu','sanyuan','jieqi','recai'].forEach(function(k) { R.setChartSecVisible(k, true); });
+    ['gongwei','cangqi','yunxiang','yunliu','sanyuan','recai'].forEach(function(k) { R.setChartSecVisible(k, true); }); // jieqi 保持页面默认（v0.126.0 关）
     var out = document.getElementById('output');
     var prevHtml = out.innerHTML;
     try {
@@ -6396,13 +6397,13 @@ function captureScreenshot() {
       var recPn = out.querySelector('.record-panel');
       var agBtn = document.querySelector('.agent-trigger');
       tests.push(eq('SR01: 默认三垣行可见', syTr && getComputedStyle(syTr).display !== 'none' ? 'Y' : 'N', 'Y'));
-      tests.push(eq('SR01b: 默认节气区可见', jqSec && getComputedStyle(jqSec).display !== 'none' ? 'Y' : 'N', 'Y'));
+      tests.push(eq('SR01b: 默认节气区隐藏（v0.126.0）', jqSec && getComputedStyle(jqSec).display === 'none' ? 'Y' : 'N', 'Y'));
       R.setChartSecVisible('sanyuan', false);
       tests.push(eq('SR02: 关三垣后行隐藏', syTr && getComputedStyle(syTr).display === 'none' ? 'Y' : 'N', 'Y'));
       R.setChartSecVisible('sanyuan', true);
       R.setChartSecVisible('jieqi', false);
       tests.push(eq('SR03: 关节气后区隐藏', jqSec && getComputedStyle(jqSec).display === 'none' ? 'Y' : 'N', 'Y'));
-      R.setChartSecVisible('jieqi', true);
+      R.setChartSecVisible('jieqi', false); // 还原页面默认（v0.126.0 节气默认关）
       R.setChartSecVisible('recai', false);
       tests.push(eq('SR04: 关录音及AI后面板隐藏', recPn && getComputedStyle(recPn).display === 'none' ? 'Y' : 'N', 'Y'));
       tests.push(eq('SR05: 关录音及AI后入口隐藏且body带标记', document.body.classList.contains('bz-recai-off') && agBtn && getComputedStyle(agBtn).display === 'none' ? 'Y' : 'N', 'Y'));

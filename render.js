@@ -451,7 +451,7 @@ function setSecVisible(k, v) {
 
 // ===== v0.116.0 主盘面区块显隐（简分面板勾选，仅作用单人盘 #output；与对比卡 _cmpSecs 独立） =====
 var CHART_SEC_DEFS = [['gongwei', '宫位区'], ['cangqi', '藏干区'], ['yunxiang', '运流项'], ['yunliu', '运流区'], ['sanyuan', '三垣区'], ['jieqi', '节气区'], ['recai', '录音及AI']];
-var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: true, recai: true };
+var _chartSecs = { gongwei: true, cangqi: true, yunxiang: true, yunliu: true, sanyuan: true, jieqi: false, recai: true }; // v0.126.0 节气区默认不勾选
 
 function applyChartSecs() {
   var out = document.getElementById('output');
