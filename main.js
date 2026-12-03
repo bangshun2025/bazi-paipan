@@ -1512,6 +1512,21 @@ function captureScreenshot() {
   function titleOf(form) {
     return ARCHIVE.getChartDisplayName({ name: form && form.name, yiming: form && form.yiming });
   }
+  // v0.131.0 同盘判重：生辰+历法+真太阳时选地决定盘面，姓名定「同一人」；艺名/昵称只是显示名不参与
+  function fpOf(f) {
+    if (!f) return '';
+    return [f.name, f.gender, f.year, f.month, f.day, f.hour, f.min,
+      f.calendarType || 'solar', f.isLeap ? 1 : 0, f.isJulian ? 1 : 0,
+      f.useSolar ? 1 : 0, f.prov || '', f.city || '', f.dist || ''].join('|');
+  }
+  function findTabByFp(fp) {
+    if (!fp) return -1;
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].kind || !tabs[i].form) continue;
+      if (fpOf(tabs[i].form) === fp) return i;
+    }
+    return -1;
+  }
   function hasChart() {
     var out = el('output');
     return !!(out && out.innerHTML.indexOf('person-info') >= 0);
@@ -1554,8 +1569,9 @@ function captureScreenshot() {
       if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
       return;
     }
-    if (!t.html && t.form) {
-      // 重启恢复的标签只有 form 没有快照（persist 不存 html）：现场重排，不再显示空白提示
+    if (t.form) {
+      // v0.131.0 显示设定（简分/宫位/十神/十干组等）是全局的：恢复一律重排，
+      // 快照里烘死的旧行内样式/旧行结构不再回放；多选大运流年现场仍按标签回填
       ARCHIVE.setFormData(t.form);
       if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
         RENDER.setMultiDLState(t.mdl || { on: false });
@@ -1564,18 +1580,12 @@ function captureScreenshot() {
       }
       el('output').innerHTML = '';
       RENDER.doPaipan();
+      // renderChart 不初始化 LEVEL 行显隐（官方口径：简分勾选不持久化、内存全局），
+      // 重排后必须补洗一次，否则 A 标签关掉的行在 B 标签重排后反而显示
+      if (window.RENDER && typeof RENDER.applyLevelRows === 'function') RENDER.applyLevelRows();
       snapshot();
     } else {
       el('output').innerHTML = t.html || blankHtml();
-      if (t.form) ARCHIVE.setFormData(t.form);
-      // v0.130.0 快照重建 DOM 不走 renderChart，多选全局态按标签回填，防跨标签泄漏
-      if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
-        RENDER.setMultiDLState(t.mdl || { on: false });
-        if (typeof RENDER.syncMultiDLFp === 'function') RENDER.syncMultiDLFp(t.form);
-        if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
-      }
-      // 快照恢复整棵重建 DOM，grip 事件随 innerHTML 丢失，必须补绑（v0.119.5「拖动线失效」根因）
-      if (t.html && window.RENDER && RENDER.bindSplit) RENDER.bindSplit(el('output'));
     }
     if (window.COMPARE && typeof COMPARE.isOpen === 'function' && COMPARE.isOpen()) COMPARE.close();
   }
@@ -1655,12 +1665,15 @@ function captureScreenshot() {
     }
   }
 
-  // 主表单「排 盘」按钮：当前标签已有盘面 → 快照后开新标签；空白标签原地排
+  // 主表单「排 盘」按钮：同参数已有标签则聚焦/原地排；参数不同才开新标签（v0.131.0 同盘判重）
   // 用 RENDER.doPaipan 而非 APP：运行期两者同为 auth 守卫版（auth 段包 RENDER.doPaipan），
   // 但 window.APP 挂载在 main 尾部，回归测试同步段执行期不可用
   function paipanClick() {
     if (active < 0) newTab('新标签');
-    if (hasChart()) {
+    var hit = findTabByFp(fpOf(ARCHIVE.getFormData()));
+    if (hit >= 0 && hit !== active) { activate(hit); return; }
+    if (hit === active && hasChart()) { RENDER.doPaipan(); snapshot(); persist(); return; }
+    if (hit < 0 && hasChart()) {
       snapshotHtml();
       newTab(titleOf(ARCHIVE.getFormData()));
     }
@@ -1669,8 +1682,13 @@ function captureScreenshot() {
     persist();
   }
 
-  // 档案行「排盘」：总是新标签
+  // 档案行「排盘」：同一盘已有标签则聚焦，不再重复开（v0.131.0）
   function openFromArchive(a) {
+    var hit = findTabByFp(fpOf(a));
+    if (hit >= 0) {
+      if (hit !== active) activate(hit);
+      return;
+    }
     snapshotHtml();
     newTab(titleOf(a));
     ARCHIVE.setFormData(a);
@@ -4082,6 +4100,57 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== 标签·同盘判重与显示设定全局化(v0.131.0) =====
+  tests.push({ section:'标签·同盘判重与显示设定全局化(v0.131.0)' });
+  (function() {
+    try {
+    var TAB_KEY = 'bz_tabs_v1';
+    var preTab = localStorage.getItem(TAB_KEY);
+    var preHtml = document.getElementById('output').innerHTML;
+    function xingyaoHidden() {
+      var tr = document.querySelector('#output tr[data-row-type~="xingyao"]');
+      return tr ? (tr.style.display === 'none' ? 'Y' : 'N') : 'noRow';
+    }
+    try { localStorage.removeItem(TAB_KEY); } catch (eT0) {}
+    while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
+    var archA = { name: '测试甲判重', gender: '男', year: 1980, month: 1, day: 1, hour: 8, min: 0, calendarType: 'solar', useSolar: false };
+    BZ_TABS.openFromArchive(archA);
+    BZ_TABS.openFromArchive({ name: '测试乙判重', gender: '女', year: 1992, month: 6, day: 15, hour: 14, min: 30, calendarType: 'solar', useSolar: false });
+    var c2 = BZ_TABS.info().count;
+    BZ_TABS.openFromArchive(archA);
+    tests.push(eq('TF01 同盘重复打开不新增标签', BZ_TABS.info().count, c2));
+    var info2 = BZ_TABS.info();
+    tests.push(eq('TF02 重复打开聚焦已有标签', info2.titles[info2.active], info2.titles[0]));
+    BZ_TABS.activate(0);
+    window.RENDER.setRowVisible('xingyao', false);
+    BZ_TABS.activate(1);
+    tests.push(eq('TF03 简分全局：切标签后星曜行仍隐藏', xingyaoHidden(), 'Y'));
+    BZ_TABS.activate(0);
+    tests.push(eq('TF04 简分全局：切回甲重排后仍隐藏', xingyaoHidden(), 'Y'));
+    // LEVEL 行出厂默认全不勾，且本段之前的断言段不动它——还原必须回到 false，
+    // 否则后续 SIM 段的「简分：少/初始全不勾」与 TP 跳顶几何全被污染
+    window.RENDER.setRowVisible('xingyao', false);
+    window.RENDER.setChartSecVisible('gongwei', false);
+    BZ_TABS.activate(1);
+    tests.push(eq('TF05 宫位区关闭跨标签生效', document.getElementById('output').classList.contains('sec-gongwei-off') ? 'Y' : 'N', 'Y'));
+    window.RENDER.setChartSecVisible('gongwei', true);
+    BZ_TABS.activate(0);
+    var c3 = BZ_TABS.info().count;
+    BZ_TABS.paipanClick();
+    tests.push(eq('TF06 同参数排盘原地排不新增标签', BZ_TABS.info().count, c3));
+    ARCHIVE.setFormData({ name: '测试丙判重', gender: '男', year: 2001, month: 3, day: 3, hour: 6, min: 0, calendarType: 'solar', useSolar: false });
+    BZ_TABS.paipanClick();
+    var info3 = BZ_TABS.info();
+    tests.push(eq('TF07 改参数排盘开新标签', info3.count, c3 + 1));
+    tests.push(eq('TF08 新标签表单为丙盘', document.getElementById('inName').value, '测试丙判重'));
+    while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
+    if (preTab === null) localStorage.removeItem(TAB_KEY); else localStorage.setItem(TAB_KEY, preTab);
+    document.getElementById('output').innerHTML = preHtml;
+    } catch (eTf) {
+      tests.push(eq('TF00 测试异常', false, String(eTf)));
+    }
+  })();
+
   // ===== 藏录·顺畅唤出(v0.130.6) =====
   tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });
   (function() {
@@ -4126,13 +4195,24 @@ function captureScreenshot() {
                 mv(10);
                 setTimeout(function() {
                   try {
-                    tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
-                    filler.remove();
-                    window.scrollTo(0, preScroll);
-                    window.bzCangLu(preHide);
-                    document.body.classList.remove('bz-input-peek');
-                    if (preKey === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, preKey);
-                  } catch (eT7) { tests.push(eq('TP07b 清场异常', false, String(eT7))); }
+                    // 同步流中后续段可能搅动 scroll，导致首轮跳顶判定失效；
+                    // 此刻首轮 clTryPeek 已把 peek 置 on——先离场收起(armed=false)，
+                    // 再纯离开置 armed=true，最后回热区重启 150ms 停留
+                    window.scrollTo(0, 600);
+                    mv(700);
+                    mv(500);
+                    mv(10);
+                    setTimeout(function() {
+                      try {
+                        tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
+                        filler.remove();
+                        window.scrollTo(0, preScroll);
+                        window.bzCangLu(preHide);
+                        document.body.classList.remove('bz-input-peek');
+                        if (preKey === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, preKey);
+                      } catch (eT7) { tests.push(eq('TP07b 清场异常', false, String(eT7))); }
+                    }, 180);
+                  } catch (eT7a) { tests.push(eq('TP07a 异常', false, String(eT7a))); }
                 }, 220);
               } catch (eT6) { tests.push(eq('TP06b 异常', false, String(eT6))); }
             }, 220);
@@ -9638,11 +9718,11 @@ function captureScreenshot() {
       tests.push(eq('标签:TB24 切回多选态随快照恢复', RENDER.multiDLState().on === true && RENDER.multiDLState().lns.join(',') === '1995', true));
       TB.paipanClick();
       tInfo = TB.info();
-      tests.push(eq('标签:TB25 同盘排新标签多选保持', tInfo.count === cntTB + 1 && tInfo.active === cntTB && RENDER.multiDLState().on === true, true));
+      tests.push(eq('标签:TB25 同参数排盘原地重排多选保持(v0.131.0判重)', tInfo.count === cntTB && tInfo.active === curTB && RENDER.multiDLState().on === true, true));
       setFormData({ name: '测试丙', gender: '男', year: 1988, month: 4, day: 6, hour: 9, min: 15, calendarType: 'solar', useSolar: false });
       TB.paipanClick();
       tInfo = TB.info();
-      tests.push(eq('标签:TB26 换人排盘多选清空', tInfo.count === cntTB + 2 && tInfo.active === cntTB + 1 && RENDER.multiDLState().on === false && RENDER.multiDLState().lns.length === 0, true));
+      tests.push(eq('标签:TB26 换人排盘开新标签且多选清空', tInfo.count === cntTB + 1 && tInfo.active === cntTB && RENDER.multiDLState().on === false && RENDER.multiDLState().lns.length === 0, true));
       RENDER.setMultiDLState(savedMdlTB);
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
