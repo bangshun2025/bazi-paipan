@@ -882,6 +882,7 @@ function renderChart(data, twin, targetId, opts) {
   twin = twin || 1;
   targetId = targetId || 'output';
   opts = opts || {};
+  if (targetId === 'output') _mdlResetIfChartChanged(data); // v0.130.0 换盘重置多选态（仅主盘，对比卡不重置）
   const { name, gender, y, m, d, h, mi, nian, yue, ri, shi, tai, taiNian, ming, shen, shengXiao, daYun, qiYun, renYuan } = data;
   const riGan = ri.gan, riZhi = ri.zhi;
 
@@ -1198,6 +1199,10 @@ function renderChart(data, twin, targetId, opts) {
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
   const layoutH = _layoutH && !_multiDL.on && !opts.luckBelow; // v0.129.0 横排：多选/已下移态不叠加
+  // v0.130.0 横排双表列宽对齐：auto 布局下两张表各自分配列宽（三垣表 117/102/117/117 vs 四柱表 114×4），
+  // 前五列永远对不齐；改 table-layout:fixed + 同一组 colgroup 固定宽（盘式 47 + 四柱 112×4）
+  const H_CG5 = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
+  const H_CG7 = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>';
   const syTableRows = layoutH
     ? syRows.map(function(r) { return r.replace(/<td class="sep"><\/td><td class="col-ln"><\/td><\/tr>$/, '</tr>'); })
     : null;
@@ -1237,7 +1242,7 @@ function renderChart(data, twin, targetId, opts) {
     <div class="${bodyCls}">
       <div class="main-col">
         <div class="chart-wrap">
-        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
+        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${H_CG5}${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${H_CG7}${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
@@ -4636,6 +4641,29 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
 // 状态：on 开关；dys 已勾大运索引（≤2，点击序，超出挤掉最早）；lns 已勾流年年份（升序，只能属于已勾大运）。
 // 主表插列由 applyMultiDL 在 renderChart 尾部做 DOM 注入：早大运=主段时柱右 col-dy，晚大运=三垣段身宫右 col-dy2（复用占位列），流年按归属跟各自大运（col-ln 复用+右扩）；显示序按起始年升序与点击序解耦。取消/挤出大运时其底下的流年联动清除（_mdlPruneLns）。
 var _multiDL = { on: false, dys: [], lns: [], lms: [], lds: [] };
+// v0.130.0 主盘指纹：多选是模块级全局态，档案/标签页换盘不经过 toggleMultiDL，旧盘勾选会
+// 泄漏到新盘（B 盘渲染 A 盘流年列+标亮）。主盘 renderChart 时指纹变了就整体重置。
+var _mdlFp = null;
+
+function syncMultiDLFp(data) {
+  // 调用方两种身形都接：pd 用短字段（y/m/d/h/mi），form/档案用长字段（year/month/day/hour/min）
+  if (!data) { _mdlFp = null; return; }
+  var y = data.y !== undefined ? data.y : data.year,
+      m = data.m !== undefined ? data.m : data.month,
+      d = data.d !== undefined ? data.d : data.day,
+      h = data.h !== undefined ? data.h : data.hour,
+      mi = data.mi !== undefined ? data.mi : data.min;
+  _mdlFp = [data.name, data.gender, y, m, d, h, mi].join('|');
+}
+
+function _mdlResetIfChartChanged(data) {
+  var mfp = [data && data.name, data && data.gender, data && data.y, data && data.m, data && data.d, data && data.h, data && data.mi].join('|');
+  if (_mdlFp === mfp) return;
+  _mdlFp = mfp;
+  if (!_multiDL.on && !_multiDL.dys.length && !_multiDL.lns.length && !_multiDL.lms.length && !_multiDL.lds.length) return;
+  _multiDL.on = false; _multiDL.dys = []; _multiDL.lns = []; _multiDL.lms = []; _multiDL.lds = [];
+  syncMultiDLBtn();
+}
 
 function toggleMultiDL() {
   _multiDL.on = !_multiDL.on;
@@ -4791,10 +4819,18 @@ function multiDLPickLd(container, y, m, d) {
 }
 
 // ============ v0.121.0 多选流年菜单：移除（二次确认）/ 记录（汇总到「流年记录」维度） ============
+// v0.130.0 点外关闭走 document 捕获阶段：流年格 click 有 stopPropagation，冒泡监听收不到，
+// 菜单会残留；捕获先于目标处理器触发，菜单外任何点击都能关。菜单内点击（确认移除/取消）不关。
+// 同步注册即可：click 开菜单时事件捕获期已过 document，本事件不会触发新挂的捕获监听。
+function lnMenuDocCapture(ev) {
+  var m = document.getElementById('bzLnMenu');
+  if (m && !m.contains(ev.target)) closeLnPickMenu();
+}
+
 function closeLnPickMenu() {
   var m = document.getElementById('bzLnMenu');
   if (m) m.remove();
-  document.removeEventListener('click', closeLnPickMenu);
+  document.removeEventListener('click', lnMenuDocCapture, true);
 }
 
 // 移除已勾流年（菜单「确认移除」后调用；流月流日级联剪）
@@ -4848,7 +4884,7 @@ function showLnPickMenu(container, di, yr, anchor, withRemove) {
   var y = r ? r.bottom + 6 : 80;
   m.style.left = Math.max(8, Math.min(x, window.innerWidth - m.offsetWidth - 12)) + 'px';
   m.style.top = Math.max(8, Math.min(y, window.innerHeight - m.offsetHeight - 12)) + 'px';
-  setTimeout(function() { document.addEventListener('click', closeLnPickMenu, { once: true }); }, 0);
+  document.addEventListener('click', lnMenuDocCapture, true);
 }
 
 function closeLnNoteModal() {
@@ -6881,6 +6917,8 @@ function cmpSetState(entries) {
     toggleMultiDL: toggleMultiDL,
     multiDLState: multiDLState,
     setMultiDLState: setMultiDLState,
+    syncMultiDLBtn: syncMultiDLBtn,
+    syncMultiDLFp: syncMultiDLFp,
     multiDLPickDy: multiDLPickDy,
     multiDLPickLn: multiDLPickLn,
     multiDLPickLm: multiDLPickLm,

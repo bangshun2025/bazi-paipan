@@ -1559,12 +1559,23 @@ function captureScreenshot() {
     if (!t.html && t.form) {
       // 重启恢复的标签只有 form 没有快照（persist 不存 html）：现场重排，不再显示空白提示
       ARCHIVE.setFormData(t.form);
+      if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
+        RENDER.setMultiDLState(t.mdl || { on: false });
+        if (typeof RENDER.syncMultiDLFp === 'function') RENDER.syncMultiDLFp(t.form);
+        if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
+      }
       el('output').innerHTML = '';
       RENDER.doPaipan();
       snapshot();
     } else {
       el('output').innerHTML = t.html || blankHtml();
       if (t.form) ARCHIVE.setFormData(t.form);
+      // v0.130.0 快照重建 DOM 不走 renderChart，多选全局态按标签回填，防跨标签泄漏
+      if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
+        RENDER.setMultiDLState(t.mdl || { on: false });
+        if (typeof RENDER.syncMultiDLFp === 'function') RENDER.syncMultiDLFp(t.form);
+        if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
+      }
       // 快照恢复整棵重建 DOM，grip 事件随 innerHTML 丢失，必须补绑（v0.119.5「拖动线失效」根因）
       if (t.html && window.RENDER && RENDER.bindSplit) RENDER.bindSplit(el('output'));
     }
@@ -1582,6 +1593,7 @@ function captureScreenshot() {
   function activate(i) {
     if (!tabs[i]) return;
     snapshot();
+    snapshotHtml();
     active = i;
     showTab(i);
     renderBar();
@@ -1612,6 +1624,8 @@ function captureScreenshot() {
     if (active < 0 || !tabs[active]) return;
     if (tabs[active].kind === 'compare') return;
     tabs[active].html = hasChart() ? el('output').innerHTML : null;
+    // v0.130.0 多选是模块级全局态：标签快照连带保存/恢复，防止跨标签泄漏
+    if (window.RENDER && typeof RENDER.multiDLState === 'function') tabs[active].mdl = RENDER.multiDLState();
   }
 
   // 对比页 ↔ 标签联动：开对比时补一个常驻「盘面对比」标签，关对比时切回普通标签。
@@ -1998,10 +2012,12 @@ function captureScreenshot() {
 
   function eq(label, actual, expected) {
     const ok = actual === expected;
+    if (!ok) (window.__FAILS__ = window.__FAILS__ || []).push(label + (expected !== undefined ? ' — 期望 "' + expected + '", 实际 "' + actual + '"' : ''));
     return { label, ok, detail: ok ? '=' + expected : '期望 "' + expected + '", 实际 "' + actual + '"' };
   }
 
   function fail(label, detail) {
+    (window.__FAILS__ = window.__FAILS__ || []).push(label + ' — ' + detail);
     return { label, ok: false, detail: detail };
   }
 
@@ -6369,6 +6385,128 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.130.0 MN: 流年菜单 document 捕获关闭（菜单外点击必关，含 stopPropagation 格；菜单内点击不关） =====
+  (function() {
+    tests.push({ section:'流年菜单捕获关闭(v0.130.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.showLnPickMenu !== 'function' || typeof R.closeLnPickMenu !== 'function' || typeof R.multiDLState !== 'function') {
+      tests.push(fail('MN 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdM = paipan('菜单捕获测试', '男', 1982, 10, 18, 5, 1);
+    var tstM = document.createElement('div');
+    tstM.id = 'tst-mn';
+    document.body.appendChild(tstM);
+    var savedMdlM = R.multiDLState();
+    try {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      tstM._paipanData = pdM;
+      R.renderChart(pdM, undefined, 'tst-mn');
+      var lisM = [].slice.call(tstM.querySelectorAll('.liu-row .li')).filter(function(el) { return parseInt(el.dataset.di) >= 0; });
+      R.closeLnPickMenu();
+      lisM[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      tests.push(eq('MN00: 右键开菜单', !!document.getElementById('bzLnMenu'), true));
+      lisM[2].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MN01: 点其他流年格(stopPropagation)菜单必关', !document.getElementById('bzLnMenu'), true));
+      lisM[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      var mM = document.getElementById('bzLnMenu');
+      if (mM) mM.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MN02: 点菜单本体内不关', !!document.getElementById('bzLnMenu'), true));
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MN03: 点 body 菜单必关', !document.getElementById('bzLnMenu'), true));
+      R.setMultiDLState({ on: true, dys: [0], lns: [pdM.daYun[0].startYear], lms: [], lds: [] });
+      var yrM = R.multiDLState().lns[0];
+      R.showLnPickMenu(tstM, 0, yrM, lisM[0], true);
+      var mbM = document.getElementById('bzLnMenu') ? [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).map(function(b) { return b.textContent; }) : [];
+      tests.push(eq('MN04: 已勾流年菜单带移除记录', mbM.length === 2 && mbM[0].indexOf('移除') === 0 && mbM[1].indexOf('记录') === 0, true));
+      var savedPpM = window.APP && APP.doPaipan ? APP.doPaipan : null;
+      if (window.APP) APP.doPaipan = function() {};
+      try {
+        [].find.call(document.getElementById('bzLnMenu').querySelectorAll('button'), function(b) { return b.textContent.indexOf('移除') === 0; }).click();
+        var m2M = document.getElementById('bzLnMenu');
+        var bsM = m2M ? [].slice.call(m2M.querySelectorAll('button')).map(function(b) { return b.textContent; }) : [];
+        tests.push(eq('MN05: 点移除菜单不关且换确认UI', !!m2M && bsM.join('|').indexOf('确认移除') >= 0 && bsM.join('|').indexOf('取消') >= 0, true));
+        [].find.call(m2M.querySelectorAll('button'), function(b) { return b.textContent.indexOf('取消') >= 0; }).click();
+        tests.push(eq('MN06: 取消关菜单且流年仍勾', !document.getElementById('bzLnMenu') && R.multiDLState().lns.indexOf(yrM) >= 0, true));
+        R.showLnPickMenu(tstM, 0, yrM, lisM[0], true);
+        [].find.call(document.getElementById('bzLnMenu').querySelectorAll('button'), function(b) { return b.textContent.indexOf('移除') === 0; }).click();
+        [].find.call(document.getElementById('bzLnMenu').querySelectorAll('button'), function(b) { return b.textContent.indexOf('确认移除') === 0; }).click();
+        tests.push(eq('MN07: 确认移除后流年清出多选', R.multiDLState().lns.indexOf(yrM) < 0, true));
+      } finally {
+        if (window.APP && savedPpM) APP.doPaipan = savedPpM;
+      }
+    } finally {
+      R.closeLnPickMenu();
+      R.setMultiDLState(savedMdlM);
+      if (tstM.parentNode) tstM.parentNode.removeChild(tstM);
+      tests.push(eq('MN 现场还原: 容器与菜单已清理', !document.getElementById('tst-mn') && !document.getElementById('bzLnMenu'), true));
+    }
+  })();
+
+  // ===== v0.130.0 HA: 横排双表列宽对齐（sy 表与四柱表前5列同宽同位，colgroup 定宽） =====
+  (function() {
+    tests.push({ section:'横排双表列宽对齐(v0.130.0)' });
+    var R = window.RENDER;
+    var outH = document.getElementById('output');
+    if (!R || typeof R.toggleLayoutMode !== 'function' || !outH) {
+      tests.push(fail('HA 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedLayH = localStorage.getItem('bz_layout_h');
+    try {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      R.toggleLayoutMode();
+      var syT = outH.querySelector('table.sy-table');
+      var ppT = outH.querySelector('table.pillar-table');
+      tests.push(eq('HA00: 横排双表在位', !!(syT && ppT), true));
+      var alignedH = false;
+      if (syT && ppT) {
+        var sh = syT.querySelector('tr.hd'), ph = ppT.querySelector('tr.hd');
+        alignedH = !!(sh && ph);
+        for (var i = 0; alignedH && i < 5; i++) {
+          var ra = sh.children[i].getBoundingClientRect(), rb = ph.children[i].getBoundingClientRect();
+          if (Math.abs(ra.x - rb.x) >= 1 || Math.abs(ra.width - rb.width) >= 1) alignedH = false;
+        }
+      }
+      tests.push(eq('HA01: 前5列 x/width 对齐(±1px)', alignedH, true));
+      tests.push(eq('HA02: 双表 fixed 布局', syT && ppT && getComputedStyle(syT).tableLayout === 'fixed' && getComputedStyle(ppT).tableLayout === 'fixed', true));
+      tests.push(eq('HA03: colgroup 列数 5+7', !!syT && !!ppT && syT.querySelectorAll('colgroup col').length === 5 && ppT.querySelectorAll('colgroup col').length === 7, true));
+    } finally {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      if (savedLayH === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH);
+    }
+  })();
+
+  // ===== v0.130.0 MR: 主盘换人多选自动清空（防跨盘泄漏），快照回填接口在位 =====
+  (function() {
+    tests.push({ section:'换盘多选重置(v0.130.0)' });
+    var R = window.RENDER;
+    var outR = document.getElementById('output');
+    if (!R || typeof R.renderChart !== 'function' || typeof R.syncMultiDLFp !== 'function' || !outR) {
+      tests.push(fail('MR 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedMdlR = R.multiDLState();
+    try {
+      var pdA = paipan('测试甲', '男', 1992, 8, 15, 14, 30);
+      R.renderChart(pdA, undefined, 'output');
+      R.setMultiDLState({ on: true, dys: [0], lns: [pdA.daYun[0].startYear], lms: [], lds: [] });
+      R.syncMultiDLFp(pdA);
+      var pdB = paipan('测试乙', '男', 1975, 6, 15, 14, 30);
+      R.renderChart(pdB, undefined, 'output');
+      var stR = R.multiDLState();
+      tests.push(eq('MR01: 换人多选清空', stR.on === false && stR.dys.length === 0 && stR.lns.length === 0, true));
+      var hdR = outR.querySelector('table.chart tr.hd');
+      tests.push(eq('MR02: B盘运流区无外来列', hdR ? hdR.children.length : -1, 7));
+      tests.push(eq('MR03: 无跨盘标亮', outR.querySelectorAll('.msel').length, 0));
+      var btnR = document.getElementById('btnMultiDL');
+      tests.push(eq('MR04: 多选按钮态复位', btnR ? btnR.classList.contains('active') : null, false));
+      tests.push(eq('MR05: 快照回填接口在位', typeof R.setMultiDLState === 'function' && typeof R.syncMultiDLFp === 'function' && typeof R.syncMultiDLBtn === 'function', true));
+    } finally {
+      R.setMultiDLState(savedMdlR);
+    }
+  })();
+
   // ===== v0.122.0 多选卡片流年列点击弹「移除/记录」菜单（CL：与运流区流年格同一菜单） =====
   (function() {
     tests.push({ section:'多选卡片列弹层(v0.122.0)' });
@@ -9251,6 +9389,24 @@ function captureScreenshot() {
         TB.close(lastIdx);
         return (out1.indexOf('输入出生时间') < 0 && out1.length > 0) ? true : 'diag3 len=' + out1.length + ' name=' + okName + ' form=' + JSON.stringify(ARCHIVE.getFormData()).slice(0, 120);
       })(), true));
+      // v0.130.1 TB23-TB26: 多选态随标签快照保存/回填（activate 也落快照），换人排盘清空（防跨标签泄漏）
+      // 索引相对化：块首 active 位置不确定（TB01-TB22 流水所致），硬编码会在长流水里翻车
+      var savedMdlTB = RENDER.multiDLState();
+      var curTB = TB.info().active;
+      var cntTB = TB.info().count;
+      RENDER.setMultiDLState({ on: true, dys: [0], lns: [1995], lms: [], lds: [] });
+      TB.activate(curTB === 0 ? 1 : 0);
+      tests.push(eq('标签:TB23 切走按目标标签快照回填(多选关)', RENDER.multiDLState().on, false));
+      TB.activate(curTB);
+      tests.push(eq('标签:TB24 切回多选态随快照恢复', RENDER.multiDLState().on === true && RENDER.multiDLState().lns.join(',') === '1995', true));
+      TB.paipanClick();
+      tInfo = TB.info();
+      tests.push(eq('标签:TB25 同盘排新标签多选保持', tInfo.count === cntTB + 1 && tInfo.active === cntTB && RENDER.multiDLState().on === true, true));
+      setFormData({ name: '测试丙', gender: '男', year: 1988, month: 4, day: 6, hour: 9, min: 15, calendarType: 'solar', useSolar: false });
+      TB.paipanClick();
+      tInfo = TB.info();
+      tests.push(eq('标签:TB26 换人排盘多选清空', tInfo.count === cntTB + 2 && tInfo.active === cntTB + 1 && RENDER.multiDLState().on === false && RENDER.multiDLState().lns.length === 0, true));
+      RENDER.setMultiDLState(savedMdlTB);
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
       var tdOrder0 = '';
@@ -9707,6 +9863,7 @@ function captureScreenshot() {
 // auth.js/records.js 在 main 段之后加载，测试区同步渲染时其逻辑尚不可用；
 // 各模块加载完成后经 __testAppend 追加断言并重算统一统计（不重排既有断言）。
 window.__testAppend = function(t) {
+  if (!t.ok) (window.__FAILS__ = window.__FAILS__ || []).push(t.label + (t.detail ? ' — ' + t.detail : ''));
   var results = document.getElementById('test-results');
   var summary = document.getElementById('test-summary');
   if (!results || !summary) return;
