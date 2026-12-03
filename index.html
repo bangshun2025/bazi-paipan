@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.129.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.129.1 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -17433,6 +17433,7 @@ function bindEvents(data, container) {
 
   // 流年点击
   container.querySelectorAll('.liu-row .li').forEach(li => {
+    li.title = '点击切换流年 · 右键记录该年';
     li.addEventListener('click', e => {
       e.stopPropagation();
       const di = parseInt(li.dataset.di);
@@ -17465,8 +17466,26 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
-      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单；v0.125.0 对比卡不弹）
-      if (isMainOut && yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
+      // v0.129.1 左键纯切换不弹框（v0.123.0 每点必弹记录菜单遮挡下方内容，换流年不便）；记录入口改右键
+    });
+    li.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      var cardEl3 = li.closest('.bz-twin-card');
+      if (!cardEl3) {
+        var luckScope3 = li.closest('.bz-card-luck');
+        if (luckScope3) {
+          var cardIdx3 = parseInt(luckScope3.dataset.cardIndex);
+          if (!isNaN(cardIdx3)) {
+            var allCards3 = container.querySelectorAll('.bz-twin-card');
+            cardEl3 = allCards3[cardIdx3];
+          }
+        }
+      }
+      var cdR = (cardEl3 && cardEl3._cardData) ? cardEl3._cardData : (container._paipanData || data);
+      var diC = parseInt(li.dataset.di);
+      var liC = parseInt(li.dataset.li);
+      var yR = liunianYearOf(cdR, diC, liC);
+      if (isMainOut && yR !== null && yR !== undefined) showLnPickMenu(container, diC, yR, li, false);
     });
   });
 
@@ -29062,6 +29081,39 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.129.1 流年左键纯切换不弹框、右键弹记录菜单（LP） =====
+  (function() {
+    tests.push({ section:'流年点击交互(v0.129.1)' });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof R.closeLnPickMenu !== 'function' || typeof R.multiDLState !== 'function') {
+      tests.push(fail('LP 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdP = paipan('流年点击测试', '男', 1982, 10, 18, 5, 1);
+    var tstP = document.createElement('div');
+    tstP.id = 'tst-lp';
+    document.body.appendChild(tstP);
+    var savedMdlP = R.multiDLState();
+    try {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      tstP._paipanData = pdP;
+      R.renderChart(pdP, undefined, 'tst-lp');
+      var liP = [].slice.call(tstP.querySelectorAll('.liu-row .li')).filter(function(el) { return parseInt(el.dataset.di) >= 0; })[0];
+      tests.push(eq('LP00: 取到普通流年格', !!liP, true));
+      liP.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('LP01: 左键点流年不弹菜单', !document.getElementById('bzLnMenu'), true));
+      tests.push(eq('LP02: 悬停提示含右键', liP.title.indexOf('右键') >= 0, true));
+      liP.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      var mP = document.getElementById('bzLnMenu');
+      var btnP = mP ? [].slice.call(mP.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
+      tests.push(eq('LP03: 右键弹记录菜单(无移除)', !!mP && btnP.indexOf('记录') >= 0 && btnP.indexOf('移除') < 0, true));
+    } finally {
+      R.closeLnPickMenu();
+      R.setMultiDLState(savedMdlP);
+      if (tstP.parentNode) tstP.parentNode.removeChild(tstP);
+    }
+  })();
+
   // ===== v0.122.0 多选卡片流年列点击弹「移除/记录」菜单（CL：与运流区流年格同一菜单） =====
   (function() {
     tests.push({ section:'多选卡片列弹层(v0.122.0)' });
@@ -29147,10 +29199,11 @@ function captureScreenshot() {
       tests.push(eq('MS06: 关多选标亮全清(=0)', tstM.querySelectorAll('.msel').length, 0));
       var liN = tstM.querySelector('.liu-row .li[data-di="1"]');
       liN.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MS07: 普通模式点流年不弹菜单', !document.getElementById('bzLnMenu'), true));
+      liN.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       var menu = document.getElementById('bzLnMenu');
-      tests.push(eq('MS07: 普通模式点流年弹菜单', !!menu, true));
       var btnTxt = menu ? [].slice.call(menu.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
-      tests.push(eq('MS08: 菜单含记录且无移除', btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
+      tests.push(eq('MS08: 右键菜单含记录且无移除', !!menu && btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
       var bNote = [].slice.call(menu.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('记录') === 0; })[0];
       bNote.click();
       tests.push(eq('MS09: 点记录开记录弹窗', !!document.getElementById('bzLnNoteOverlay'), true));

@@ -4290,6 +4290,7 @@ function bindEvents(data, container) {
 
   // 流年点击
   container.querySelectorAll('.liu-row .li').forEach(li => {
+    li.title = '点击切换流年 · 右键记录该年';
     li.addEventListener('click', e => {
       e.stopPropagation();
       const di = parseInt(li.dataset.di);
@@ -4322,8 +4323,26 @@ function bindEvents(data, container) {
       var cdB = (cardEl2 && cardEl2._cardData) ? cardEl2._cardData : (container._paipanData || data);
       var yB = liunianYearOf(cdB, di, liIdx);
       if (yB !== null && yB !== undefined) refreshJieqi(container, yB);
-      // v0.123.0 普通模式点流年也弹「记录」菜单（无移除项；多选模式由 multiDLPickLn 弹含移除菜单；v0.125.0 对比卡不弹）
-      if (isMainOut && yB !== null && yB !== undefined) showLnPickMenu(container, di, yB, li, false);
+      // v0.129.1 左键纯切换不弹框（v0.123.0 每点必弹记录菜单遮挡下方内容，换流年不便）；记录入口改右键
+    });
+    li.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      var cardEl3 = li.closest('.bz-twin-card');
+      if (!cardEl3) {
+        var luckScope3 = li.closest('.bz-card-luck');
+        if (luckScope3) {
+          var cardIdx3 = parseInt(luckScope3.dataset.cardIndex);
+          if (!isNaN(cardIdx3)) {
+            var allCards3 = container.querySelectorAll('.bz-twin-card');
+            cardEl3 = allCards3[cardIdx3];
+          }
+        }
+      }
+      var cdR = (cardEl3 && cardEl3._cardData) ? cardEl3._cardData : (container._paipanData || data);
+      var diC = parseInt(li.dataset.di);
+      var liC = parseInt(li.dataset.li);
+      var yR = liunianYearOf(cdR, diC, liC);
+      if (isMainOut && yR !== null && yR !== undefined) showLnPickMenu(container, diC, yR, li, false);
     });
   });
 

@@ -6336,6 +6336,39 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.129.1 流年左键纯切换不弹框、右键弹记录菜单（LP） =====
+  (function() {
+    tests.push({ section:'流年点击交互(v0.129.1)' });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof R.closeLnPickMenu !== 'function' || typeof R.multiDLState !== 'function') {
+      tests.push(fail('LP 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var pdP = paipan('流年点击测试', '男', 1982, 10, 18, 5, 1);
+    var tstP = document.createElement('div');
+    tstP.id = 'tst-lp';
+    document.body.appendChild(tstP);
+    var savedMdlP = R.multiDLState();
+    try {
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      tstP._paipanData = pdP;
+      R.renderChart(pdP, undefined, 'tst-lp');
+      var liP = [].slice.call(tstP.querySelectorAll('.liu-row .li')).filter(function(el) { return parseInt(el.dataset.di) >= 0; })[0];
+      tests.push(eq('LP00: 取到普通流年格', !!liP, true));
+      liP.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('LP01: 左键点流年不弹菜单', !document.getElementById('bzLnMenu'), true));
+      tests.push(eq('LP02: 悬停提示含右键', liP.title.indexOf('右键') >= 0, true));
+      liP.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      var mP = document.getElementById('bzLnMenu');
+      var btnP = mP ? [].slice.call(mP.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
+      tests.push(eq('LP03: 右键弹记录菜单(无移除)', !!mP && btnP.indexOf('记录') >= 0 && btnP.indexOf('移除') < 0, true));
+    } finally {
+      R.closeLnPickMenu();
+      R.setMultiDLState(savedMdlP);
+      if (tstP.parentNode) tstP.parentNode.removeChild(tstP);
+    }
+  })();
+
   // ===== v0.122.0 多选卡片流年列点击弹「移除/记录」菜单（CL：与运流区流年格同一菜单） =====
   (function() {
     tests.push({ section:'多选卡片列弹层(v0.122.0)' });
@@ -6421,10 +6454,11 @@ function captureScreenshot() {
       tests.push(eq('MS06: 关多选标亮全清(=0)', tstM.querySelectorAll('.msel').length, 0));
       var liN = tstM.querySelector('.liu-row .li[data-di="1"]');
       liN.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      tests.push(eq('MS07: 普通模式点流年不弹菜单', !document.getElementById('bzLnMenu'), true));
+      liN.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       var menu = document.getElementById('bzLnMenu');
-      tests.push(eq('MS07: 普通模式点流年弹菜单', !!menu, true));
       var btnTxt = menu ? [].slice.call(menu.querySelectorAll('button')).map(function(b) { return b.textContent; }).join('|') : '';
-      tests.push(eq('MS08: 菜单含记录且无移除', btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
+      tests.push(eq('MS08: 右键菜单含记录且无移除', !!menu && btnTxt.indexOf('记录') >= 0 && btnTxt.indexOf('移除') < 0, true));
       var bNote = [].slice.call(menu.querySelectorAll('button')).filter(function(b) { return b.textContent.indexOf('记录') === 0; })[0];
       bNote.click();
       tests.push(eq('MS09: 点记录开记录弹窗', !!document.getElementById('bzLnNoteOverlay'), true));
