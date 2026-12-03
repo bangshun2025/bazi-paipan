@@ -4339,7 +4339,8 @@ function bindEvents(data, container) {
       const di = parseInt(li.dataset.di);
       const liIdx = parseInt(li.dataset.li);
       // v0.57.0 多选岁运：单人盘勾选流年（运前流年不参与）；v0.125.0 对比卡不参与
-      if (isMainOut && _multiDL.on) { multiDLPickLn(container, di, liIdx, li); return; }
+      // v0.131.1 多选分支未处理（点在未勾大运下）→ 落回单选切换，保证点击必有反馈
+      if (isMainOut && _multiDL.on) { if (multiDLPickLn(container, di, liIdx, li)) return; }
       var cardEl2 = li.closest('.bz-twin-card');
       // 龙凤胎: 流年在 .bz-card-luck 中, 按 data-card-index 找对应卡片
       if (!cardEl2) {
@@ -4794,25 +4795,27 @@ function _mdlFillLnsOfDy(cd, di) {
 
 // 多选模式点流年格（运前流年与未勾选大运底下的流年不参与）
 function multiDLPickLn(container, di, liIdx, clickedEl) {
-  if (di === -1 || _multiDL.dys.indexOf(di) < 0) return;
-  if (clickedEl && clickedEl.closest && (clickedEl.closest('.bz-twin-card') || clickedEl.closest('.bz-card-luck'))) return;
+  // v0.131.1 返回是否被多选分支处理：false 时 handler 落回单选切换（未勾大运的流年也必须有反馈）
+  if (di === -1 || _multiDL.dys.indexOf(di) < 0) return false;
+  if (clickedEl && clickedEl.closest && (clickedEl.closest('.bz-twin-card') || clickedEl.closest('.bz-card-luck'))) return false;
   var yr = liunianYearOf(container._paipanData, di, liIdx);
-  if (yr === null || yr === undefined) return;
+  if (yr === null || yr === undefined) return false;
   var pos = _multiDL.lns.indexOf(yr);
   // v0.121.0 已勾流年：弹「移除 / 记录」菜单（移除需二次确认），不再点击即删
-  if (pos >= 0) { showLnPickMenu(container, di, yr, clickedEl); return; }
+  if (pos >= 0) { showLnPickMenu(container, di, yr, clickedEl); return true; }
   _multiDL.lns.push(yr);
   _multiDL.lns.sort(function(a, b) { return a - b; });
   _multiDL.lms = _multiDL.lms.filter(function(x) { return _multiDL.lns.indexOf(x.y) >= 0; });
   _mdlPruneLds();
   if (window.APP && APP.doPaipan) APP.doPaipan();
-  if (pos < 0) {
+  {
     // 多选模式下点流年后面板联动切年（必须在 doPaipan 之后设，渲染会清 _flowState），否则后续点月全被「未勾流年」约束拒掉
     document.querySelectorAll('.flow-panel').forEach(function(panel) {
       var root = panel._flowRoot;
       if (root) { root._flowState = { year: yr, month: 0, day: null }; refreshFlow(root, panel._flowData); }
     });
   }
+  return true;
 }
 
 // 多选模式勾流月（面板月格）：只能挂已勾流年，取消时联动清其流日；返回是否发生了勾选变更
@@ -6966,6 +6969,7 @@ function cmpSetState(entries) {
     multiDLPickLm: multiDLPickLm,
     multiDLPickLd: multiDLPickLd,
     applyMultiDL: applyMultiDL,
+    refreshMselHi: refreshMselHi,
     renderCmpTrack: renderCmpTrack,
     getCmpTaiji: getCmpTaiji,
     clearAllCmpTaiji: clearAllCmpTaiji,

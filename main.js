@@ -1573,15 +1573,21 @@ function captureScreenshot() {
       // v0.131.0 显示设定（简分/宫位/十神/十干组等）是全局的：恢复一律重排，
       // 快照里烘死的旧行内样式/旧行结构不再回放；多选大运流年现场仍按标签回填
       ARCHIVE.setFormData(t.form);
-      if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
-        RENDER.setMultiDLState(t.mdl || { on: false });
-        if (typeof RENDER.syncMultiDLFp === 'function') RENDER.syncMultiDLFp(t.form);
-        if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
-      }
       el('output').innerHTML = '';
       RENDER.doPaipan();
+      // v0.131.1 多选回填必须在 doPaipan 之后：真太阳时修正盘的 data 指纹（修正后时间）
+      // 与表单指纹必然不等，先回填会被 renderChart 的换盘重置当场洗掉（表现为多选静默失效）
+      if (window.RENDER && typeof RENDER.setMultiDLState === 'function') {
+        RENDER.setMultiDLState(t.mdl || { on: false });
+        if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
+        if (typeof RENDER.applyMultiDL === 'function' && el('output')._paipanData) {
+          RENDER.applyMultiDL(el('output'), el('output')._paipanData);
+        }
+        if (typeof RENDER.refreshMselHi === 'function') RENDER.refreshMselHi(el('output'));
+      }
       // renderChart 不初始化 LEVEL 行显隐（官方口径：简分勾选不持久化、内存全局），
-      // 重排后必须补洗一次，否则 A 标签关掉的行在 B 标签重排后反而显示
+      // 重排后必须补洗一次，否则 A 标签关掉的行在 B 标签重排后反而显示；
+      // 且必须在 applyMultiDL 插列之后（多选列插列先于分级列显隐定位）
       if (window.RENDER && typeof RENDER.applyLevelRows === 'function') RENDER.applyLevelRows();
       snapshot();
     } else {
