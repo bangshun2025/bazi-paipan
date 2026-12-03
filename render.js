@@ -4802,12 +4802,8 @@ function showLnPickMenu(container, di, yr, anchor, withRemove) {
   var bNote = document.createElement('button');
   bNote.textContent = '记录 ' + yr + ' ' + gz + '年';
   bNote.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); openLnNoteModal(cd, di, yr); };
-  var bCancel = document.createElement('button');
-  bCancel.textContent = '取消';
-  bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); };
   if (withRemove !== false) m.appendChild(bRm);
   m.appendChild(bNote);
-  m.appendChild(bCancel);
   document.body.appendChild(m);
   var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
   var x = r ? r.left : 80;
@@ -4835,11 +4831,12 @@ function openLnNoteModal(cd, di, yr) {
   title.textContent = '📝 流年记录 · ' + yr + ' ' + gzYearLabel(yr) + '年';
   title.style.cssText = 'font-size:15px;font-weight:600;color:var(--c-ink,#222);';
   var sub = document.createElement('div');
-  sub.textContent = '归属大运：' + dyStr + ' · 保存后汇总到「分析记录 · 流年记录」，行首自动带大运与流年';
+  sub.textContent = '归属大运：' + dyStr + ' · 保存替换该流年的记录，汇总在「分析记录 · 流年记录」；清空内容保存即删除';
   sub.style.cssText = 'font-size:12px;color:#8a7a60;margin-top:3px;';
   var ta = document.createElement('textarea');
   ta.id = 'bzLnNoteTa';
   ta.placeholder = '这一年发生了什么、做了什么判断、结果如何……';
+  ta.value = lnRecExtract(cd, di, yr);
   ta.style.cssText = 'width:100%;height:150px;margin-top:10px;padding:8px;border:1px solid rgba(0,0,0,.35);border-radius:6px;font-size:14px;line-height:1.6;resize:vertical;box-sizing:border-box;background:transparent;color:var(--c-ink,#222);font-family:inherit;';
   var err = document.createElement('div');
   err.style.cssText = 'font-size:12px;color:#b04a4a;margin-top:6px;min-height:15px;';
@@ -4872,18 +4869,29 @@ function openLnNoteModal(cd, di, yr) {
   ta.focus();
 }
 
+// v0.128.0 取该流年在「流年记录」里的已有正文（去行首大运/流年前缀；历史重复行合并展示）
+function lnRecExtract(cd, di, yr) {
+  var key = recNotesKey('', DIM_LN, cd);
+  if (!key) return '';
+  var prefix = lnRecPrefix(cd, di, yr);
+  return recNoteGet(key).split('\n').filter(function(l) { return l.indexOf(prefix) === 0; })
+    .map(function(l) { return l.slice(prefix.length); }).join('\n');
+}
+
+// v0.128.0 语义改为「替换该流年行」：非空=替换（历史重复行收敛为一行），空=删除该流年记录
 function saveLnNote(cd, di, yr, text) {
   var t = String(text == null ? '' : text).trim();
-  if (!t) return { ok: false, err: '内容为空' };
   var dy = cd && cd.daYun ? cd.daYun[di] : null;
   if (!dy) return { ok: false, err: '大运数据缺失' };
   var en = dimEnsureLn();
   if (!en.ok) return { ok: false, err: en.err || '流年记录维度创建失败' };
   var key = recNotesKey('', DIM_LN, cd);
   if (!key) return { ok: false, err: '取不到命盘记录键' };
-  var prev = recNoteGet(key).replace(/\s+$/, '');
-  var line = lnRecPrefix(cd, di, yr) + t;
-  return recNoteSet(key, prev ? prev + '\n' + line + '\n' : line + '\n') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+  var prefix = lnRecPrefix(cd, di, yr);
+  var rest = recNoteGet(key).split('\n').filter(function(l) { return l && l.indexOf(prefix) !== 0; });
+  if (!t) return recNoteSet(key, rest.length ? rest.join('\n') + '\n' : '') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+  rest.push(prefix + t);
+  return recNoteSet(key, rest.join('\n') + '\n') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
 }
 
 // 保存后刷新所有开着记录区的维度 tabs（不切换当前 tab、不动草稿）

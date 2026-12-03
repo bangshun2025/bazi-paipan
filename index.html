@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.127.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.128.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -17940,12 +17940,8 @@ function showLnPickMenu(container, di, yr, anchor, withRemove) {
   var bNote = document.createElement('button');
   bNote.textContent = '记录 ' + yr + ' ' + gz + '年';
   bNote.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); openLnNoteModal(cd, di, yr); };
-  var bCancel = document.createElement('button');
-  bCancel.textContent = '取消';
-  bCancel.onclick = function(ev) { ev.stopPropagation(); closeLnPickMenu(); };
   if (withRemove !== false) m.appendChild(bRm);
   m.appendChild(bNote);
-  m.appendChild(bCancel);
   document.body.appendChild(m);
   var r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
   var x = r ? r.left : 80;
@@ -17973,11 +17969,12 @@ function openLnNoteModal(cd, di, yr) {
   title.textContent = '📝 流年记录 · ' + yr + ' ' + gzYearLabel(yr) + '年';
   title.style.cssText = 'font-size:15px;font-weight:600;color:var(--c-ink,#222);';
   var sub = document.createElement('div');
-  sub.textContent = '归属大运：' + dyStr + ' · 保存后汇总到「分析记录 · 流年记录」，行首自动带大运与流年';
+  sub.textContent = '归属大运：' + dyStr + ' · 保存替换该流年的记录，汇总在「分析记录 · 流年记录」；清空内容保存即删除';
   sub.style.cssText = 'font-size:12px;color:#8a7a60;margin-top:3px;';
   var ta = document.createElement('textarea');
   ta.id = 'bzLnNoteTa';
   ta.placeholder = '这一年发生了什么、做了什么判断、结果如何……';
+  ta.value = lnRecExtract(cd, di, yr);
   ta.style.cssText = 'width:100%;height:150px;margin-top:10px;padding:8px;border:1px solid rgba(0,0,0,.35);border-radius:6px;font-size:14px;line-height:1.6;resize:vertical;box-sizing:border-box;background:transparent;color:var(--c-ink,#222);font-family:inherit;';
   var err = document.createElement('div');
   err.style.cssText = 'font-size:12px;color:#b04a4a;margin-top:6px;min-height:15px;';
@@ -18010,18 +18007,29 @@ function openLnNoteModal(cd, di, yr) {
   ta.focus();
 }
 
+// v0.128.0 取该流年在「流年记录」里的已有正文（去行首大运/流年前缀；历史重复行合并展示）
+function lnRecExtract(cd, di, yr) {
+  var key = recNotesKey('', DIM_LN, cd);
+  if (!key) return '';
+  var prefix = lnRecPrefix(cd, di, yr);
+  return recNoteGet(key).split('\n').filter(function(l) { return l.indexOf(prefix) === 0; })
+    .map(function(l) { return l.slice(prefix.length); }).join('\n');
+}
+
+// v0.128.0 语义改为「替换该流年行」：非空=替换（历史重复行收敛为一行），空=删除该流年记录
 function saveLnNote(cd, di, yr, text) {
   var t = String(text == null ? '' : text).trim();
-  if (!t) return { ok: false, err: '内容为空' };
   var dy = cd && cd.daYun ? cd.daYun[di] : null;
   if (!dy) return { ok: false, err: '大运数据缺失' };
   var en = dimEnsureLn();
   if (!en.ok) return { ok: false, err: en.err || '流年记录维度创建失败' };
   var key = recNotesKey('', DIM_LN, cd);
   if (!key) return { ok: false, err: '取不到命盘记录键' };
-  var prev = recNoteGet(key).replace(/\s+$/, '');
-  var line = lnRecPrefix(cd, di, yr) + t;
-  return recNoteSet(key, prev ? prev + '\n' + line + '\n' : line + '\n') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+  var prefix = lnRecPrefix(cd, di, yr);
+  var rest = recNoteGet(key).split('\n').filter(function(l) { return l && l.indexOf(prefix) !== 0; });
+  if (!t) return recNoteSet(key, rest.length ? rest.join('\n') + '\n' : '') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
+  rest.push(prefix + t);
+  return recNoteSet(key, rest.join('\n') + '\n') ? { ok: true } : { ok: false, err: '保存失败：浏览器存储空间不足' };
 }
 
 // 保存后刷新所有开着记录区的维度 tabs（不切换当前 tab、不动草稿）
@@ -28927,10 +28935,12 @@ function captureScreenshot() {
       var bSaveL = ovL ? [].slice.call(ovL.querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
       if (bSaveL) bSaveL.click();
       var ovStill = document.getElementById('bzLnNoteOverlay');
-      tests.push(eq('LN13: 空内容拒保存弹窗留存', !!(ovStill && (localStorage.getItem(keyLn) || '') === ''), true));
+      tests.push(eq('LN13: 空保存清记录且关窗', (!ovStill && (localStorage.getItem(keyLn) || '') === ''), true));
+      R.openLnNoteModal(pdL, d0, yrN);
       var taL = document.getElementById('bzLnNoteTa');
       if (taL) taL.value = '这一年的关键决策';
-      if (bSaveL) bSaveL.click();
+      var bSaveL2 = document.getElementById('bzLnNoteOverlay') ? [].slice.call(document.getElementById('bzLnNoteOverlay').querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
+      if (bSaveL2) bSaveL2.click();
       var dy0 = pdL.daYun[d0];
       var gzN = R.gzYearLabel(yrN);
       var expPrefix = dy0.startYear + '-' + (dy0.startYear + 9) + ' ' + dy0.gan + dy0.zhi + '，' + yrN + ' ' + gzN + '年：';
@@ -28957,6 +28967,32 @@ function captureScreenshot() {
         return (y >= pdL.daYun[d1x].startYear && y <= pdL.daYun[d1x].startYear + 9) || (y >= pdL.daYun[d2x].startYear && y <= pdL.daYun[d2x].startYear + 9);
       });
       tests.push(eq('LN19: 挤出大运流年联动清', okPrune, true));
+      var menuT = document.createElement('div');
+      menuT._paipanData = pdL;
+      R.showLnPickMenu(menuT, d0, yrN, null, true);
+      var mb1 = [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).map(function(b) { return b.textContent; });
+      R.closeLnPickMenu();
+      R.showLnPickMenu(menuT, d0, yrN, null, false);
+      var mb2 = [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).map(function(b) { return b.textContent; });
+      R.closeLnPickMenu();
+      tests.push(eq('LN20: 菜单已去取消按钮', mb1.length === 2 && mb2.length === 1 && mb1.join('|').indexOf('取消') < 0 && mb2.join('|').indexOf('取消') < 0, true));
+      R.saveLnNote(pdL, d0, yrN, '预填检查正文');
+      R.openLnNoteModal(pdL, d0, yrN);
+      var taPf = document.getElementById('bzLnNoteTa');
+      tests.push(eq('LN21: 记录窗预填已有内容', !!taPf && taPf.value === '预填检查正文', true));
+      R.closeLnNoteModal();
+      R.saveLnNote(pdL, d0, yrN, '替换后内容');
+      var txtRp = localStorage.getItem(keyLn) || '';
+      tests.push(eq('LN22: 同流年替换收敛一行', txtRp.indexOf(expPrefix + '替换后内容\n') >= 0 && txtRp.split('\n').filter(function(l) { return l.indexOf(expPrefix) === 0; }).length === 1, true));
+      tests.push(eq('LN23: 其它流年行保留', txtRp.indexOf('，' + yrN2 + ' ' + gzN2 + '年：第二条\n') >= 0, true));
+      R.saveLnNote(pdL, d0, yrN, '');
+      var txtDel = localStorage.getItem(keyLn) || '';
+      tests.push(eq('LN24: 空保存删该流年行', txtDel.indexOf(expPrefix) < 0 && txtDel.indexOf('，' + yrN2 + ' ' + gzN2 + '年：第二条\n') >= 0, true));
+      localStorage.setItem(keyLn, expPrefix + '旧一\n' + expPrefix + '旧二\n');
+      R.openLnNoteModal(pdL, d0, yrN);
+      var taDup = document.getElementById('bzLnNoteTa');
+      tests.push(eq('LN25: 历史重复行合并展示', !!taDup && taDup.value === '旧一\n旧二', true));
+      R.closeLnNoteModal();
     } finally {
       R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
       R.closeLnNoteModal();

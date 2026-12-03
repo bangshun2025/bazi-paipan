@@ -1,4 +1,4 @@
-/* 八字排盘 v0.127.0 — main.js */
+/* 八字排盘 v0.128.0 — main.js */
 (function() {
 
   // ===== 别名：来自 constants.js =====
@@ -6235,10 +6235,12 @@ function captureScreenshot() {
       var bSaveL = ovL ? [].slice.call(ovL.querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
       if (bSaveL) bSaveL.click();
       var ovStill = document.getElementById('bzLnNoteOverlay');
-      tests.push(eq('LN13: 空内容拒保存弹窗留存', !!(ovStill && (localStorage.getItem(keyLn) || '') === ''), true));
+      tests.push(eq('LN13: 空保存清记录且关窗', (!ovStill && (localStorage.getItem(keyLn) || '') === ''), true));
+      R.openLnNoteModal(pdL, d0, yrN);
       var taL = document.getElementById('bzLnNoteTa');
       if (taL) taL.value = '这一年的关键决策';
-      if (bSaveL) bSaveL.click();
+      var bSaveL2 = document.getElementById('bzLnNoteOverlay') ? [].slice.call(document.getElementById('bzLnNoteOverlay').querySelectorAll('button')).filter(function(b) { return b.textContent === '保存'; })[0] : null;
+      if (bSaveL2) bSaveL2.click();
       var dy0 = pdL.daYun[d0];
       var gzN = R.gzYearLabel(yrN);
       var expPrefix = dy0.startYear + '-' + (dy0.startYear + 9) + ' ' + dy0.gan + dy0.zhi + '，' + yrN + ' ' + gzN + '年：';
@@ -6265,6 +6267,32 @@ function captureScreenshot() {
         return (y >= pdL.daYun[d1x].startYear && y <= pdL.daYun[d1x].startYear + 9) || (y >= pdL.daYun[d2x].startYear && y <= pdL.daYun[d2x].startYear + 9);
       });
       tests.push(eq('LN19: 挤出大运流年联动清', okPrune, true));
+      var menuT = document.createElement('div');
+      menuT._paipanData = pdL;
+      R.showLnPickMenu(menuT, d0, yrN, null, true);
+      var mb1 = [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).map(function(b) { return b.textContent; });
+      R.closeLnPickMenu();
+      R.showLnPickMenu(menuT, d0, yrN, null, false);
+      var mb2 = [].slice.call(document.getElementById('bzLnMenu').querySelectorAll('button')).map(function(b) { return b.textContent; });
+      R.closeLnPickMenu();
+      tests.push(eq('LN20: 菜单已去取消按钮', mb1.length === 2 && mb2.length === 1 && mb1.join('|').indexOf('取消') < 0 && mb2.join('|').indexOf('取消') < 0, true));
+      R.saveLnNote(pdL, d0, yrN, '预填检查正文');
+      R.openLnNoteModal(pdL, d0, yrN);
+      var taPf = document.getElementById('bzLnNoteTa');
+      tests.push(eq('LN21: 记录窗预填已有内容', !!taPf && taPf.value === '预填检查正文', true));
+      R.closeLnNoteModal();
+      R.saveLnNote(pdL, d0, yrN, '替换后内容');
+      var txtRp = localStorage.getItem(keyLn) || '';
+      tests.push(eq('LN22: 同流年替换收敛一行', txtRp.indexOf(expPrefix + '替换后内容\n') >= 0 && txtRp.split('\n').filter(function(l) { return l.indexOf(expPrefix) === 0; }).length === 1, true));
+      tests.push(eq('LN23: 其它流年行保留', txtRp.indexOf('，' + yrN2 + ' ' + gzN2 + '年：第二条\n') >= 0, true));
+      R.saveLnNote(pdL, d0, yrN, '');
+      var txtDel = localStorage.getItem(keyLn) || '';
+      tests.push(eq('LN24: 空保存删该流年行', txtDel.indexOf(expPrefix) < 0 && txtDel.indexOf('，' + yrN2 + ' ' + gzN2 + '年：第二条\n') >= 0, true));
+      localStorage.setItem(keyLn, expPrefix + '旧一\n' + expPrefix + '旧二\n');
+      R.openLnNoteModal(pdL, d0, yrN);
+      var taDup = document.getElementById('bzLnNoteTa');
+      tests.push(eq('LN25: 历史重复行合并展示', !!taDup && taDup.value === '旧一\n旧二', true));
+      R.closeLnNoteModal();
     } finally {
       R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
       R.closeLnNoteModal();
