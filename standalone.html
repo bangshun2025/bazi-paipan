@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.126.0 | 2026-12-03 -->
+<!-- 八字排盘 ·  从真版 v0.127.0 | 2026-12-03 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -137,7 +137,7 @@
   body.bz-ag-drag, body.bz-ag-drag .bz-ag-drawer { transition:none !important; }
   .page { width:100%; max-width:1680px; min-height:calc(100vh - var(--bz-ag-gap) * 2); background:var(--c-paper); border:1.5px solid var(--c-line); border-radius:2px; padding:14px 16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.08); }
   /* v0.111.0 盘面标签页条（Chrome式三层：浅暖灰条 / 标签 / 激活连纸断线；×命中区仍≤16px） */
-  #bzTabBar { display:none; align-items:flex-end; gap:2px; padding:6px 12px 0; margin:0 -16px; background:rgba(139,126,106,.10); border-bottom:1px solid var(--c-line); }
+  #bzTabBar { position:sticky; top:0; z-index:40; display:none; align-items:flex-end; gap:2px; padding:6px 12px 0; margin:0 -16px; background:#f0ebe1; border-bottom:1px solid var(--c-line); }
   .bz-tab { position:relative; display:inline-flex; align-items:center; gap:7px; flex:0 1 220px; min-width:100px; height:34px; padding:0 10px 0 14px; border-radius:8px 8px 0 0; background:transparent; cursor:grab; font-size:13px; color:var(--c-gray); user-select:none; box-sizing:border-box; margin-bottom:-1px; touch-action:none; transition:transform .12s ease, box-shadow .12s ease, opacity .12s ease; }
   .bz-tab:hover { background:rgba(139,126,106,.14); color:var(--c-ink); }
   .bz-tab.dragging { opacity:.85; transform:scale(1.06) rotate(-1deg); box-shadow:0 3px 14px rgba(44,36,22,.28); background:rgba(139,126,106,.18); color:var(--c-ink); z-index:10; }
@@ -163,7 +163,13 @@
   body.bz-ag-push .page { border-right:0; border-radius:2px 0 0 2px; }
 
   /* ===== 输入表单 ===== */
-  .input-section { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--c-line); }
+  .input-section { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--c-line); transition:max-height .26s cubic-bezier(.2,0,0,1), padding .26s cubic-bezier(.2,0,0,1), margin .26s cubic-bezier(.2,0,0,1), opacity .26s cubic-bezier(.2,0,0,1), border-color .26s; }
+  /* v0.127.0 藏录：录入栏默认收起（body.bz-input-hide），鼠标移到顶部/点把手滑出（bz-input-peek） */
+  body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
+  body.bz-input-hide .input-section { max-height:520px; }
+  #bzInputHandle { display:none; }
+  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:12px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
+  body.bz-input-hide #bzInputHandle:hover { opacity:1; }
   .input-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:relative; }
   .row-spacer { flex:1; min-width:8px; }
   .more-row { margin-top:10px; padding-top:10px; border-top:1px dashed var(--c-line); }
@@ -1343,6 +1349,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   </div>
 <div class="page">
 
+  <div id="bzInputHandle" title="点击显示录入栏">⌄&nbsp;&nbsp;录&nbsp;入</div>
   <!-- ===== 输入表单 ===== -->
   <div class="input-section">
     <div class="input-row main-row">
@@ -1375,6 +1382,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       <button class="btn btn-paipan" onclick="APP.doPaipan()">排 盘</button>
       <button class="btn" onclick="ARCHIVE.openArchivePanel()">档案</button>
       <span class="row-spacer"></span>
+      <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到页面顶部或点「⌄ 录入」把手显示">藏录</button>
       <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" title="隐藏姓名等隐私信息">隐私</button>
       <button class="btn-more" id="btnMoreFields" onclick="toggleMoreFields()">更多 ▾</button>
       <div class="menu-wrap">
@@ -1488,6 +1496,39 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     document.addEventListener('click', function(ev) {
       if (menu.style.display !== 'none' && !ev.target.closest('.menu-wrap')) menu.style.display = 'none';
     });
+  })();
+
+  // v0.127.0 藏录：录入栏默认收起，鼠标移到页面顶部滑出；按钮在「隐私」前（UI 粘合，不进模块同步体系）
+  (function() {
+    var KEY = 'bz_input_hide';
+    var btn = document.getElementById('btnHideInput');
+    var handle = document.getElementById('bzInputHandle');
+    var body = document.body;
+    function isOn() { return body.classList.contains('bz-input-hide'); }
+    function apply(on) {
+      body.classList.toggle('bz-input-hide', on);
+      if (btn) btn.classList.toggle('privacy-on', on);
+      if (btn) btn.title = on ? '录入栏已藏起：鼠标移到页面顶部或点「⌄ 录入」显示；再点恢复常显' : '点击藏起录入栏（鼠标移到顶部可临时显示）';
+      if (!on) body.classList.remove('bz-input-peek');
+    }
+    window.bzCangLu = apply;
+    var saved = /[?&]test=1(&|$)/.test(location.search) ? '0' : localStorage.getItem(KEY);
+    var on = saved === null ? true : saved === '1';
+    apply(on);
+    if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
+    if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
+    document.addEventListener('mousemove', function(e) {
+      if (!isOn()) return;
+      var peek = body.classList.contains('bz-input-peek');
+      var sec = document.querySelector('.input-section');
+      if (!sec) return;
+      if (!peek) {
+        if (e.clientY <= 14) body.classList.add('bz-input-peek');
+      } else {
+        var r = sec.getBoundingClientRect();
+        if (e.clientY > r.bottom + 24) body.classList.remove('bz-input-peek');
+      }
+    }, { passive: true });
   })();
   </script>
   <div id="bzTabBar" class="bz-tab-bar" style="display:none"></div>
@@ -31995,6 +32036,41 @@ function captureScreenshot() {
         var v = cols.style.getPropertyValue('--bz-split-pct');
         return !!v && parseFloat(v) > 0;
       })(), true));
+      tests.push(eq('藏录:ZL01 按钮在隐私按钮前', (function(){
+        var h = document.getElementById('btnHideInput'), p = document.getElementById('btnPrivacy');
+        if (!h || !p) return false;
+        return !!(h.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING);
+      })(), true));
+      tests.push(eq('藏录:ZL02 bzCangLu(false) 常显态可见', (function(){
+        var sec = document.querySelector('.input-section');
+        sec.style.transition = 'none';
+        window.bzCangLu(false);
+        void sec.offsetHeight;
+        return !document.body.classList.contains('bz-input-hide') && sec.getBoundingClientRect().height > 30;
+      })(), true));
+      tests.push(eq('藏录:ZL03 藏起态高度为 0', (function(){
+        var sec = document.querySelector('.input-section');
+        window.bzCangLu(true);
+        void sec.offsetHeight;
+        return document.body.classList.contains('bz-input-hide') && sec.getBoundingClientRect().height === 0;
+      })(), true));
+      tests.push(eq('藏录:ZL04 peek 态解除收起(max-height 520)', (function(){
+        var sec = document.querySelector('.input-section');
+        document.body.classList.add('bz-input-peek');
+        void sec.offsetHeight;
+        return getComputedStyle(sec).maxHeight === '520px' && sec.getBoundingClientRect().height > 0;
+      })(), true));
+      tests.push(eq('藏录:ZL05 移除 peek 收回(max-height 0)', (function(){
+        var sec = document.querySelector('.input-section');
+        document.body.classList.remove('bz-input-peek');
+        void sec.offsetHeight;
+        return getComputedStyle(sec).maxHeight === '0px' && sec.getBoundingClientRect().height === 0;
+      })(), true));
+      tests.push(eq('藏录:ZL06 标签行 sticky', getComputedStyle(document.getElementById('bzTabBar')).position === 'sticky', true));
+      var zlSec = document.querySelector('.input-section');
+      zlSec.style.transition = '';
+      window.bzCangLu(false);
+      localStorage.removeItem('bz_input_hide');
       try {
         var tS2 = document.getElementById('tst-split46');
         if (tS2 && tS2.parentNode) tS2.parentNode.removeChild(tS2);

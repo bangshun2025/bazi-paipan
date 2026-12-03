@@ -1,4 +1,4 @@
-/* 八字排盘 v0.107.0 — main.js */
+/* 八字排盘 v0.127.0 — main.js */
 (function() {
 
   // ===== 别名：来自 constants.js =====
@@ -9344,6 +9344,41 @@ function captureScreenshot() {
         var v = cols.style.getPropertyValue('--bz-split-pct');
         return !!v && parseFloat(v) > 0;
       })(), true));
+      tests.push(eq('藏录:ZL01 按钮在隐私按钮前', (function(){
+        var h = document.getElementById('btnHideInput'), p = document.getElementById('btnPrivacy');
+        if (!h || !p) return false;
+        return !!(h.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING);
+      })(), true));
+      tests.push(eq('藏录:ZL02 bzCangLu(false) 常显态可见', (function(){
+        var sec = document.querySelector('.input-section');
+        sec.style.transition = 'none';
+        window.bzCangLu(false);
+        void sec.offsetHeight;
+        return !document.body.classList.contains('bz-input-hide') && sec.getBoundingClientRect().height > 30;
+      })(), true));
+      tests.push(eq('藏录:ZL03 藏起态高度为 0', (function(){
+        var sec = document.querySelector('.input-section');
+        window.bzCangLu(true);
+        void sec.offsetHeight;
+        return document.body.classList.contains('bz-input-hide') && sec.getBoundingClientRect().height === 0;
+      })(), true));
+      tests.push(eq('藏录:ZL04 peek 态解除收起(max-height 520)', (function(){
+        var sec = document.querySelector('.input-section');
+        document.body.classList.add('bz-input-peek');
+        void sec.offsetHeight;
+        return getComputedStyle(sec).maxHeight === '520px' && sec.getBoundingClientRect().height > 0;
+      })(), true));
+      tests.push(eq('藏录:ZL05 移除 peek 收回(max-height 0)', (function(){
+        var sec = document.querySelector('.input-section');
+        document.body.classList.remove('bz-input-peek');
+        void sec.offsetHeight;
+        return getComputedStyle(sec).maxHeight === '0px' && sec.getBoundingClientRect().height === 0;
+      })(), true));
+      tests.push(eq('藏录:ZL06 标签行 sticky', getComputedStyle(document.getElementById('bzTabBar')).position === 'sticky', true));
+      var zlSec = document.querySelector('.input-section');
+      zlSec.style.transition = '';
+      window.bzCangLu(false);
+      localStorage.removeItem('bz_input_hide');
       try {
         var tS2 = document.getElementById('tst-split46');
         if (tS2 && tS2.parentNode) tS2.parentNode.removeChild(tS2);
