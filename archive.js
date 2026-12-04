@@ -1305,6 +1305,8 @@ function openArchivePanel() {
   // 默认标签：打开时只显示默认标签下的档案；未设默认 / 默认标签已空 → 显示全部
   _activeTag = resolveDefaultFilter();
   hideDefaultTagPicker();
+  restoreTagbarH();
+  bindTagbarGrip();
   renderArchiveModal();
   document.getElementById('archiveOverlay').classList.add('show');
   if (searchEl) setTimeout(function() { searchEl.focus(); }, 100);
@@ -1476,6 +1478,48 @@ function setTagFilter(tag) {
   _activeTag = String(tag || '');
   hideDefaultTagPicker();
   renderArchiveModal();
+}
+
+// ===== v0.137.0 标签栏高度可拖（默认三行 104px，持久化 bz_tagbar_h）=====
+var TAGBAR_H_KEY = 'bz_tagbar_h', TAGBAR_H_DEF = 104, TAGBAR_H_MIN = 40, TAGBAR_H_MAX = 400;
+function applyTagbarH(h, persist) {
+  h = Math.max(TAGBAR_H_MIN, Math.min(TAGBAR_H_MAX, Math.round(h)));
+  document.documentElement.style.setProperty('--bz-tagbar-h', h + 'px');
+  if (persist) { try { localStorage.setItem(TAGBAR_H_KEY, String(h)); } catch (e) {} }
+  return h;
+}
+function restoreTagbarH() {
+  var h = TAGBAR_H_DEF;
+  try { var s = parseInt(localStorage.getItem(TAGBAR_H_KEY), 10); if (s > 0) h = s; } catch (e) {}
+  return applyTagbarH(h);
+}
+function bindTagbarGrip() {
+  var grip = document.getElementById('archive-tagbar-grip');
+  if (!grip || grip._bzBound) return;
+  grip._bzBound = true;
+  grip.addEventListener('pointerdown', function(e) {
+    e.preventDefault();
+    var bar = document.getElementById('archive-tag-bar');
+    if (!bar) return;
+    // 拖动对象是 max-height 上限（内容不足时 rect.height 不随拖动变）
+    var startH = parseFloat(getComputedStyle(bar).maxHeight) || TAGBAR_H_DEF;
+    var startY = e.clientY;
+    grip.classList.add('dragging');
+    try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+    var curH = startH;
+    function onMove(ev) { curH = applyTagbarH(startH + (ev.clientY - startY)); }
+    function onUp() {
+      grip.classList.remove('dragging');
+      grip.removeEventListener('pointermove', onMove);
+      grip.removeEventListener('pointerup', onUp);
+      grip.removeEventListener('pointercancel', onUp);
+      applyTagbarH(curH, true);
+    }
+    grip.addEventListener('pointermove', onMove);
+    grip.addEventListener('pointerup', onUp);
+    grip.addEventListener('pointercancel', onUp);
+  });
+  grip.addEventListener('dblclick', function() { applyTagbarH(TAGBAR_H_DEF, true); });
 }
 
 // 排序键 = 列表所见的那一行名字（隐私关：小名 / 姓名；隐私开：艺名 → 小名 → 匿名），
@@ -2780,6 +2824,11 @@ function openChartMd() {
     toggleDefaultTagPicker: toggleDefaultTagPicker,
     hideDefaultTagPicker: hideDefaultTagPicker,
     setTagFilter: setTagFilter,
+    // v0.137.0 标签栏高度可拖
+    applyTagbarH: applyTagbarH,
+    restoreTagbarH: restoreTagbarH,
+    bindTagbarGrip: bindTagbarGrip,
+    TAGBAR_H_DEF: TAGBAR_H_DEF,
     archiveRowHtml: archiveRowHtml,
     // v0.33.0 按名字拼音排序
     archiveSortKey: archiveSortKey,
@@ -2915,6 +2964,30 @@ function openChartMd() {
       setDefaultTag(bakDefault);
       _activeTag = ''; _searchKeyword = '';
       renderArchiveModal();
+    }
+  }
+  // ===== v0.137.0 回归测试段（?test=1）：标签栏高度可拖 =====
+  function runV0137Tests() {
+    var t = function(label, ok, detail) {
+      var item = { label: label, ok: !!ok, detail: detail };
+      if (window.__testAppend) window.__testAppend(item);
+      else if (window.console) console.log((ok ? '✅ ' : '❌ ') + label, detail || '');
+    };
+    var bakH = localStorage.getItem(TAGBAR_H_KEY);
+    try {
+      localStorage.removeItem(TAGBAR_H_KEY);
+      t('v0.137 T01:grip 元素存在', !!document.getElementById('archive-tagbar-grip'), !!document.getElementById('archive-tagbar-grip'));
+      restoreTagbarH();
+      var mh = getComputedStyle(document.getElementById('archive-tag-bar')).maxHeight;
+      t('v0.137 T02:默认上限=104px（三行）', mh === '104px', mh);
+      t('v0.137 T03:夹紧 上400/下40', applyTagbarH(9999) === TAGBAR_H_MAX && applyTagbarH(-5) === TAGBAR_H_MIN, applyTagbarH(9999) + '/' + applyTagbarH(-5));
+      applyTagbarH(150, true);
+      t('v0.137 T04:持久化 bz_tagbar_h=150', localStorage.getItem(TAGBAR_H_KEY) === '150', localStorage.getItem(TAGBAR_H_KEY));
+    } catch (e) {
+      t('v0.137 T01:标签栏拖高异常', false, String(e));
+    } finally {
+      if (bakH === null) localStorage.removeItem(TAGBAR_H_KEY); else localStorage.setItem(TAGBAR_H_KEY, bakH);
+      restoreTagbarH();
     }
   }
   // ===== v0.33.0 回归测试段（?test=1，经 __testAppend 追加到统一统计）：档案按名字拼音排序 =====
@@ -3273,7 +3346,7 @@ function openChartMd() {
     }
   }
   if (/[\?&]test=1(&|$)/.test(location.search)) {
-    var runAllTests = function() { runV032Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); };
+    var runAllTests = function() { runV032Tests(); runV0137Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); };
     if (document.readyState === 'complete') runAllTests();
     else window.addEventListener('load', runAllTests);
   }

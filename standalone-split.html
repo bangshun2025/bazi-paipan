@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.136.4 | 2026-12-04 -->
+<!-- 八字排盘 ·  从真版 v0.137.0 | 2026-12-04 -->
 <!-- v0.102.2: 全局「AI 设置」面板 —— 模型选择与参考文件夹搬出 Agent 抽屉：顶栏「⚙ AI 设置」入口，模型改下拉（「跟随欢喜默认」+ GET /models 段级 id 列表缓存 bz_ai_models + 刷新按钮 + 不可用自动回落守门），参考文件夹行列表（句柄存 IndexedDB bz_agent_ref，.md/.txt 按预算注入【参考文件夹】上下文）；Agent 抽屉瘦身只消费全局配置。断言 +5（AGP T24~T28）。 -->
 <!-- v0.102.1: 弹窗让位 —— 挤压态下 11 个全屏居中层（档案/记录/记录详情/对比/AI分析/AI配置/六爻设置/干支设置/干支编辑/编辑/登录）收窄到抽屉左侧，内容不再被 ✦Agent 抽屉盖住；≤1080px 小屏抽屉为浮层时回退全宽。断言 +3（AGP T21/T22/T23）。（修复在 index/standalone 静态 CSS，split 版见外部 render/main 引用与本文件 124 行区规则；外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud） -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud。 -->
@@ -704,7 +704,7 @@
   @media (max-height:660px) {
     .archive-modal { height:94vh; max-height:94vh; min-height:0; }
     .archive-modal-header { padding:8px 20px 6px; }
-    .archive-modal-tagbar { max-height:56px; }
+    .archive-modal-tagbar { max-height:var(--bz-tagbar-h,56px); }
   }
   .archive-modal-header { display:flex; justify-content:space-between; align-items:center; padding:11px 20px 9px; border-bottom:1px solid var(--c-line); }
   .archive-modal-title { font-family:var(--font-display); font-size:18px; color:var(--c-ink); }
@@ -746,9 +746,13 @@
     border:1px solid #e0b978; border-radius:2px; color:#8a5a12; font-size:12px;
     line-height:1.5; cursor:pointer; }
   .archive-backup-warn:hover { background:#f9e8cd; }
-  .archive-modal-tagbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 20px; border-bottom:1px solid var(--c-line); max-height:76px; overflow-y:auto; }
+  .archive-modal-tagbar { display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; padding:6px 20px; border-bottom:1px solid var(--c-line); max-height:var(--bz-tagbar-h,104px); overflow-y:auto; }
   .archive-tag-label { font-size:12px; color:var(--c-gray); font-family:var(--font-body); }
   .archive-tag-chip { font-size:12px; padding:3px 10px; border:1px solid var(--c-line); border-radius:12px; background:var(--c-paper); color:var(--c-ink); cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
+  /* v0.137.0 标签栏高度拖动把手 */
+  .archive-tagbar-grip { height:10px; display:flex; align-items:center; justify-content:center; cursor:row-resize; background:var(--c-paper); touch-action:none; flex:0 0 auto; }
+  .archive-tagbar-grip::before { content:''; width:44px; height:3px; border-radius:2px; background:rgba(138,109,59,.38); }
+  .archive-tagbar-grip:hover::before, .archive-tagbar-grip.dragging::before { background:var(--c-ink); }
   .archive-tag-chip:hover { border-color:var(--c-ink); }
   .archive-tag-chip.active { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
   .archive-tag-chip .n { font-size:11px; color:var(--c-gray); margin-left:4px; }
@@ -1485,6 +1489,7 @@
       <div class="archive-backup-warn" id="archiveBackupWarn" style="display:none;"
         onclick="ARCHIVE.exportBackup()" title="点击立即导出备份"></div>
       <div class="archive-modal-tagbar" id="archive-tag-bar"></div>
+      <div class="archive-tagbar-grip" id="archive-tagbar-grip" title="拖动调整标签区高度（双击恢复三行）"></div>
       <div class="archive-tag-default-panel" id="archive-tag-default-panel" style="display:none;"></div>
       <div class="archive-modal-search">
         <input type="text" id="archive-search-modal" placeholder="输入姓名进行筛选" oninput="ARCHIVE.onArchiveSearch(this.value)">

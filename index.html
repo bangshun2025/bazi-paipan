@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.136.4 | 2026-12-04 -->
+<!-- 八字排盘 ·  从真版 v0.137.0 | 2026-12-04 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -776,7 +776,7 @@
   @media (max-height:660px) {
     .archive-modal { height:94vh; max-height:94vh; min-height:0; }
     .archive-modal-header { padding:8px 20px 6px; }
-    .archive-modal-tagbar { max-height:56px; }
+    .archive-modal-tagbar { max-height:var(--bz-tagbar-h,56px); }
   }
   .archive-modal-header { display:flex; justify-content:space-between; align-items:center; padding:11px 20px 9px; border-bottom:1px solid var(--c-line); }
   .archive-modal-title { font-family:var(--font-display); font-size:18px; color:var(--c-ink); }
@@ -818,9 +818,13 @@
     border:1px solid #e0b978; border-radius:2px; color:#8a5a12; font-size:12px;
     line-height:1.5; cursor:pointer; }
   .archive-backup-warn:hover { background:#f9e8cd; }
-  .archive-modal-tagbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 20px; border-bottom:1px solid var(--c-line); max-height:76px; overflow-y:auto; }
+  .archive-modal-tagbar { display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; padding:6px 20px; border-bottom:1px solid var(--c-line); max-height:var(--bz-tagbar-h,104px); overflow-y:auto; }
   .archive-tag-label { font-size:12px; color:var(--c-gray); font-family:var(--font-body); }
   .archive-tag-chip { font-size:12px; padding:3px 10px; border:1px solid var(--c-line); border-radius:12px; background:var(--c-paper); color:var(--c-ink); cursor:pointer; font-family:var(--font-body); white-space:nowrap; }
+  /* v0.137.0 标签栏高度拖动把手 */
+  .archive-tagbar-grip { height:10px; display:flex; align-items:center; justify-content:center; cursor:row-resize; background:var(--c-paper); touch-action:none; flex:0 0 auto; }
+  .archive-tagbar-grip::before { content:''; width:44px; height:3px; border-radius:2px; background:rgba(138,109,59,.38); }
+  .archive-tagbar-grip:hover::before, .archive-tagbar-grip.dragging::before { background:var(--c-ink); }
   .archive-tag-chip:hover { border-color:var(--c-ink); }
   .archive-tag-chip.active { background:var(--c-ink); color:var(--c-paper); border-color:var(--c-ink); }
   .archive-tag-chip .n { font-size:11px; color:var(--c-gray); margin-left:4px; }
@@ -1632,6 +1636,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       <div class="archive-backup-warn" id="archiveBackupWarn" style="display:none;"
         onclick="ARCHIVE.exportBackup()" title="点击立即导出备份"></div>
       <div class="archive-modal-tagbar" id="archive-tag-bar"></div>
+      <div class="archive-tagbar-grip" id="archive-tagbar-grip" title="拖动调整标签区高度（双击恢复三行）"></div>
       <div class="archive-tag-default-panel" id="archive-tag-default-panel" style="display:none;"></div>
       <div class="archive-modal-search">
         <input type="text" id="archive-search-modal" placeholder="输入姓名进行筛选" oninput="ARCHIVE.onArchiveSearch(this.value)">
@@ -8421,6 +8426,8 @@ function openArchivePanel() {
   // 默认标签：打开时只显示默认标签下的档案；未设默认 / 默认标签已空 → 显示全部
   _activeTag = resolveDefaultFilter();
   hideDefaultTagPicker();
+  restoreTagbarH();
+  bindTagbarGrip();
   renderArchiveModal();
   document.getElementById('archiveOverlay').classList.add('show');
   if (searchEl) setTimeout(function() { searchEl.focus(); }, 100);
@@ -8592,6 +8599,48 @@ function setTagFilter(tag) {
   _activeTag = String(tag || '');
   hideDefaultTagPicker();
   renderArchiveModal();
+}
+
+// ===== v0.137.0 标签栏高度可拖（默认三行 104px，持久化 bz_tagbar_h）=====
+var TAGBAR_H_KEY = 'bz_tagbar_h', TAGBAR_H_DEF = 104, TAGBAR_H_MIN = 40, TAGBAR_H_MAX = 400;
+function applyTagbarH(h, persist) {
+  h = Math.max(TAGBAR_H_MIN, Math.min(TAGBAR_H_MAX, Math.round(h)));
+  document.documentElement.style.setProperty('--bz-tagbar-h', h + 'px');
+  if (persist) { try { localStorage.setItem(TAGBAR_H_KEY, String(h)); } catch (e) {} }
+  return h;
+}
+function restoreTagbarH() {
+  var h = TAGBAR_H_DEF;
+  try { var s = parseInt(localStorage.getItem(TAGBAR_H_KEY), 10); if (s > 0) h = s; } catch (e) {}
+  return applyTagbarH(h);
+}
+function bindTagbarGrip() {
+  var grip = document.getElementById('archive-tagbar-grip');
+  if (!grip || grip._bzBound) return;
+  grip._bzBound = true;
+  grip.addEventListener('pointerdown', function(e) {
+    e.preventDefault();
+    var bar = document.getElementById('archive-tag-bar');
+    if (!bar) return;
+    // 拖动对象是 max-height 上限（内容不足时 rect.height 不随拖动变）
+    var startH = parseFloat(getComputedStyle(bar).maxHeight) || TAGBAR_H_DEF;
+    var startY = e.clientY;
+    grip.classList.add('dragging');
+    try { grip.setPointerCapture(e.pointerId); } catch (_) {}
+    var curH = startH;
+    function onMove(ev) { curH = applyTagbarH(startH + (ev.clientY - startY)); }
+    function onUp() {
+      grip.classList.remove('dragging');
+      grip.removeEventListener('pointermove', onMove);
+      grip.removeEventListener('pointerup', onUp);
+      grip.removeEventListener('pointercancel', onUp);
+      applyTagbarH(curH, true);
+    }
+    grip.addEventListener('pointermove', onMove);
+    grip.addEventListener('pointerup', onUp);
+    grip.addEventListener('pointercancel', onUp);
+  });
+  grip.addEventListener('dblclick', function() { applyTagbarH(TAGBAR_H_DEF, true); });
 }
 
 // 排序键 = 列表所见的那一行名字（隐私关：小名 / 姓名；隐私开：艺名 → 小名 → 匿名），
@@ -9896,6 +9945,11 @@ function openChartMd() {
     toggleDefaultTagPicker: toggleDefaultTagPicker,
     hideDefaultTagPicker: hideDefaultTagPicker,
     setTagFilter: setTagFilter,
+    // v0.137.0 标签栏高度可拖
+    applyTagbarH: applyTagbarH,
+    restoreTagbarH: restoreTagbarH,
+    bindTagbarGrip: bindTagbarGrip,
+    TAGBAR_H_DEF: TAGBAR_H_DEF,
     archiveRowHtml: archiveRowHtml,
     // v0.33.0 按名字拼音排序
     archiveSortKey: archiveSortKey,
@@ -10031,6 +10085,30 @@ function openChartMd() {
       setDefaultTag(bakDefault);
       _activeTag = ''; _searchKeyword = '';
       renderArchiveModal();
+    }
+  }
+  // ===== v0.137.0 回归测试段（?test=1）：标签栏高度可拖 =====
+  function runV0137Tests() {
+    var t = function(label, ok, detail) {
+      var item = { label: label, ok: !!ok, detail: detail };
+      if (window.__testAppend) window.__testAppend(item);
+      else if (window.console) console.log((ok ? '✅ ' : '❌ ') + label, detail || '');
+    };
+    var bakH = localStorage.getItem(TAGBAR_H_KEY);
+    try {
+      localStorage.removeItem(TAGBAR_H_KEY);
+      t('v0.137 T01:grip 元素存在', !!document.getElementById('archive-tagbar-grip'), !!document.getElementById('archive-tagbar-grip'));
+      restoreTagbarH();
+      var mh = getComputedStyle(document.getElementById('archive-tag-bar')).maxHeight;
+      t('v0.137 T02:默认上限=104px（三行）', mh === '104px', mh);
+      t('v0.137 T03:夹紧 上400/下40', applyTagbarH(9999) === TAGBAR_H_MAX && applyTagbarH(-5) === TAGBAR_H_MIN, applyTagbarH(9999) + '/' + applyTagbarH(-5));
+      applyTagbarH(150, true);
+      t('v0.137 T04:持久化 bz_tagbar_h=150', localStorage.getItem(TAGBAR_H_KEY) === '150', localStorage.getItem(TAGBAR_H_KEY));
+    } catch (e) {
+      t('v0.137 T01:标签栏拖高异常', false, String(e));
+    } finally {
+      if (bakH === null) localStorage.removeItem(TAGBAR_H_KEY); else localStorage.setItem(TAGBAR_H_KEY, bakH);
+      restoreTagbarH();
     }
   }
   // ===== v0.33.0 回归测试段（?test=1，经 __testAppend 追加到统一统计）：档案按名字拼音排序 =====
@@ -10389,7 +10467,7 @@ function openChartMd() {
     }
   }
   if (/[\?&]test=1(&|$)/.test(location.search)) {
-    var runAllTests = function() { runV032Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); };
+    var runAllTests = function() { runV032Tests(); runV0137Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); };
     if (document.readyState === 'complete') runAllTests();
     else window.addEventListener('load', runAllTests);
   }
