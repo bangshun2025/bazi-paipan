@@ -84,6 +84,8 @@
   var wxClass = ALGO.wxClass;
   var changSheng = ALGO.changSheng;
   var nayunChangSheng = ALGO.nayunChangSheng;
+  var nayinWang = ALGO.nayinWang;
+  var nayinQiang = ALGO.nayinQiang;
   var cangGanAt = ALGO.cangGanAt;
   var cangGanText = ALGO.cangGanText;
   var jieCai = ALGO.jieCai;
@@ -229,16 +231,16 @@
   var loadFromArchive = ARCHIVE.loadFromArchive;
 
 var LEVEL_LABELS = ['少','简','中','详','全'];
-var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
-var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
-var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','zizuo','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','naWang','naQiang','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', naWang:'纳旺', naQiang:'纳强', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
+var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','naWang','naQiang','gua','zizuo','kongwang','zainakong','zaicikong','shensha'];
 var LEVEL_TZ_KEYS_A = ['nianzuo','yuezuo','zhuzuo','shizuo','taizuo','mingzuo','shenzuo'];
 var LEVEL_TZ_KEYS_B = ['zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen'];
 // v0.136.0 组合卦区（拆出总开关 cgua，14 项逐项勾选，与转置组同款两行七项）
 var LEVEL_CG_KEYS_A = ['zgRi','zgYue','zgNian','zgShi','zgShen','zgMing','zgTai'];
 var LEVEL_CG_KEYS_B = ['riZg','yueZg','nianZg','shiZg','shenZg','mingZg','taiZg'];
 var LEVEL_PRESETS = (function() {
-  var steps = [{}, {zhuzuo:1,zizuo:1}, {xingyao:1,nayin:1,nayun:1}, {kongwang:1}, {shensha:1}];
+  var steps = [{}, {zhuzuo:1,zizuo:1}, {xingyao:1,nayin:1,nayun:1,naWang:1,naQiang:1}, {kongwang:1}, {shensha:1}];
   return steps.map(function(_, lv) {
     var p = {};
     LEVEL_ROW_KEYS.forEach(function(k) {
@@ -345,6 +347,28 @@ function sitRowSy(p, k, tail, colMap) {
     + '<td>' + v('taiNian') + '</td><td>' + v('tai') + '</td><td>' + v('ming') + '</td><td>' + v('shen') + '</td>'
     + (tail ? '<td class="sep"></td><td class="col-ln"></td>' : '') + '</tr>';
 }
+
+// ===== v0.138.0 纳旺/纳强行：纳音五行 vs 月令（旺衰 + 通根），置于纳运行后 =====
+// naWqRowMain：四柱区行（luck 传 {dy,ln} 时 7 列并带 DL 刷新 token nw1/nq1；dmf 传 dm 函数时差异高亮）
+function naWqRowMain(p, k, luck, dmf) {
+  var lbl = LEVEL_ROW_LABELS[k];
+  var token = k === 'naWang' ? ' nw1' : ' nq1';
+  function v(ck) { return p[ck] ? (p[ck][k] || '') : ''; }
+  function c(pk) { return '<td class="' + (dmf && dmf(pk + '.' + k) ? 'bz-diff' : '') + '">' + v(pk) + '</td>'; }
+  return '<tr class="rm" data-row-type="' + k + (luck ? token : '') + '"><td class="rl">' + lbl + '</td>'
+    + c('nian') + c('yue') + c('ri') + c('shi')
+    + (luck ? '<td class="sep col-dy">' + ((luck.dy && luck.dy[k]) || '') + '</td><td class="col-ln">' + ((luck.ln && luck.ln[k]) || '') + '</td>' : '') + '</tr>';
+}
+// naWqRowSy：三垣区行（tail 传 true 补运/流空尾列；双胞胎卡 si 循环自动补尾列时传 false）
+function naWqRowSy(p, k, tail, dmf) {
+  var lbl = LEVEL_ROW_LABELS[k];
+  function v(ck) { return p[ck] ? (p[ck][k] || '') : ''; }
+  function c(pk) { return '<td class="' + (dmf && dmf(pk + '.' + k) ? 'bz-diff' : '') + '">' + v(pk) + '</td>'; }
+  return '<tr class="rm" data-sec="sanyuan" data-row-type="' + k + '"><td class="rl">' + lbl + '</td>'
+    + c('taiNian') + c('tai') + c('ming') + c('shen')
+    + (tail ? '<td class="sep"></td><td class="col-ln"></td>' : '') + '</tr>';
+}
+var NA_WQ_KEYS = ['naWang', 'naQiang'];
 
 function matchLevelPreset() {
   for (var i = 0; i < 5; i++) {
@@ -1040,6 +1064,8 @@ function renderChart(data, twin, targetId, opts) {
       rsCg: CANG_GAN[zhi] ? shiShen(riGan, CANG_GAN[zhi][0]) : '',
       ny: NAYIN[gan + zhi] || '',
       nayun: nayunChangSheng(NAYIN[gan + zhi], yue.zhi),
+      naWang: nayinWang(NAYIN[gan + zhi], yue.zhi),
+      naQiang: nayinQiang(NAYIN[gan + zhi], yue.zhi),
       xy: changSheng(riGan, zhi),
       zz: changSheng(gan, zhi),
       kw: gan + zhi === riGan + riZhi ? kongWang(riGan, riZhi) : kongWang(gan, zhi),
@@ -1191,6 +1217,8 @@ function renderChart(data, twin, targetId, opts) {
   insertAfterNayin(mainRows, guaRowMain({ nian:pNian, yue:pYue, ri:pRi, shi:pShi }, pDy, pLn));
   // v0.136.2 组合卦七柱口径 14 行（四柱段）：自坐卦行后（X∈七柱，本柱列空置，含大运/流年列）
   insertAfterAnchor(mainRows, /data-row-type="gua"/, CG_ALL_ORDER.map(function(o){ return cgRowMain(pAll, o[2], o[1], o[0], luckCols); }));
+  // v0.138.0 纳旺/纳强行：纳运行后（纳音五行 vs 月令：旺衰+通根，含大运/流年列）
+  insertAfterAnchor(mainRows, /data-row-type="nayun dy4"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(pAll, k, luckCols); }));
   // v0.65.0 十神组对应名并入天干单元（不再另起组名行）
   // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时（index-independent 锚点插入，自带 7 列）
   insertAfterAnchor(mainRows, /data-row-type="zhuzuo ln3"/, ZUO_GROUP.map(function(k){ return zuoRowMain(pAll, k, luckCols); }));
@@ -1250,6 +1278,8 @@ function renderChart(data, twin, targetId, opts) {
   insertAfterAnchor(syRows, /data-row-type="zuoshi"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); }));
   // v0.104.0 空亡互见两行（三垣区）：空亡行后插入，自带尾列（池含运/流，与四柱区同口径）
   insertAfterAnchor(syRows, /data-sec="sanyuan" data-row-type="kongwang"/, kwCrossRowsSy(pAll, luckCols, true));
+  // v0.138.0 纳旺/纳强行（三垣区）：纳运行后（与四柱区同口径）
+  insertAfterAnchor(syRows, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(pAll, k, true); }));
   // v0.65.0 三垣区组对应名并入天干单元（不再另起组名行）
   chartRows.push.apply(chartRows, syRows);
 
@@ -4180,7 +4210,7 @@ function _refreshFlowInner(root, data, year) {
   function appendColumn(pillar, className, title) {
     var gan = pillar.gan, zhi = pillar.zhi;
     var layers = cangGanLayers(zhi, data.ri.gan, 1, 'dayun');
-    var computed = { gan:gan, zhi:zhi, rs:shiShen(data.ri.gan,gan), wg:wxClass(gan), wz:wxClass(zhi), cg:cangGanText(zhi,data.ri.gan,1,'dayun'), ly:layers, ny:NAYIN[gan+zhi] || '', nayun:nayunChangSheng(NAYIN[gan+zhi],data.yue.zhi), xy:changSheng(data.ri.gan,zhi), zz:changSheng(gan,zhi), kw:kongWang(gan,zhi), sh:'' };
+    var computed = { gan:gan, zhi:zhi, rs:shiShen(data.ri.gan,gan), wg:wxClass(gan), wz:wxClass(zhi), cg:cangGanText(zhi,data.ri.gan,1,'dayun'), ly:layers, ny:NAYIN[gan+zhi] || '', nayun:nayunChangSheng(NAYIN[gan+zhi],data.yue.zhi), naWang:nayinWang(NAYIN[gan+zhi],data.yue.zhi), naQiang:nayinQiang(NAYIN[gan+zhi],data.yue.zhi), xy:changSheng(data.ri.gan,zhi), zz:changSheng(gan,zhi), kw:kongWang(gan,zhi), sh:'' };
     var clone = table.cloneNode(true);
     clone.querySelectorAll('.col-lm,.col-ld').forEach(function(cell) { cell.remove(); });
     if (root.classList.contains('bz-twin-card')) {
@@ -4716,7 +4746,10 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
       // v0.29.0 星曜行（大运/流年列；u[5]/u[6] 回写 data-xy-gz）
       ['xy1', _xyName(pDy.gan+pDy.zhi), _xyName(pLn.gan+pLn.zhi), undefined, undefined, pDy.gan+pDy.zhi, pLn.gan+pLn.zhi],
       // v0.132.0 卦理行（大运/流年列）
-      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)]
+      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)],
+      // v0.138.0 纳旺/纳强行（大运/流年列）
+      ['nw1', pDy.naWang, pLn.naWang],
+      ['nq1', pDy.naQiang, pLn.naQiang]
     ];
     // v0.43.0 追加：七坐组行大运/流年列（参照干由调用方传 refs，缺则不刷新）
     // v0.43.2 追加：坐年~坐时行（固定支遍历干，支由 refs 传 nianZhi/yueZhi/riZhi/shiZhi）
@@ -4749,7 +4782,10 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
       // v0.29.0 星曜行（大运/流年列；u[5]/u[6] 回写 data-xy-gz）
       ['xy1', _xyName(pDy.gan+pDy.zhi), _xyName(pLn.gan+pLn.zhi), undefined, undefined, pDy.gan+pDy.zhi, pLn.gan+pLn.zhi],
       // v0.132.0 卦理行（大运/流年列）
-      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)]
+      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)],
+      // v0.138.0 纳旺/纳强行（大运/流年列）
+      ['nw1', pDy.naWang, pLn.naWang],
+      ['nq1', pDy.naQiang, pLn.naQiang]
     ];
     // v0.43.0 追加：七坐组行大运/流年列（龙凤卡 7 列；参照干由调用方传 refs，缺则不刷新）
     // v0.43.2 追加：坐年~坐时行（固定支遍历干，支由 refs 传 nianZhi/yueZhi/riZhi/shiZhi）
@@ -5151,6 +5187,8 @@ function _mdlPill(data) {
       rs: shiShen(riGan, gan), wg: wxClass(gan), wz: wxClass(zhi),
       gan: gan, zhi: zhi, ny: NAYIN[gan + zhi] || '',
       nayun: nayunChangSheng(NAYIN[gan + zhi], yueZhi),
+      naWang: nayinWang(NAYIN[gan + zhi], yueZhi),
+      naQiang: nayinQiang(NAYIN[gan + zhi], yueZhi),
       xy: changSheng(riGan, zhi), zz: changSheng(gan, zhi),
       kw: gan + zhi === riGan + riZhi ? kongWang(riGan, riZhi) : kongWang(gan, zhi),
       cg: cangGanText(zhi, riGan, 1, 'dayun'),
@@ -5457,6 +5495,8 @@ function buildCardHTML(data, options) {
       rs: taijiStemRs(gan, type) || ((gan === riGan && type === 'ri' && !getTaiji().active) ? '日主' : shiShen(riGan, gan, false)),
       ny: NAYIN[gan + zhi] || '',
       nayun: nayunChangSheng(NAYIN[gan + zhi], yue.zhi),
+      naWang: nayinWang(NAYIN[gan + zhi], yue.zhi),
+      naQiang: nayinQiang(NAYIN[gan + zhi], yue.zhi),
       xy: changSheng(riGan, zhi),
       zz: changSheng(gan, zhi),
       kw: gan + zhi === riGan + riZhi ? kongWang(riGan, riZhi) : kongWang(gan, zhi),
@@ -5527,6 +5567,8 @@ function buildCardHTML(data, options) {
     insertAfterAnchor(rows.sanyuan, /data-row-type="kongwang"/, kwCrossRowsSy(p, { dy:pDy, ln:pLn }, false));
     // v0.132.0 卦理行（三垣区，5 列）：纳音行后（si 循环前插入，随循环补尾列）
     insertAfterNayin(rows.sanyuan, guaRowSy(p));
+    // v0.138.0 纳旺/纳强行（三垣区，5 列，si 循环自动补尾列，dm 高亮）：纳运行后
+    insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(p, k, false, dm); }));
     for (var si = 1; si < rows.sanyuan.length; si++) {
       rows.sanyuan[si] = rows.sanyuan[si].replace('</tr>', emp('sep')+emp('col-ln')+'</tr>');
     }
@@ -5534,6 +5576,8 @@ function buildCardHTML(data, options) {
     insertBeforeNayin(rows.main, xyRowMain(p, pDy, pLn));
     // v0.132.0 卦理行（四柱区，7 列）：纳音行后
     insertAfterNayin(rows.main, guaRowMain(p, pDy, pLn));
+    // v0.138.0 纳旺/纳强行：纳运行后（含大运/流年列，dm 高亮）
+    insertAfterAnchor(rows.main, /data-row-type="nayun dy5"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(p, k, { dy:pDy, ln:pLn }, dm); }));
     // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时
     insertAfterAnchor(rows.main, /data-row-type="zhuzuo ln4"/, ZUO_GROUP.map(function(k){ return zuoRowMain(p, k, { dy:pDy, ln:pLn }); }));
     insertAfterAnchor(rows.main, /data-row-type="zizuo dy6"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, { dy:pDy, ln:pLn }); }));
@@ -5544,9 +5588,13 @@ function buildCardHTML(data, options) {
     insertBeforeNayin(rows.main, xyRowMainNoLuck(p));
     // v0.132.0 卦理行（5 列）：纳音行后
     insertAfterNayin(rows.main, guaRowMainNoLuck(p));
+    // v0.138.0 纳旺/纳强行（5 列，dm 高亮）：纳运行后
+    insertAfterAnchor(rows.main, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(p, k, null, dm); }));
     insertBeforeNayin(rows.sanyuan, xyRowSyCore(p));
     // v0.132.0 卦理行（三垣区，5 列）：纳音行后
     insertAfterNayin(rows.sanyuan, guaRowSy(p));
+    // v0.138.0 纳旺/纳强行（三垣区，5 列，dm 高亮）：纳运行后
+    insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(p, k, false, dm); }));
     // v0.43.0 追加：5 列分支同构插入
     insertAfterAnchor(rows.sanyuan, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(p, k, false); }));
     insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }));

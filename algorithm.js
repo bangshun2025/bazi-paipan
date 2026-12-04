@@ -346,6 +346,37 @@ function nayunChangSheng(nayinName, yueZhi) {
   return changSheng(yangGan, yueZhi);
 }
 
+// ===== v0.138.0 纳旺（旺衰）：纳音五行与月令五行的生克关系 =====
+// 比月令→旺；纳音生月令→休；月令生纳音→相；纳音克月令→囚；月令克纳音→死
+// 月令五行取 ZHI_WX[月支]（子水丑土寅木…，与藏干本气同源）
+function nayinWang(nayinName, yueZhi) {
+  if (!nayinName || !yueZhi) return '';
+  const wx = nayinName[nayinName.length - 1];
+  const ml = ZHI_WX[yueZhi];
+  if (!wx || !ml) return '';
+  if (wx === ml) return '旺';
+  const sheng = {木:'火',火:'土',土:'金',金:'水',水:'木'};
+  const ke   = {木:'土',土:'水',水:'火',火:'金',金:'木'};
+  if (sheng[wx] === ml) return '休';
+  if (sheng[ml] === wx) return '相';
+  if (ke[wx] === ml) return '囚';
+  if (ke[ml] === wx) return '死';
+  return '';
+}
+
+// ===== v0.138.0 纳强（通根）：纳音五行在月支藏干中的根 =====
+// 本气同五行→本根；中气→中根；余气→余根；都不同→无根（取最深的一层根，本气优先）
+function nayinQiang(nayinName, yueZhi) {
+  if (!nayinName || !yueZhi) return '';
+  const wx = nayinName[nayinName.length - 1];
+  const cg = CANG_GAN[yueZhi] || [];
+  const names = ['本根','中根','余根'];
+  for (let i = 0; i < cg.length; i++) {
+    if (WU_XING[cg[i]] === wx) return names[i] || '余根';
+  }
+  return '无根';
+}
+
 // ============ 藏干文本 ============
 function cangGanAt(zhi, riGan, twin, pillarType, level) {
   let cg;
@@ -1920,6 +1951,8 @@ function buildShunLabel(shun, gender, nianGan) {
     wxClass: wxClass,
     changSheng: changSheng,
     nayunChangSheng: nayunChangSheng,
+    nayinWang: nayinWang,
+    nayinQiang: nayinQiang,
     cangGanAt: cangGanAt,
     guaName: guaName,
     guaNames: guaNames,
