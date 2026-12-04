@@ -267,6 +267,8 @@ var SIT_TOKEN = { zuonian:'sk1', zuoyue:'sk2', zuori:'sk3', zuoshi:'sk4' };
 var CG_LABELS = { zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦' };
 var CG_MAIN_ORDER = [ ['zgRi','ri','sit'], ['zgYue','yue','sit'], ['zgNian','nian','sit'], ['zgShi','shi','sit'], ['riZg','ri','zuo'], ['yueZg','yue','zuo'], ['nianZg','nian','zuo'], ['shiZg','shi','zuo'] ];
 var CG_SY_ORDER = [ ['zgShen','shen','sit'], ['zgMing','ming','sit'], ['zgTai','tai','sit'], ['shenZg','shen','zuo'], ['mingZg','ming','zuo'], ['taiZg','tai','zuo'] ];
+// v0.136.2 七柱口径：14 键每键生成两段行（四柱段 cgRowMain + 三垣段 cgRowSy），本柱列空置
+var CG_ALL_ORDER = CG_MAIN_ORDER.concat(CG_SY_ORDER);
 
 // ===== v0.104.0 空亡互见两行（在哪空/在此空，简分勾选，默认关） =====
 // 在哪空[X] = X 的旬空收了哪些柱的支（X 空了谁）；在此空[X] = X 支落在哪些柱的旬空里（X 被谁的空收）。
@@ -718,7 +720,9 @@ function guaRowSy7(ps) {
 
 // ===== v0.135.0 组合卦行（出厂隐藏，v0.136.0 改天干对天干、拆项逐勾）：仿 sit/zuo 行结构 =====
 // 坐X卦（zg*）= X干为下卦、各列干为上卦；X坐卦（*Zg）= X干为上卦、各列干为下卦
-function cgCell(dir, xGan, colP) {
+// v0.136.2 本柱列空置：X 干配 X 干 = 本柱自坐卦（自坐卦行已有），混入组合卦语义不对
+function cgCell(dir, xGan, colP, col, colKey) {
+  if (col === colKey) return '';
   var g = colP ? colP.gan : '';
   return (xGan && g) ? (dir === 'sit' ? ALGO.guaPair(g, xGan) : ALGO.guaPair(xGan, g)) : '';
 }
@@ -732,7 +736,7 @@ function cgRowMain(p, dir, colKey, key, luck) {
     else { dyC = (xGan && luck.dy.gan) ? ALGO.guaPair(xGan, luck.dy.gan) : ''; lnC = (xGan && luck.ln.gan) ? ALGO.guaPair(xGan, luck.ln.gan) : ''; }
   }
   return '<tr class="rm" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]], cols[0], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[1]], cols[1], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[2]], cols[2], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[3]], cols[3], colKey) + '</td>'
     + (luck ? '<td class="sep col-dy">' + dyC + '</td><td class="col-ln">' + lnC + '</td>' : '') + '</tr>';
 }
 // 三垣区：胎年/胎元/命宫/身宫 + 尾占位列（与 zuoRowSy 同构）
@@ -740,26 +744,32 @@ function cgRowSy(p, dir, colKey, key) {
   var xGan = p[colKey] ? p[colKey].gan : '';
   var cols = ['taiNian','tai','ming','shen'];
   return '<tr class="rm" data-sec="sanyuan" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]], cols[0], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[1]], cols[1], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[2]], cols[2], colKey) + '</td><td>' + cgCell(dir, xGan, p[cols[3]], cols[3], colKey) + '</td>'
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
 }
-// 切运值级刷新：重算所有组合卦行的大运/流年列（X 干从表内 ln1 行读，避免依赖外部全量数据）
+// 切运值级刷新：重算所有组合卦行（四柱段）的大运/流年列。
+// X 干数据源：nian/yue/ri/shi 键读主区 ln1（年月日时干行）；shen/ming/tai 键读三垣区 ln1（胎年胎元命宫身宫干行）
 function refreshCguaRows(tableEl, pDy, pLn) {
   if (!tableEl) return 0;
-  var ln1 = tableEl.querySelector('tr[data-row-type~="ln1"]');
-  if (!ln1) return 0;
-  var CI = { nian:1, yue:2, ri:3, shi:4 };
+  var CI = { nian:1, yue:2, ri:3, shi:4, taiNian:1, tai:2, ming:3, shen:4 };
+  var mainLn1 = tableEl.querySelector('tr[data-row-type~="ln1"]:not([data-sec="sanyuan"])');
+  if (!mainLn1) return 0;
+  var mainLn1 = tableEl.querySelector('tr[data-row-type~="ln1"]:not([data-sec="sanyuan"])');
+  var syGan = tableEl.querySelector('tr[data-row-type~="sy-gan"]'); // renderChart 三垣段干行（胎年胎元命宫身宫）
   var n = 0;
   var rows = tableEl.querySelectorAll('tr[data-row-type~="cgua"]');
   for (var i = 0; i < rows.length; i++) {
     var tr = rows[i];
+    if (tr.getAttribute('data-sec') === 'sanyuan') continue; // 三垣段行无大运/流年列
     var cg = (tr.getAttribute('data-cg') || '').split(':');
     if (cg.length !== 2) continue;
     var dir = cg[0], ck = cg[1], ci = CI[ck];
-    if (!ci) continue;                                       // 三垣区行（tai/taiNian 等）无大运/流年列
-    if (tr.getAttribute('data-sec') === 'sanyuan') continue; // 双保险：三垣区行不刷
+    if (!ci) continue;
     if (!tr.cells || tr.cells.length < 7) continue;
-    var Xg = ln1.cells[ci] ? ln1.cells[ci].textContent : '';
+    var src = (ck === 'shen' || ck === 'ming' || ck === 'tai') ? syGan : mainLn1;
+    if (!src) continue;
+    var sc = src.cells[ci];
+    var Xg = sc ? (sc.getAttribute('data-gz') || (sc.textContent || '').trim()) : '';
     if (!Xg) continue;
     var dyC = '', lnC = '';
     if (dir === 'sit') { dyC = (pDy && pDy.gan) ? ALGO.guaPair(pDy.gan, Xg) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaPair(pLn.gan, Xg) : ''; }
@@ -1179,8 +1189,8 @@ function renderChart(data, twin, targetId, opts) {
   insertBeforeNayin(mainRows, xyRowMain({ nian:pNian, yue:pYue, ri:pRi, shi:pShi, tai:pTai, ming:pMing, shen:pShen }, pDy, pLn));
   // v0.132.0 卦理行：纳音行后（七柱口径之四柱区，含大运/流年列）
   insertAfterNayin(mainRows, guaRowMain({ nian:pNian, yue:pYue, ri:pRi, shi:pShi }, pDy, pLn));
-  // v0.135.0 组合卦 8 行：自坐卦行后（勾选「组合卦」显示，含大运/流年列）
-  insertAfterAnchor(mainRows, /data-row-type="gua"/, CG_MAIN_ORDER.map(function(o){ return cgRowMain(pAll, o[2], o[1], o[0], luckCols); }));
+  // v0.136.2 组合卦七柱口径 14 行（四柱段）：自坐卦行后（X∈七柱，本柱列空置，含大运/流年列）
+  insertAfterAnchor(mainRows, /data-row-type="gua"/, CG_ALL_ORDER.map(function(o){ return cgRowMain(pAll, o[2], o[1], o[0], luckCols); }));
   // v0.65.0 十神组对应名并入天干单元（不再另起组名行）
   // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时（index-independent 锚点插入，自带 7 列）
   insertAfterAnchor(mainRows, /data-row-type="zhuzuo ln3"/, ZUO_GROUP.map(function(k){ return zuoRowMain(pAll, k, luckCols); }));
@@ -1232,8 +1242,8 @@ function renderChart(data, twin, targetId, opts) {
   insertBeforeNayin(syRows, xyRowSy7({ nian:pNian, yue:pYue, ri:pRi, shi:pShi, taiNian:pTaiNian, tai:pTai, ming:pMing, shen:pShen }));
   // v0.132.0 卦理行（三垣区）：纳音行后（七柱口径之三垣区）
   insertAfterNayin(syRows, guaRowSy7({ taiNian:pTaiNian, tai:pTai, ming:pMing, shen:pShen }));
-  // v0.135.0 组合卦 6 行（三垣区）：自坐卦行后（勾选「组合卦」显示）
-  insertAfterAnchor(syRows, /data-row-type="gua"/, CG_SY_ORDER.map(function(o){ return cgRowSy(pAll, o[2], o[1], o[0]); }));
+  // v0.136.2 组合卦七柱口径 14 行（三垣段）：自坐卦行后（勾选「组合卦」显示）
+  insertAfterAnchor(syRows, /data-row-type="gua"/, CG_ALL_ORDER.map(function(o){ return cgRowSy(pAll, o[2], o[1], o[0]); }));
   // v0.43.0 追加：三垣区主坐后插七坐组，自坐后插坐年~坐时（三垣干对四柱支）与坐胎/坐命/坐身
   insertAfterAnchor(syRows, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(pAll, k, true); }));
   insertAfterAnchor(syRows, /data-row-type="zizuo"/, SIT_MAIN_KEYS.map(function(k){ return sitRowSy(pAll, k, true, SIT_MAIN_COL); }));
