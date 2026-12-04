@@ -5101,17 +5101,27 @@ function captureScreenshot() {
       tests.push(eq('TG T4:行首标签=卦理', gr.cells[0].textContent.trim(), '卦理'));
       tests.push(eq('TG T4:四柱区 7 列', gr.cells.length, 7));
       var P = data132;
-      var expCols = [P.nian, P.yue, P.ri, P.shi].map(function(p) { return A.guaName(p.gan, p.zhi); });
+      var strip = function(s) { return (s || '').replace(/<br>/g, ''); };
+      var expCols = [P.nian, P.yue, P.ri, P.shi].map(function(p) { return strip(A.guaNames(p.gan, p.zhi)); });
       var ln1R = tbl132.querySelector('tr[data-row-type~="ln1"]'), dy2R = tbl132.querySelector('tr[data-row-type~="dy2"]');
       var dyGz = pureCellText(ln1R.cells[5]) + pureCellText(dy2R.cells[5]);
       var lnGz = pureCellText(ln1R.cells[6]) + pureCellText(dy2R.cells[6]);
-      expCols.push(A.guaName(dyGz.substr(0,1), dyGz.substr(1,1)));
-      expCols.push(A.guaName(lnGz.substr(0,1), lnGz.substr(1,1)));
+      expCols.push(strip(A.guaNames(dyGz.substr(0,1), dyGz.substr(1,1))));
+      expCols.push(strip(A.guaNames(lnGz.substr(0,1), lnGz.substr(1,1))));
       var gotCols = [1,2,3,4,5,6].map(function(i) { return gr.cells[i] ? gr.cells[i].textContent : ''; });
       tests.push(eq('TG T4:年月日时+大运+流年卦名逐列一致', gotCols.join('|'), expCols.join('|')));
       tests.push(eq('TG T4:三垣卦理行胎元/命宫/身宫一致',
         [sy.cells[2], sy.cells[3], sy.cells[4]].map(function(c) { return c ? c.textContent : ''; }).join('|'),
-        [P.tai, P.ming, P.shen].map(function(p) { return A.guaName(p.gan, p.zhi); }).join('|')));
+        [P.tai, P.ming, P.shen].map(function(p) { return strip(A.guaNames(p.gan, p.zhi)); }).join('|')));
+      // T6 v0.134.0 易理扩展：天干×全部藏干（本气/中气/余气）逐一成卦，<br> 换行
+      tests.push(eq('TG T6:甲戌藏干三卦', A.guaNames('甲','戌'), '雷山小过<br>雷泽归妹<br>雷火丰'));
+      tests.push(eq('TG T6:单藏干支单卦', A.guaNames('戊','子'), '山水蒙'));
+      var domOk6 = true;
+      var colP6 = [P.nian, P.yue, P.ri, P.shi];
+      for (var c6 = 0; c6 < 4; c6++) {
+        if (gr.cells[c6+1] && gr.cells[c6+1].innerHTML !== (A.guaNames(colP6[c6].gan, colP6[c6].zhi) || '')) { domOk6 = false; break; }
+      }
+      tests.push(eq('TG T6:卦理格innerHTML含换行', domOk6, true));
       tests.push(eq('TG T4:出厂默认隐藏', gr.style.display, 'none'));
       R.setRowVisible('gua', true);
       tests.push(eq('TG T4:勾选后显示', gr.style.display !== 'none' && sy.style.display !== 'none', true));
@@ -5119,8 +5129,8 @@ function captureScreenshot() {
       tests.push(eq('TG T4:复原后隐藏', gr.style.display === 'none' && sy.style.display === 'none', true));
       // T5 切运值级刷新：大运戊午/流年壬子后尾列重算
       R._applyDLUpdates(tbl132, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, null);
-      tests.push(eq('TG T5:DL后大运列=山水贲', gr.cells[5].textContent, A.guaName('戊','午')));
-      tests.push(eq('TG T5:DL后流年列=山水蒙', gr.cells[6].textContent, A.guaName('壬','子')));
+      tests.push(eq('TG T5:DL后大运列=藏干全组合', gr.cells[5].textContent, strip(A.guaNames('戊','午'))));
+      tests.push(eq('TG T5:DL后流年列=藏干全组合', gr.cells[6].textContent, strip(A.guaNames('壬','子'))));
     }
 
     // T5b 运流区：大运行卦名 + 流年格悬停卦名

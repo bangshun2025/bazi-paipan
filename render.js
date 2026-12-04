@@ -678,26 +678,26 @@ function xyRowSy7(ps) {
 // ===== v0.132.0 卦理行：天干为上卦、地支主气为下卦，成卦显示卦名（如山水蒙）=====
 // 四柱区 7 列（含大运/流年）
 function guaRowMain(ps, pDy, pLn) {
-  function g(p) { return p ? ALGO.guaName(p.gan, p.zhi) : ''; }
+  function g(p) { return p ? ALGO.guaNames(p.gan, p.zhi) : ''; }
   return '<tr class="rm" data-row-type="gua"><td class="rl">卦理</td>'
     + '<td>' + g(ps.nian) + '</td><td>' + g(ps.yue) + '</td><td>' + g(ps.ri) + '</td><td>' + g(ps.shi) + '</td>'
     + '<td class="sep col-dy">' + g(pDy) + '</td><td class="col-ln">' + g(pLn) + '</td></tr>';
 }
 // 四柱区 5 列（无大运/流年，双胞胎默认分支）
 function guaRowMainNoLuck(ps) {
-  function g(p) { return p ? ALGO.guaName(p.gan, p.zhi) : ''; }
+  function g(p) { return p ? ALGO.guaNames(p.gan, p.zhi) : ''; }
   return '<tr class="rm" data-row-type="gua"><td class="rl">卦理</td>'
     + '<td>' + g(ps.nian) + '</td><td>' + g(ps.yue) + '</td><td>' + g(ps.ri) + '</td><td>' + g(ps.shi) + '</td></tr>';
 }
 // 三垣区 5 列（无尾列，双胞胎 si 循环补）— 纳音后锚点插入
 function guaRowSy(ps) {
-  function g(p) { return p ? ALGO.guaName(p.gan, p.zhi) : ''; }
+  function g(p) { return p ? ALGO.guaNames(p.gan, p.zhi) : ''; }
   return '<tr class="rm" data-sec="sanyuan" data-row-type="gua"><td class="rl">卦理</td>'
     + '<td>' + g(ps.taiNian) + '</td><td>' + g(ps.tai) + '</td><td>' + g(ps.ming) + '</td><td>' + g(ps.shen) + '</td></tr>';
 }
 // 三垣区 7 列（含尾占位列，主流程 renderChart 用）
 function guaRowSy7(ps) {
-  function g(p) { return p ? ALGO.guaName(p.gan, p.zhi) : ''; }
+  function g(p) { return p ? ALGO.guaNames(p.gan, p.zhi) : ''; }
   return '<tr class="rm" data-sec="sanyuan" data-row-type="gua"><td class="rl">卦理</td>'
     + '<td>' + g(ps.taiNian) + '</td><td>' + g(ps.tai) + '</td><td>' + g(ps.ming) + '</td><td>' + g(ps.shen) + '</td>'
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
@@ -4634,7 +4634,7 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
       // v0.29.0 星曜行（大运/流年列；u[5]/u[6] 回写 data-xy-gz）
       ['xy1', _xyName(pDy.gan+pDy.zhi), _xyName(pLn.gan+pLn.zhi), undefined, undefined, pDy.gan+pDy.zhi, pLn.gan+pLn.zhi],
       // v0.132.0 卦理行（大运/流年列）
-      ['gua', ALGO.guaName(pDy.gan, pDy.zhi), ALGO.guaName(pLn.gan, pLn.zhi)]
+      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)]
     ];
     // v0.43.0 追加：七坐组行大运/流年列（参照干由调用方传 refs，缺则不刷新）
     // v0.43.2 追加：坐年~坐时行（固定支遍历干，支由 refs 传 nianZhi/yueZhi/riZhi/shiZhi）
@@ -4667,7 +4667,7 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
       // v0.29.0 星曜行（大运/流年列；u[5]/u[6] 回写 data-xy-gz）
       ['xy1', _xyName(pDy.gan+pDy.zhi), _xyName(pLn.gan+pLn.zhi), undefined, undefined, pDy.gan+pDy.zhi, pLn.gan+pLn.zhi],
       // v0.132.0 卦理行（大运/流年列）
-      ['gua', ALGO.guaName(pDy.gan, pDy.zhi), ALGO.guaName(pLn.gan, pLn.zhi)]
+      ['gua', ALGO.guaNames(pDy.gan, pDy.zhi), ALGO.guaNames(pLn.gan, pLn.zhi)]
     ];
     // v0.43.0 追加：七坐组行大运/流年列（龙凤卡 7 列；参照干由调用方传 refs，缺则不刷新）
     // v0.43.2 追加：坐年~坐时行（固定支遍历干，支由 refs 传 nianZhi/yueZhi/riZhi/shiZhi）
@@ -5124,7 +5124,7 @@ function _mdlFillCell(cell, tr, p, isDy, isDy2, refs, sshCg, riGan) {
   else if (/\bdy2\b/.test(t)) cell.innerHTML = p.zhi;
   else if (/\bln2\b/.test(t)) cell.innerHTML = sshCg ? sshCgVert(p, isDy ? 'dayun' : 'liunian', 0, riGan, sshSelectedGroups(), ganSelectedGroups()) : p.cg;
   else if (/\bnayin\b/.test(t)) cell.innerHTML = p.ny;
-  else if (/\bgua\b/.test(t)) cell.innerHTML = window.ALGO ? ALGO.guaName(p.gan, p.zhi) : '';
+  else if (/\bgua\b/.test(t)) cell.innerHTML = window.ALGO ? ALGO.guaNames(p.gan, p.zhi) : '';
   else if (/\bnayun\b/.test(t)) cell.innerHTML = p.nayun;
   else if (/\bzhuzuo\b/.test(t)) cell.innerHTML = p.xy;
   else if (/\bzizuo\b/.test(t)) cell.innerHTML = p.zz;

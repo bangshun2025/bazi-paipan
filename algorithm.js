@@ -392,6 +392,23 @@ function guaName(gan, zhi) {
   return (row && row[dn]) || '';
 }
 
+// ===== v0.134.0 易理扩展：天干与地支全部藏干（本气/中气/余气）逐一成卦，<br> 换行 =====
+// 如 甲戌（藏干戊辛丁）→ 雷山小过<br>雷泽归妹<br>雷火丰 三卦竖排；供卦理行使用
+function guaNames(gan, zhi) {
+  if (!gan || !zhi) return '';
+  var up = CONST.GAN_GUA[gan];
+  if (!up) return '';
+  var cg = CONST.CANG_GAN[zhi] || [];
+  var out = [];
+  for (var i = 0; i < cg.length; i++) {
+    var dn = CONST.GAN_GUA[cg[i]];
+    var row = CONST.GUA64[up];
+    var nm = (row && dn && row[dn]) || '';
+    if (nm) out.push(nm);
+  }
+  return out.join('<br>');
+}
+
 function cangGanLayers(zhi, riGan, twin, pillarType) {
   const cg = CANG_GAN[zhi] || [];
   const layers = [];
@@ -1895,6 +1912,7 @@ function buildShunLabel(shun, gender, nianGan) {
     nayunChangSheng: nayunChangSheng,
     cangGanAt: cangGanAt,
     guaName: guaName,
+    guaNames: guaNames,
     cangGanText: cangGanText,
     jieCai: jieCai,
     cangGanLayers: cangGanLayers,
