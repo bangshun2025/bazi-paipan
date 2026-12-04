@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.135.0 | 2026-12-04 -->
+<!-- 八字排盘 ·  从真版 v0.136.0 | 2026-12-04 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -5569,6 +5569,16 @@ function guaNames(gan, zhi) {
   return out.join('<br>');
 }
 
+// ===== v0.136.0 组合卦：天干对天干成卦（上卦干 × 下卦干），每格单卦 =====
+// 坐X卦 = X干为下卦、列干为上卦；X坐卦反向
+function guaPair(ganUp, ganDn) {
+  if (!ganUp || !ganDn) return '';
+  var up = CONST.GAN_GUA[ganUp], dn = CONST.GAN_GUA[ganDn];
+  if (!up || !dn) return '';
+  var row = CONST.GUA64[up];
+  return (row && row[dn]) || '';
+}
+
 function cangGanLayers(zhi, riGan, twin, pillarType) {
   const cg = CANG_GAN[zhi] || [];
   const layers = [];
@@ -7073,6 +7083,7 @@ function buildShunLabel(shun, gender, nianGan) {
     cangGanAt: cangGanAt,
     guaName: guaName,
     guaNames: guaNames,
+    guaPair: guaPair,
     cangGanText: cangGanText,
     jieCai: jieCai,
     cangGanLayers: cangGanLayers,
@@ -13480,11 +13491,14 @@ function handleImportFile(event) {
   var loadFromArchive = ARCHIVE.loadFromArchive;
 
 var LEVEL_LABELS = ['少','简','中','详','全'];
-var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','gua','cgua','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
-var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', gua:'自坐卦', cgua:'组合卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
-var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','cgua','zizuo','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
+var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','zizuo','kongwang','zainakong','zaicikong','shensha'];
 var LEVEL_TZ_KEYS_A = ['nianzuo','yuezuo','zhuzuo','shizuo','taizuo','mingzuo','shenzuo'];
 var LEVEL_TZ_KEYS_B = ['zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen'];
+// v0.136.0 组合卦区（拆出总开关 cgua，14 项逐项勾选，与转置组同款两行七项）
+var LEVEL_CG_KEYS_A = ['zgRi','zgYue','zgNian','zgShi','zgShen','zgMing','zgTai'];
+var LEVEL_CG_KEYS_B = ['riZg','yueZg','nianZg','shiZg','shenZg','mingZg','taiZg'];
 var LEVEL_PRESETS = (function() {
   var steps = [{}, {zhuzuo:1,zizuo:1}, {xingyao:1,nayin:1,nayun:1}, {kongwang:1}, {shensha:1}];
   return steps.map(function(_, lv) {
@@ -13635,6 +13649,10 @@ function levelPopHTML(withSecs) {
   h += '</div><div class="clp-sep"></div><div class="clp-tzgrid">';
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
+  // v0.136.0 组合卦区：14 项逐项勾选（拆出总开关），与转置组同款两行七项
+  h += '</div><div class="clp-sep"></div><div class="clp-tzgrid" title="组合卦（天干对天干）">';
+  LEVEL_CG_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
+  LEVEL_CG_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   h += '</div>';
   if (withSecs) {
     h += '<div class="clp-sep"></div><div class="clp-rowbar" title="主盘面区块显示">';
@@ -13960,37 +13978,38 @@ function guaRowSy7(ps) {
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
 }
 
-// ===== v0.135.0 组合卦行（cgua，出厂隐藏）：仿 sit/zuo 行结构 =====
-function cgCellSit(zhi, p, ck) { return (zhi && p[ck] && p[ck].gan) ? ALGO.guaNames(p[ck].gan, zhi) : ''; }
-function cgCellZuo(gan, p, ck) { return (gan && p[ck] && p[ck].zhi) ? ALGO.guaNames(gan, p[ck].zhi) : ''; }
+// ===== v0.135.0 组合卦行（出厂隐藏，v0.136.0 改天干对天干、拆项逐勾）：仿 sit/zuo 行结构 =====
+// 坐X卦（zg*）= X干为下卦、各列干为上卦；X坐卦（*Zg）= X干为上卦、各列干为下卦
+function cgCell(dir, xGan, colP) {
+  var g = colP ? colP.gan : '';
+  return (xGan && g) ? (dir === 'sit' ? ALGO.guaPair(g, xGan) : ALGO.guaPair(xGan, g)) : '';
+}
 // 四柱区：年月日时 + 大运/流年列
 function cgRowMain(p, dir, colKey, key, luck) {
-  var X = p[colKey] || {};
+  var xGan = p[colKey] ? p[colKey].gan : '';
   var cols = ['nian','yue','ri','shi'];
-  function cell(ck) { return dir === 'sit' ? cgCellSit(X.zhi, p, ck) : cgCellZuo(X.gan, p, ck); }
   var dyC = '', lnC = '';
   if (luck) {
-    if (dir === 'sit') { dyC = (X.zhi && luck.dy.gan) ? ALGO.guaNames(luck.dy.gan, X.zhi) : ''; lnC = (X.zhi && luck.ln.gan) ? ALGO.guaNames(luck.ln.gan, X.zhi) : ''; }
-    else { dyC = (X.gan && luck.dy.zhi) ? ALGO.guaNames(X.gan, luck.dy.zhi) : ''; lnC = (X.gan && luck.ln.zhi) ? ALGO.guaNames(X.gan, luck.ln.zhi) : ''; }
+    if (dir === 'sit') { dyC = (xGan && luck.dy.gan) ? ALGO.guaPair(luck.dy.gan, xGan) : ''; lnC = (xGan && luck.ln.gan) ? ALGO.guaPair(luck.ln.gan, xGan) : ''; }
+    else { dyC = (xGan && luck.dy.gan) ? ALGO.guaPair(xGan, luck.dy.gan) : ''; lnC = (xGan && luck.ln.gan) ? ALGO.guaPair(xGan, luck.ln.gan) : ''; }
   }
   return '<tr class="rm" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cell(cols[0]) + '</td><td>' + cell(cols[1]) + '</td><td>' + cell(cols[2]) + '</td><td>' + cell(cols[3]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
     + (luck ? '<td class="sep col-dy">' + dyC + '</td><td class="col-ln">' + lnC + '</td>' : '') + '</tr>';
 }
 // 三垣区：胎年/胎元/命宫/身宫 + 尾占位列（与 zuoRowSy 同构）
 function cgRowSy(p, dir, colKey, key) {
-  var X = p[colKey] || {};
+  var xGan = p[colKey] ? p[colKey].gan : '';
   var cols = ['taiNian','tai','ming','shen'];
-  function cell(ck) { return dir === 'sit' ? cgCellSit(X.zhi, p, ck) : cgCellZuo(X.gan, p, ck); }
   return '<tr class="rm" data-sec="sanyuan" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cell(cols[0]) + '</td><td>' + cell(cols[1]) + '</td><td>' + cell(cols[2]) + '</td><td>' + cell(cols[3]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
 }
-// 切运值级刷新：重算所有组合卦行的大运/流年列（X 干支从表内 ln1/dy2 行读，避免依赖外部全量数据）
+// 切运值级刷新：重算所有组合卦行的大运/流年列（X 干从表内 ln1 行读，避免依赖外部全量数据）
 function refreshCguaRows(tableEl, pDy, pLn) {
   if (!tableEl) return 0;
-  var ln1 = tableEl.querySelector('tr[data-row-type~="ln1"]'), dy2 = tableEl.querySelector('tr[data-row-type~="dy2"]');
-  if (!ln1 || !dy2) return 0;
+  var ln1 = tableEl.querySelector('tr[data-row-type~="ln1"]');
+  if (!ln1) return 0;
   var CI = { nian:1, yue:2, ri:3, shi:4 };
   var n = 0;
   var rows = tableEl.querySelectorAll('tr[data-row-type~="cgua"]');
@@ -14003,11 +14022,10 @@ function refreshCguaRows(tableEl, pDy, pLn) {
     if (tr.getAttribute('data-sec') === 'sanyuan') continue; // 双保险：三垣区行不刷
     if (!tr.cells || tr.cells.length < 7) continue;
     var Xg = ln1.cells[ci] ? ln1.cells[ci].textContent : '';
-    var Xz = dy2.cells[ci] ? dy2.cells[ci].textContent : '';
-    if (!Xg || !Xz) continue;
+    if (!Xg) continue;
     var dyC = '', lnC = '';
-    if (dir === 'sit') { dyC = (pDy && pDy.gan) ? ALGO.guaNames(pDy.gan, Xz) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaNames(pLn.gan, Xz) : ''; }
-    else { dyC = (pDy && pDy.zhi) ? ALGO.guaNames(Xg, pDy.zhi) : ''; lnC = (pLn && pLn.zhi) ? ALGO.guaNames(Xg, pLn.zhi) : ''; }
+    if (dir === 'sit') { dyC = (pDy && pDy.gan) ? ALGO.guaPair(pDy.gan, Xg) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaPair(pLn.gan, Xg) : ''; }
+    else { dyC = (pDy && pDy.gan) ? ALGO.guaPair(Xg, pDy.gan) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaPair(Xg, pLn.gan) : ''; }
     tr.cells[5].innerHTML = dyC;
     tr.cells[6].innerHTML = lnC;
     n++;
@@ -27408,10 +27426,12 @@ function captureScreenshot() {
     tests.push(eq('点击后简分面板打开', lvPop && lvPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     tests.push(eq('面板五档按钮并排', String(lvPop.querySelectorAll('.clp-lv').length), '5'));
     tests.push(eq('五档首字=少', lvPop.querySelector('.clp-lv').textContent, '少'));
-    tests.push(eq('分组廿四项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '24'));
-    tests.push(eq('基础组十项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,组合卦,自坐,空亡,在哪空,在此空,神煞'));
-    tests.push(eq('转置组上行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
-    tests.push(eq('转置组下行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
+    tests.push(eq('分组卅七项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '37'));
+    tests.push(eq('基础组九项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,自坐,空亡,在哪空,在此空,神煞'));
+    tests.push(eq('转置组上行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
+    tests.push(eq('转置组下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
+    tests.push(eq('组合卦区上行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '坐日卦,坐月卦,坐年卦,坐时卦,坐身卦,坐命卦,坐胎卦'));
+    tests.push(eq('组合卦区下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '日坐卦,月坐卦,年坐卦,时坐卦,身坐卦,命坐卦,胎坐卦'));
     tests.push(eq('两组间分隔行', lvPop.querySelector('.clp-sep') ? 'Y' : 'N', 'Y'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));
     (function(){ var items=[].slice.call(lvPop.querySelectorAll('.clp-item')); var tgt=items.filter(function(l){ return l.textContent.trim()==='主坐'; })[0]; if(tgt) tgt.querySelector('input').click(); })();
@@ -28199,25 +28219,27 @@ function captureScreenshot() {
     tests.push(eq('TG T5b:流年格data-gua=卦名', li0 ? (li0.getAttribute('data-gua') || '') : '', liExpGua || ''));
     tests.push(eq('TG T5b:流年格title=卦名·提示', li0 ? (li0.getAttribute('title') || '') : '', (liExpGua ? liExpGua + ' · ' : '') + '点击切换流年 · 右键记录该年'));
 
-    // ===== T7 v0.135.0 组合卦（cgua）：坐X卦=X支下卦列干上卦；X坐卦=X干上卦列支下卦 =====
+    // ===== T7 v0.136.0 组合卦：天干对天干（坐X=X干下卦列干上卦；X坐=X干上卦列干下卦），14 项逐项勾选 =====
     var cgRows7 = tbl132 ? tbl132.querySelectorAll('tr[data-row-type~="cgua"]') : [];
     tests.push(eq('TG T7:组合卦行 14 条(四柱8+三垣6)', cgRows7.length, 14));
     var cgZr7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:ri"]') : null;
     tests.push(eq('TG T7:坐日卦行标签', cgZr7 ? cgZr7.cells[0].textContent.trim() : '', '坐日卦'));
-    tests.push(eq('TG T7:坐日卦年列=年干×日支', cgZr7 ? cgZr7.cells[1].innerHTML : '', A.guaNames(P.nian.gan, P.ri.zhi)));
+    tests.push(eq('TG T7:坐日卦年列=年干×日干', cgZr7 ? cgZr7.cells[1].innerHTML : '', A.guaPair(P.nian.gan, P.ri.gan)));
     var cgRz7 = tbl132 ? tbl132.querySelector('tr[data-cg="zuo:ri"]') : null;
     tests.push(eq('TG T7:日坐卦行标签', cgRz7 ? cgRz7.cells[0].textContent.trim() : '', '日坐卦'));
-    tests.push(eq('TG T7:日坐卦月列=日干×月支', cgRz7 ? cgRz7.cells[2].innerHTML : '', A.guaNames(P.ri.gan, P.yue.zhi)));
+    tests.push(eq('TG T7:日坐卦月列=日干×月干', cgRz7 ? cgRz7.cells[2].innerHTML : '', A.guaPair(P.ri.gan, P.yue.gan)));
     var cgZsh7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:shen"]') : null;
-    tests.push(eq('TG T7:坐身卦身宫列=身干×身支', cgZsh7 ? cgZsh7.cells[4].innerHTML : '', A.guaNames(P.shen.gan, P.shen.zhi)));
+    tests.push(eq('TG T7:坐身卦身宫列=身干×身干', cgZsh7 ? cgZsh7.cells[4].innerHTML : '', A.guaPair(P.shen.gan, P.shen.gan)));
     tests.push(eq('TG T7:出厂隐藏', cgZr7 ? cgZr7.style.display : '', 'none'));
-    R.setRowVisible('cgua', true);
-    tests.push(eq('TG T7:勾选后显示', cgZr7 ? cgZr7.style.display !== 'none' : false, true));
+    R.setRowVisible('zgRi', true);
+    tests.push(eq('TG T7:勾坐日卦后该行显示', cgZr7 ? cgZr7.style.display !== 'none' : false, true));
+    var cgZy7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:yue"]') : null;
+    tests.push(eq('TG T7:逐项性-坐月卦仍隐藏', cgZy7 ? cgZy7.style.display : '', 'none'));
     R._applyDLUpdates(tbl132, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, null);
-    tests.push(eq('TG T7:DL后坐日卦大运列=戊×日支', cgZr7 ? cgZr7.cells[5].innerHTML : '', A.guaNames('戊', P.ri.zhi)));
-    tests.push(eq('TG T7:DL后日坐卦流年列=日干×子', cgRz7 ? cgRz7.cells[6].innerHTML : '', A.guaNames(P.ri.gan, '子')));
-    R.setRowVisible('cgua', false);
-    tests.push(eq('TG T7:复原后隐藏', (cgZr7 && cgRz7) ? (cgZr7.style.display === 'none' && cgRz7.style.display === 'none') : false, true));
+    tests.push(eq('TG T7:DL后坐日卦大运列=戊×日干', cgZr7 ? cgZr7.cells[5].innerHTML : '', A.guaPair('戊', P.ri.gan)));
+    tests.push(eq('TG T7:DL后日坐卦流年列=日干×壬', cgRz7 ? cgRz7.cells[6].innerHTML : '', A.guaPair(P.ri.gan, '壬')));
+    R.setRowVisible('zgRi', false);
+    tests.push(eq('TG T7:复原后隐藏', (cgZr7 && cgZy7) ? (cgZr7.style.display === 'none' && cgZy7.style.display === 'none') : false, true));
 
     host.innerHTML = '';
   })();

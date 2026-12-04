@@ -229,11 +229,14 @@
   var loadFromArchive = ARCHIVE.loadFromArchive;
 
 var LEVEL_LABELS = ['少','简','中','详','全'];
-var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','gua','cgua','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
-var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', gua:'自坐卦', cgua:'组合卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
-var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','cgua','zizuo','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
+var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','zizuo','kongwang','zainakong','zaicikong','shensha'];
 var LEVEL_TZ_KEYS_A = ['nianzuo','yuezuo','zhuzuo','shizuo','taizuo','mingzuo','shenzuo'];
 var LEVEL_TZ_KEYS_B = ['zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen'];
+// v0.136.0 组合卦区（拆出总开关 cgua，14 项逐项勾选，与转置组同款两行七项）
+var LEVEL_CG_KEYS_A = ['zgRi','zgYue','zgNian','zgShi','zgShen','zgMing','zgTai'];
+var LEVEL_CG_KEYS_B = ['riZg','yueZg','nianZg','shiZg','shenZg','mingZg','taiZg'];
 var LEVEL_PRESETS = (function() {
   var steps = [{}, {zhuzuo:1,zizuo:1}, {xingyao:1,nayin:1,nayun:1}, {kongwang:1}, {shensha:1}];
   return steps.map(function(_, lv) {
@@ -384,6 +387,10 @@ function levelPopHTML(withSecs) {
   h += '</div><div class="clp-sep"></div><div class="clp-tzgrid">';
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
+  // v0.136.0 组合卦区：14 项逐项勾选（拆出总开关），与转置组同款两行七项
+  h += '</div><div class="clp-sep"></div><div class="clp-tzgrid" title="组合卦（天干对天干）">';
+  LEVEL_CG_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
+  LEVEL_CG_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   h += '</div>';
   if (withSecs) {
     h += '<div class="clp-sep"></div><div class="clp-rowbar" title="主盘面区块显示">';
@@ -709,37 +716,38 @@ function guaRowSy7(ps) {
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
 }
 
-// ===== v0.135.0 组合卦行（cgua，出厂隐藏）：仿 sit/zuo 行结构 =====
-function cgCellSit(zhi, p, ck) { return (zhi && p[ck] && p[ck].gan) ? ALGO.guaNames(p[ck].gan, zhi) : ''; }
-function cgCellZuo(gan, p, ck) { return (gan && p[ck] && p[ck].zhi) ? ALGO.guaNames(gan, p[ck].zhi) : ''; }
+// ===== v0.135.0 组合卦行（出厂隐藏，v0.136.0 改天干对天干、拆项逐勾）：仿 sit/zuo 行结构 =====
+// 坐X卦（zg*）= X干为下卦、各列干为上卦；X坐卦（*Zg）= X干为上卦、各列干为下卦
+function cgCell(dir, xGan, colP) {
+  var g = colP ? colP.gan : '';
+  return (xGan && g) ? (dir === 'sit' ? ALGO.guaPair(g, xGan) : ALGO.guaPair(xGan, g)) : '';
+}
 // 四柱区：年月日时 + 大运/流年列
 function cgRowMain(p, dir, colKey, key, luck) {
-  var X = p[colKey] || {};
+  var xGan = p[colKey] ? p[colKey].gan : '';
   var cols = ['nian','yue','ri','shi'];
-  function cell(ck) { return dir === 'sit' ? cgCellSit(X.zhi, p, ck) : cgCellZuo(X.gan, p, ck); }
   var dyC = '', lnC = '';
   if (luck) {
-    if (dir === 'sit') { dyC = (X.zhi && luck.dy.gan) ? ALGO.guaNames(luck.dy.gan, X.zhi) : ''; lnC = (X.zhi && luck.ln.gan) ? ALGO.guaNames(luck.ln.gan, X.zhi) : ''; }
-    else { dyC = (X.gan && luck.dy.zhi) ? ALGO.guaNames(X.gan, luck.dy.zhi) : ''; lnC = (X.gan && luck.ln.zhi) ? ALGO.guaNames(X.gan, luck.ln.zhi) : ''; }
+    if (dir === 'sit') { dyC = (xGan && luck.dy.gan) ? ALGO.guaPair(luck.dy.gan, xGan) : ''; lnC = (xGan && luck.ln.gan) ? ALGO.guaPair(luck.ln.gan, xGan) : ''; }
+    else { dyC = (xGan && luck.dy.gan) ? ALGO.guaPair(xGan, luck.dy.gan) : ''; lnC = (xGan && luck.ln.gan) ? ALGO.guaPair(xGan, luck.ln.gan) : ''; }
   }
   return '<tr class="rm" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cell(cols[0]) + '</td><td>' + cell(cols[1]) + '</td><td>' + cell(cols[2]) + '</td><td>' + cell(cols[3]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
     + (luck ? '<td class="sep col-dy">' + dyC + '</td><td class="col-ln">' + lnC + '</td>' : '') + '</tr>';
 }
 // 三垣区：胎年/胎元/命宫/身宫 + 尾占位列（与 zuoRowSy 同构）
 function cgRowSy(p, dir, colKey, key) {
-  var X = p[colKey] || {};
+  var xGan = p[colKey] ? p[colKey].gan : '';
   var cols = ['taiNian','tai','ming','shen'];
-  function cell(ck) { return dir === 'sit' ? cgCellSit(X.zhi, p, ck) : cgCellZuo(X.gan, p, ck); }
   return '<tr class="rm" data-sec="sanyuan" data-row-type="' + key + ' cgua" data-cg="' + dir + ':' + colKey + '"><td class="rl">' + CG_LABELS[key] + '</td>'
-    + '<td>' + cell(cols[0]) + '</td><td>' + cell(cols[1]) + '</td><td>' + cell(cols[2]) + '</td><td>' + cell(cols[3]) + '</td>'
+    + '<td>' + cgCell(dir, xGan, p[cols[0]]) + '</td><td>' + cgCell(dir, xGan, p[cols[1]]) + '</td><td>' + cgCell(dir, xGan, p[cols[2]]) + '</td><td>' + cgCell(dir, xGan, p[cols[3]]) + '</td>'
     + '<td class="sep"></td><td class="col-ln"></td></tr>';
 }
-// 切运值级刷新：重算所有组合卦行的大运/流年列（X 干支从表内 ln1/dy2 行读，避免依赖外部全量数据）
+// 切运值级刷新：重算所有组合卦行的大运/流年列（X 干从表内 ln1 行读，避免依赖外部全量数据）
 function refreshCguaRows(tableEl, pDy, pLn) {
   if (!tableEl) return 0;
-  var ln1 = tableEl.querySelector('tr[data-row-type~="ln1"]'), dy2 = tableEl.querySelector('tr[data-row-type~="dy2"]');
-  if (!ln1 || !dy2) return 0;
+  var ln1 = tableEl.querySelector('tr[data-row-type~="ln1"]');
+  if (!ln1) return 0;
   var CI = { nian:1, yue:2, ri:3, shi:4 };
   var n = 0;
   var rows = tableEl.querySelectorAll('tr[data-row-type~="cgua"]');
@@ -752,11 +760,10 @@ function refreshCguaRows(tableEl, pDy, pLn) {
     if (tr.getAttribute('data-sec') === 'sanyuan') continue; // 双保险：三垣区行不刷
     if (!tr.cells || tr.cells.length < 7) continue;
     var Xg = ln1.cells[ci] ? ln1.cells[ci].textContent : '';
-    var Xz = dy2.cells[ci] ? dy2.cells[ci].textContent : '';
-    if (!Xg || !Xz) continue;
+    if (!Xg) continue;
     var dyC = '', lnC = '';
-    if (dir === 'sit') { dyC = (pDy && pDy.gan) ? ALGO.guaNames(pDy.gan, Xz) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaNames(pLn.gan, Xz) : ''; }
-    else { dyC = (pDy && pDy.zhi) ? ALGO.guaNames(Xg, pDy.zhi) : ''; lnC = (pLn && pLn.zhi) ? ALGO.guaNames(Xg, pLn.zhi) : ''; }
+    if (dir === 'sit') { dyC = (pDy && pDy.gan) ? ALGO.guaPair(pDy.gan, Xg) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaPair(pLn.gan, Xg) : ''; }
+    else { dyC = (pDy && pDy.gan) ? ALGO.guaPair(Xg, pDy.gan) : ''; lnC = (pLn && pLn.gan) ? ALGO.guaPair(Xg, pLn.gan) : ''; }
     tr.cells[5].innerHTML = dyC;
     tr.cells[6].innerHTML = lnC;
     n++;

@@ -4352,10 +4352,12 @@ function captureScreenshot() {
     tests.push(eq('点击后简分面板打开', lvPop && lvPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     tests.push(eq('面板五档按钮并排', String(lvPop.querySelectorAll('.clp-lv').length), '5'));
     tests.push(eq('五档首字=少', lvPop.querySelector('.clp-lv').textContent, '少'));
-    tests.push(eq('分组廿四项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '24'));
-    tests.push(eq('基础组十项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,组合卦,自坐,空亡,在哪空,在此空,神煞'));
-    tests.push(eq('转置组上行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
-    tests.push(eq('转置组下行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
+    tests.push(eq('分组卅七项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '37'));
+    tests.push(eq('基础组九项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,自坐,空亡,在哪空,在此空,神煞'));
+    tests.push(eq('转置组上行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
+    tests.push(eq('转置组下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
+    tests.push(eq('组合卦区上行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '坐日卦,坐月卦,坐年卦,坐时卦,坐身卦,坐命卦,坐胎卦'));
+    tests.push(eq('组合卦区下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '日坐卦,月坐卦,年坐卦,时坐卦,身坐卦,命坐卦,胎坐卦'));
     tests.push(eq('两组间分隔行', lvPop.querySelector('.clp-sep') ? 'Y' : 'N', 'Y'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));
     (function(){ var items=[].slice.call(lvPop.querySelectorAll('.clp-item')); var tgt=items.filter(function(l){ return l.textContent.trim()==='主坐'; })[0]; if(tgt) tgt.querySelector('input').click(); })();
@@ -5143,25 +5145,27 @@ function captureScreenshot() {
     tests.push(eq('TG T5b:流年格data-gua=卦名', li0 ? (li0.getAttribute('data-gua') || '') : '', liExpGua || ''));
     tests.push(eq('TG T5b:流年格title=卦名·提示', li0 ? (li0.getAttribute('title') || '') : '', (liExpGua ? liExpGua + ' · ' : '') + '点击切换流年 · 右键记录该年'));
 
-    // ===== T7 v0.135.0 组合卦（cgua）：坐X卦=X支下卦列干上卦；X坐卦=X干上卦列支下卦 =====
+    // ===== T7 v0.136.0 组合卦：天干对天干（坐X=X干下卦列干上卦；X坐=X干上卦列干下卦），14 项逐项勾选 =====
     var cgRows7 = tbl132 ? tbl132.querySelectorAll('tr[data-row-type~="cgua"]') : [];
     tests.push(eq('TG T7:组合卦行 14 条(四柱8+三垣6)', cgRows7.length, 14));
     var cgZr7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:ri"]') : null;
     tests.push(eq('TG T7:坐日卦行标签', cgZr7 ? cgZr7.cells[0].textContent.trim() : '', '坐日卦'));
-    tests.push(eq('TG T7:坐日卦年列=年干×日支', cgZr7 ? cgZr7.cells[1].innerHTML : '', A.guaNames(P.nian.gan, P.ri.zhi)));
+    tests.push(eq('TG T7:坐日卦年列=年干×日干', cgZr7 ? cgZr7.cells[1].innerHTML : '', A.guaPair(P.nian.gan, P.ri.gan)));
     var cgRz7 = tbl132 ? tbl132.querySelector('tr[data-cg="zuo:ri"]') : null;
     tests.push(eq('TG T7:日坐卦行标签', cgRz7 ? cgRz7.cells[0].textContent.trim() : '', '日坐卦'));
-    tests.push(eq('TG T7:日坐卦月列=日干×月支', cgRz7 ? cgRz7.cells[2].innerHTML : '', A.guaNames(P.ri.gan, P.yue.zhi)));
+    tests.push(eq('TG T7:日坐卦月列=日干×月干', cgRz7 ? cgRz7.cells[2].innerHTML : '', A.guaPair(P.ri.gan, P.yue.gan)));
     var cgZsh7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:shen"]') : null;
-    tests.push(eq('TG T7:坐身卦身宫列=身干×身支', cgZsh7 ? cgZsh7.cells[4].innerHTML : '', A.guaNames(P.shen.gan, P.shen.zhi)));
+    tests.push(eq('TG T7:坐身卦身宫列=身干×身干', cgZsh7 ? cgZsh7.cells[4].innerHTML : '', A.guaPair(P.shen.gan, P.shen.gan)));
     tests.push(eq('TG T7:出厂隐藏', cgZr7 ? cgZr7.style.display : '', 'none'));
-    R.setRowVisible('cgua', true);
-    tests.push(eq('TG T7:勾选后显示', cgZr7 ? cgZr7.style.display !== 'none' : false, true));
+    R.setRowVisible('zgRi', true);
+    tests.push(eq('TG T7:勾坐日卦后该行显示', cgZr7 ? cgZr7.style.display !== 'none' : false, true));
+    var cgZy7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:yue"]') : null;
+    tests.push(eq('TG T7:逐项性-坐月卦仍隐藏', cgZy7 ? cgZy7.style.display : '', 'none'));
     R._applyDLUpdates(tbl132, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, null);
-    tests.push(eq('TG T7:DL后坐日卦大运列=戊×日支', cgZr7 ? cgZr7.cells[5].innerHTML : '', A.guaNames('戊', P.ri.zhi)));
-    tests.push(eq('TG T7:DL后日坐卦流年列=日干×子', cgRz7 ? cgRz7.cells[6].innerHTML : '', A.guaNames(P.ri.gan, '子')));
-    R.setRowVisible('cgua', false);
-    tests.push(eq('TG T7:复原后隐藏', (cgZr7 && cgRz7) ? (cgZr7.style.display === 'none' && cgRz7.style.display === 'none') : false, true));
+    tests.push(eq('TG T7:DL后坐日卦大运列=戊×日干', cgZr7 ? cgZr7.cells[5].innerHTML : '', A.guaPair('戊', P.ri.gan)));
+    tests.push(eq('TG T7:DL后日坐卦流年列=日干×壬', cgRz7 ? cgRz7.cells[6].innerHTML : '', A.guaPair(P.ri.gan, '壬')));
+    R.setRowVisible('zgRi', false);
+    tests.push(eq('TG T7:复原后隐藏', (cgZr7 && cgZy7) ? (cgZr7.style.display === 'none' && cgZy7.style.display === 'none') : false, true));
 
     host.innerHTML = '';
   })();

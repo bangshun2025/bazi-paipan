@@ -409,6 +409,16 @@ function guaNames(gan, zhi) {
   return out.join('<br>');
 }
 
+// ===== v0.136.0 组合卦：天干对天干成卦（上卦干 × 下卦干），每格单卦 =====
+// 坐X卦 = X干为下卦、列干为上卦；X坐卦反向
+function guaPair(ganUp, ganDn) {
+  if (!ganUp || !ganDn) return '';
+  var up = CONST.GAN_GUA[ganUp], dn = CONST.GAN_GUA[ganDn];
+  if (!up || !dn) return '';
+  var row = CONST.GUA64[up];
+  return (row && row[dn]) || '';
+}
+
 function cangGanLayers(zhi, riGan, twin, pillarType) {
   const cg = CANG_GAN[zhi] || [];
   const layers = [];
@@ -1913,6 +1923,7 @@ function buildShunLabel(shun, gender, nianGan) {
     cangGanAt: cangGanAt,
     guaName: guaName,
     guaNames: guaNames,
+    guaPair: guaPair,
     cangGanText: cangGanText,
     jieCai: jieCai,
     cangGanLayers: cangGanLayers,
