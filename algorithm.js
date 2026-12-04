@@ -380,6 +380,18 @@ function jieCai(gan) {
   const i = TG.indexOf(gan);
   return i >= 0 ? TG[i ^ 1] : null; // 异或翻转阴阳位：甲↔乙 丙↔丁 戊↔己 庚↔辛 壬↔癸
 }
+// ===== v0.132.0 卦理：天干为上卦、地支主气（本气）为下卦，成卦取名 =====
+// 甲震 乙巽 丙丁离 戊艮 己坤 庚乾 辛兑 壬癸坎；如 戊+子 → 艮上坎下 = 山水蒙
+function guaName(gan, zhi) {
+  if (!gan || !zhi) return '';
+  var bg = (CONST.CANG_GAN[zhi] || [])[0];   // 地支主气（本气藏干）
+  if (!bg) return '';
+  var up = CONST.GAN_GUA[gan], dn = CONST.GAN_GUA[bg];
+  if (!up || !dn) return '';
+  var row = CONST.GUA64[up];
+  return (row && row[dn]) || '';
+}
+
 function cangGanLayers(zhi, riGan, twin, pillarType) {
   const cg = CANG_GAN[zhi] || [];
   const layers = [];
@@ -1882,6 +1894,7 @@ function buildShunLabel(shun, gender, nianGan) {
     changSheng: changSheng,
     nayunChangSheng: nayunChangSheng,
     cangGanAt: cangGanAt,
+    guaName: guaName,
     cangGanText: cangGanText,
     jieCai: jieCai,
     cangGanLayers: cangGanLayers,

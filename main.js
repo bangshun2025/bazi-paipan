@@ -3327,8 +3327,8 @@ function captureScreenshot() {
     var tbl = firstChart(host);
     tests.push(eq('v0.29 T02:容器含 table.chart', !!tbl, true));
     if (tbl) {
-      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','kongwang','zainakong','zaicikong','shensha'];
-      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','gua','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','gua','nayun','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','kongwang','zainakong','zaicikong','shensha'];
       var seq = typeSeq(tbl);
       tests.push(eq('v0.29 T02:主表+三垣行序（藏气→星曜→纳音）', seq.join(','), EXP_MAIN.concat(EXP_SY).join(',')));
       tests.push(eq('v0.29 T02:星曜行紧邻于纳音行之前', seq.indexOf('xingyao') === seq.indexOf('nayin') - 1, true));
@@ -4352,13 +4352,13 @@ function captureScreenshot() {
     tests.push(eq('点击后简分面板打开', lvPop && lvPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     tests.push(eq('面板五档按钮并排', String(lvPop.querySelectorAll('.clp-lv').length), '5'));
     tests.push(eq('五档首字=少', lvPop.querySelector('.clp-lv').textContent, '少'));
-    tests.push(eq('分组廿二项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '22'));
-    tests.push(eq('基础组八项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐,空亡,在哪空,在此空,神煞'));
+    tests.push(eq('分组廿三项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '23'));
+    tests.push(eq('基础组九项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,卦理,自坐,空亡,在哪空,在此空,神煞'));
     tests.push(eq('转置组上行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
     tests.push(eq('转置组下行七项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身'));
     tests.push(eq('两组间分隔行', lvPop.querySelector('.clp-sep') ? 'Y' : 'N', 'Y'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));
-    [].slice.call(lvPop.querySelectorAll('.clp-item input'))[10].click();
+    [].slice.call(lvPop.querySelectorAll('.clp-item input'))[11].click();
     tests.push(eq('手动勾主坐后对比卡行显示', (function(){ var r=document.querySelector('#cmpTrack tr[data-row-type~="zhuzuo"]'); return r && r.style.display !== 'none' ? 'Y' : 'N'; })(), 'Y'));
     var mainT2 = document.querySelector('#output table.chart');
     tests.push(eq('主页表主坐行同步显示', mainT2 ? (mainT2.querySelector('tr[data-row-type~="zhuzuo"]').style.display !== 'none' ? 'Y' : 'N') : 'Y', 'Y'));
@@ -5055,6 +5055,84 @@ function captureScreenshot() {
     R.setRowVisible('zainakong', false);
     R.setRowVisible('zaicikong', false);
     tests.push(eq('KWZ T6:取消勾选后隐藏', (za2.style.display === 'none' && ciSy2.style.display === 'none') ? 'Y' : 'N', 'Y'));
+    host.innerHTML = '';
+  })();
+
+  // ===== v0.132.0 卦理：干支配卦（TG）=====
+  (function() {
+    if (!/[?&]test=1(&|$)/.test(location.search)) return;
+    var A = window.ALGO, C = window.CONST, R = window.RENDER;
+    if (!A || !C || !R) { tests.push(fail('TG 前置: ALGO/CONST/RENDER 已挂载', '缺失')); return; }
+
+    // T1 天干配卦映射（甲震 乙巽 丙丁离 戊艮 己坤 庚乾 辛兑 壬癸坎）
+    var EXP_GG = { '甲':'震','乙':'巽','丙':'离','丁':'离','戊':'艮','己':'坤','庚':'乾','辛':'兑','壬':'坎','癸':'坎' };
+    var ggOk = Object.keys(EXP_GG).every(function(g) { return C.GAN_GUA[g] === EXP_GG[g]; }) && Object.keys(C.GAN_GUA).length === 10;
+    tests.push(eq('TG T1:GAN_GUA 十干映射全对', ggOk, true));
+
+    // T2 64 卦表完整（8 上卦 × 8 下卦 = 64，无空名）
+    var upKeys = Object.keys(C.GUA64), n64 = 0, empty64 = 0;
+    upKeys.forEach(function(u) { Object.keys(C.GUA64[u]).forEach(function(d) { n64++; if (!C.GUA64[u][d]) empty64++; }); });
+    tests.push(eq('TG T2:GUA64 上卦 8 组', upKeys.length, 8));
+    tests.push(eq('TG T2:GUA64 组合 64 项且无空名', n64 === 64 && empty64 === 0, true));
+
+    // T3 guaName 样例（含用户例：戊子=山水蒙）
+    tests.push(eq('TG T3:戊子=山水蒙', A.guaName('戊','子'), '山水蒙'));
+    tests.push(eq('TG T3:甲子=雷水解', A.guaName('甲','子'), '雷水解'));
+    tests.push(eq('TG T3:庚午=天火同人', A.guaName('庚','午'), '天火同人'));
+    tests.push(eq('TG T3:乙酉=风泽中孚', A.guaName('乙','酉'), '风泽中孚'));
+    tests.push(eq('TG T3:壬寅=水雷屯', A.guaName('壬','寅'), '水雷屯'));
+    tests.push(eq('TG T3:癸亥=坎为水', A.guaName('癸','亥'), '坎为水'));
+    tests.push(eq('TG T3:丙申=火天大有', A.guaName('丙','申'), '火天大有'));
+    tests.push(eq('TG T3:丁卯=火风鼎', A.guaName('丁','卯'), '火风鼎'));
+    tests.push(eq('TG T3:空入参/非法支=空串', A.guaName('','子') + '/' + A.guaName('戊','') + '/' + A.guaName('戊','甲'), '//'));
+
+    // T4 DOM：主表+三垣卦理行（四柱区 7 列、三垣区，出厂隐藏、勾选显示）
+    var host = document.getElementById('t132-gua');
+    if (!host) { host = document.createElement('div'); host.id = 't132-gua'; document.body.appendChild(host); }
+    var data132 = paipan('卦理测试', '男', 1980, 1, 6, 12, 0);
+    var threw132 = false;
+    try { R.renderChart(data132, undefined, 't132-gua'); } catch (e) { threw132 = true; }
+    tests.push(eq('TG T4:renderChart 不抛', threw132, false));
+    var tbl132 = host.querySelector('table.chart');
+    var guaRows = tbl132 ? tbl132.querySelectorAll('tr[data-row-type~="gua"]') : [];
+    tests.push(eq('TG T4:卦理行 2 条(四柱区+三垣区)', guaRows.length, 2));
+    if (guaRows.length === 2) {
+      var gr = guaRows[0], sy = guaRows[1];
+      tests.push(eq('TG T4:行首标签=卦理', gr.cells[0].textContent.trim(), '卦理'));
+      tests.push(eq('TG T4:四柱区 7 列', gr.cells.length, 7));
+      var P = data132;
+      var expCols = [P.nian, P.yue, P.ri, P.shi].map(function(p) { return A.guaName(p.gan, p.zhi); });
+      var ln1R = tbl132.querySelector('tr[data-row-type~="ln1"]'), dy2R = tbl132.querySelector('tr[data-row-type~="dy2"]');
+      var dyGz = pureCellText(ln1R.cells[5]) + pureCellText(dy2R.cells[5]);
+      var lnGz = pureCellText(ln1R.cells[6]) + pureCellText(dy2R.cells[6]);
+      expCols.push(A.guaName(dyGz.substr(0,1), dyGz.substr(1,1)));
+      expCols.push(A.guaName(lnGz.substr(0,1), lnGz.substr(1,1)));
+      var gotCols = [1,2,3,4,5,6].map(function(i) { return gr.cells[i] ? gr.cells[i].textContent : ''; });
+      tests.push(eq('TG T4:年月日时+大运+流年卦名逐列一致', gotCols.join('|'), expCols.join('|')));
+      tests.push(eq('TG T4:三垣卦理行胎元/命宫/身宫一致',
+        [sy.cells[2], sy.cells[3], sy.cells[4]].map(function(c) { return c ? c.textContent : ''; }).join('|'),
+        [P.tai, P.ming, P.shen].map(function(p) { return A.guaName(p.gan, p.zhi); }).join('|')));
+      tests.push(eq('TG T4:出厂默认隐藏', gr.style.display, 'none'));
+      R.setRowVisible('gua', true);
+      tests.push(eq('TG T4:勾选后显示', gr.style.display !== 'none' && sy.style.display !== 'none', true));
+      R.setRowVisible('gua', false);
+      tests.push(eq('TG T4:复原后隐藏', gr.style.display === 'none' && sy.style.display === 'none', true));
+      // T5 切运值级刷新：大运戊午/流年壬子后尾列重算
+      R._applyDLUpdates(tbl132, { zhi:'午', gan:'戊' }, { zhi:'子', gan:'壬' }, true, null);
+      tests.push(eq('TG T5:DL后大运列=山水贲', gr.cells[5].textContent, A.guaName('戊','午')));
+      tests.push(eq('TG T5:DL后流年列=山水蒙', gr.cells[6].textContent, A.guaName('壬','子')));
+    }
+
+    // T5b 运流区：大运行卦名 + 流年格悬停卦名
+    var dyCell0 = host.querySelector('[data-dy="0"]');
+    var dyGua = dyCell0 ? dyCell0.querySelector('.dy-gua') : null;
+    var dy0 = data132.daYun && data132.daYun[0] ? data132.daYun[0] : null;
+    tests.push(eq('TG T5b:大运行卦名=guaName(运干,运支)', dyGua && dy0 ? dyGua.textContent : '', dy0 ? (A.guaName(dy0.gan, dy0.zhi) || '') : ''));
+    var li0 = host.querySelector('.liu-row .li[data-di]:not([data-di="-1"])');
+    var liExpGua = dy0 ? (function() { var gz = A.liuNianJZ(dy0.startYear); return A.guaName(gz[0], gz[1]); })() : '';
+    tests.push(eq('TG T5b:流年格data-gua=卦名', li0 ? (li0.getAttribute('data-gua') || '') : '', liExpGua || ''));
+    tests.push(eq('TG T5b:流年格title=卦名·提示', li0 ? (li0.getAttribute('title') || '') : '', (liExpGua ? liExpGua + ' · ' : '') + '点击切换流年 · 右键记录该年'));
+
     host.innerHTML = '';
   })();
 
