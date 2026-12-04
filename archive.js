@@ -539,7 +539,14 @@ function autoSaveArchive() {
   d.gongWeiType = baziData.gongWeiType;
   var existIdx = archives.findIndex(function(a) { return a.name === d.name && a.gender === d.gender; });
   if (existIdx >= 0) {
-    archives[existIdx] = Object.assign({}, archives[existIdx], d, {updatedAt: ts});
+    // v0.133.0 身份字段防清空：排盘表单没填艺名/昵称时，不得抹掉档案里已存的值
+    //（邦顺 2026-12-04 实锤：档案弹窗改好的艺名被空表单的自动同步覆盖回空）
+    var prev = archives[existIdx];
+    var merged = Object.assign({}, prev, d, {updatedAt: ts});
+    ['yiming', 'nickname'].forEach(function(k) {
+      if (!String(d[k] || '').trim() && String(prev[k] || '').trim()) merged[k] = prev[k];
+    });
+    archives[existIdx] = merged;
     recordUsage(archives[existIdx].id);
   } else {
     var nid = Date.now();

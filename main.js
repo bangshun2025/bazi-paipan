@@ -10740,6 +10740,45 @@ window.__testAppend = function(t) {
     } catch (e2) {}
   })();
 
+  // ===== v0.133.0 autoSaveArchive 身份字段防清空：排盘表单空艺名/昵称不得抹掉档案已存值 =====
+  (async function(){
+    if (!/[\?&]test=1(&|$)/.test(location.search)) return;
+    var pushY = function(t) { if (window.__testAppend) window.__testAppend(t); };
+    var A = window.ARCHIVE;
+    var origArchsY = null;
+    var prevFormY = null;
+    try {
+      await new Promise(function(r){ setTimeout(r, 0); }); // 等 CMP 的 finally 把真实档案表还原完
+      origArchsY = A.getArchives();
+      prevFormY = A.getFormData();
+      var arcY = { nickname: '保昵称', yiming: '保艺名', name: 'YM防清空盘', gender: '男', year: 1988, month: 12, day: 31, hour: 5, min: 0, calendarType: 'solar' };
+      A.saveArchivesRaw([arcY]);
+      // 场景1：档案有艺名/昵称，排盘表单两栏为空 → 自动同步不得清掉
+      A.setFormData({ name: 'YM防清空盘', gender: '男', nickname: '', yiming: '', year: 1988, month: 12, day: 31, hour: 5, min: 0, calendarType: 'solar', useSolar: false });
+      A.autoSaveArchive();
+      var afterY = A.getArchives().filter(function(a){ return a.name === 'YM防清空盘'; })[0] || {};
+      pushY({ ok: afterY.yiming === '保艺名', label: 'YM1: 空表单排盘不清档案艺名', detail: 'yiming=' + JSON.stringify(afterY.yiming) });
+      pushY({ ok: afterY.nickname === '保昵称', label: 'YM2: 空表单排盘不清档案昵称', detail: 'nickname=' + JSON.stringify(afterY.nickname) });
+      // 场景2：表单填了新艺名 → 照常覆盖
+      A.setFormData({ name: 'YM防清空盘', gender: '男', nickname: '', yiming: '新艺名', year: 1988, month: 12, day: 31, hour: 5, min: 0, calendarType: 'solar', useSolar: false });
+      A.autoSaveArchive();
+      var afterY2 = A.getArchives().filter(function(a){ return a.name === 'YM防清空盘'; })[0] || {};
+      pushY({ ok: afterY2.yiming === '新艺名', label: 'YM3: 表单有值时艺名照常覆盖', detail: 'yiming=' + JSON.stringify(afterY2.yiming) });
+      // 场景3：档案里已显式清空（编辑弹窗路径）→ 排盘后保持空，不冒幻值
+      A.saveArchivesRaw([Object.assign({}, afterY2, { yiming: '', nickname: '' })]);
+      A.setFormData({ name: 'YM防清空盘', gender: '男', nickname: '', yiming: '', year: 1988, month: 12, day: 31, hour: 5, min: 0, calendarType: 'solar', useSolar: false });
+      A.autoSaveArchive();
+      var afterY3 = A.getArchives().filter(function(a){ return a.name === 'YM防清空盘'; })[0] || {};
+      pushY({ ok: afterY3.yiming === '' && afterY3.nickname === '', label: 'YM4: 档案已显式清空时排盘保持空', detail: 'yiming=' + JSON.stringify(afterY3.yiming) });
+    } catch (e) {
+      pushY({ ok: false, label: 'YM 异常', detail: e && e.message ? e.message : String(e) });
+    }
+    try {
+      if (prevFormY) A.setFormData(prevFormY);
+      if (origArchsY) A.saveArchivesRaw(origArchsY);
+    } catch (e2) {}
+  })();
+
   // ===== 挂载到全局命名空间 =====
   window.APP = {
     onProvChange: onProvChange,
