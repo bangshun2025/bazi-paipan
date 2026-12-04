@@ -382,20 +382,20 @@ function levelPopHTML(withSecs) {
   var h = '<div class="clp-levels">';
   for (var i = 0; i < 5; i++)
     h += '<button class="clp-lv' + (i === cur ? ' active' : '') + '" onclick="RENDER.setLevelPreset(' + i + ')">' + LEVEL_LABELS[i] + '</button>';
-  h += '</div><div class="clp-rowbar">';
+  h += '</div><div class="clp-zone"><div class="clp-ztitle">基础</div><div class="clp-rowbar">';
   LEVEL_BASE_KEYS.forEach(function(k) { h += levelItemHTML(k); });
-  h += '</div><div class="clp-sep"></div><div class="clp-tzgrid">';
+  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">十二长生</div><div class="clp-tzgrid">';
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   // v0.136.0 组合卦区：14 项逐项勾选（拆出总开关），与转置组同款两行七项
-  h += '</div><div class="clp-sep"></div><div class="clp-tzgrid" title="组合卦（天干对天干）">';
+  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">组合卦</div><div class="clp-tzgrid">';
   LEVEL_CG_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_CG_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
-  h += '</div>';
+  h += '</div></div>';
   if (withSecs) {
-    h += '<div class="clp-sep"></div><div class="clp-rowbar" title="主盘面区块显示">';
+    h += '<div class="clp-zone"><div class="clp-ztitle">区块</div><div class="clp-rowbar">';
     CHART_SEC_DEFS.forEach(function(d) { h += chartSecItemHTML(d[0], d[1]); });
-    h += '</div>';
+    h += '</div></div>';
   }
   return h;
 }
