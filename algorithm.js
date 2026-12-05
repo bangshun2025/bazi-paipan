@@ -379,6 +379,22 @@ function genLevel(wx, zhi) {
 function tongGen(gan, zhi) {
   return gan && zhi ? genLevel(WU_XING[gan], zhi) : '';
 }
+// ============ v0.142.0 旺相休囚死（旺衰）：干五行 × 支令（月令/运令/流年令本气） ============
+// 季节由支定：寅卯=春 辰=四季 巳午=夏 未=四季 申酉=秋 戌=四季 亥子=冬 丑=四季
+// 与「支本气五行」法等价（辰戌丑未本气皆土、巳午未中未土、亥子丑中丑土）
+var _WS_SEASON = { '寅':'春','卯':'春','辰':'四季','巳':'夏','午':'夏','未':'四季','申':'秋','酉':'秋','戌':'四季','亥':'冬','子':'冬','丑':'四季' };
+var _WS_TABLE = {
+  '春': { '木':'旺','火':'相','水':'休','金':'囚','土':'死' },
+  '夏': { '火':'旺','土':'相','木':'休','水':'囚','金':'死' },
+  '四季': { '土':'旺','金':'相','火':'休','木':'囚','水':'死' },
+  '秋': { '金':'旺','水':'相','土':'休','火':'囚','木':'死' },
+  '冬': { '水':'旺','木':'相','金':'休','土':'囚','火':'死' }
+};
+function wangXuaiSi(gan, zhi) {
+  var season = _WS_SEASON[zhi];
+  var wx = gan ? WU_XING[gan] : '';
+  return season && wx ? (_WS_TABLE[season][wx] || '') : '';
+}
 function nayinQiang(nayinName, yueZhi) {
   if (!nayinName || !yueZhi) return '';
   return genLevel(nayinName[nayinName.length - 1], yueZhi);
@@ -1962,6 +1978,7 @@ function buildShunLabel(shun, gender, nianGan) {
     nayinQiang: nayinQiang,
     genLevel: genLevel,
     tongGen: tongGen,
+    wangXuaiSi: wangXuaiSi,
     cangGanAt: cangGanAt,
     guaName: guaName,
     guaNames: guaNames,
