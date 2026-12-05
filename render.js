@@ -517,7 +517,7 @@ function applyLevelRows() {
 }
 
 function levelItemHTML(k) {
-  return '<label class="clp-item"><input type="checkbox"' + (_levelRows[k] ? ' checked' : '') + ' onchange="RENDER.setRowVisible(\'' + k + '\', this.checked)">' + LEVEL_ROW_LABELS[k] + '</label>';
+  return '<label class="clp-item" data-k="' + k + '"><input type="checkbox"' + (_levelRows[k] ? ' checked' : '') + ' onchange="RENDER.setRowVisible(\'' + k + '\', this.checked)">' + LEVEL_ROW_LABELS[k] + '</label>';
 }
 function chartSecItemHTML(k, label) {
   return '<label class="clp-item"><input type="checkbox" data-csec="' + k + '"' + (_chartSecs[k] ? ' checked' : '') + ' onchange="RENDER.setChartSecVisible(\'' + k + '\', this.checked)">' + label + '</label>';
@@ -533,7 +533,7 @@ function levelPopHTML(withSecs) {
   LEVEL_TZ_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_TZ_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   // v0.136.0 组合卦区：14 项逐项勾选（拆出总开关），与转置组同款两行七项
-  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">组合卦</div><div class="clp-tzgrid">';
+  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">组合卦</div><div class="clp-tzgrid clp-grid-cg">';
   LEVEL_CG_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_CG_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   // v0.141.0 通根区：18 项（X坐根+坐X根，与十二长生同构）
@@ -541,7 +541,7 @@ function levelPopHTML(withSecs) {
   LEVEL_GEN_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_GEN_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   // v0.144.0 旺衰区：6 项（日月/日运/日流旺衰=各干×参照支令，纳月/纳运/纳流旺衰=各柱纳音×参照支令）
-  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">旺衰</div><div class="clp-tzgrid">';
+  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">旺衰</div><div class="clp-tzgrid clp-grid-ws">';
   LEVEL_WS_PANEL.forEach(function(k) { h += levelItemHTML(k); });
   h += '</div></div>';
   if (withSecs) {

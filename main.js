@@ -4362,22 +4362,76 @@ function captureScreenshot() {
     tests.push(eq('通根区上行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,9).join(','); })(), '年坐根,月坐根,日坐根,时坐根,胎坐根,命坐根,身坐根,运坐根,流坐根'));
     tests.push(eq('通根区下行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(9).join(','); })(), '坐年根,坐月根,坐日根,坐时根,坐胎根,坐命根,坐身根,坐运根,坐流根'));
     tests.push(eq('旺衰区六项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[3]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '日月旺衰,日运旺衰,日流旺衰,纳月旺衰,纳运旺衰,纳流旺衰'));
-    tests.push(eq('v0.142.1 简分面板最小宽560', getComputedStyle(lvPop).minWidth, '560px'));
-    tests.push(eq('v0.142.1 通根区网格列宽≥76且项不溢出', (function(){
+    tests.push(eq('v0.144.1 简分面板最小宽640', getComputedStyle(lvPop).minWidth, '640px'));
+    tests.push(eq('v0.144.1 通根区九列且项不溢出', (function(){
       var page = document.querySelector('.page');
       var prev = page ? page.style.display : '';
       if (page) page.style.display = '';
       var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2];
       var cs = getComputedStyle(g);
       var ws = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(function(n){ return !isNaN(n); });
-      if (!ws.length || ws.some(function(w){ return w < 76; })) { if (page) page.style.display = prev; return 'N:cols=' + cs.gridTemplateColumns; }
+      if (ws.length !== 9 || ws.some(function(w){ return w < 50; })) { if (page) page.style.display = prev; return 'N:cols=' + cs.gridTemplateColumns; }
       var bad = [].slice.call(g.querySelectorAll('.clp-item')).filter(function(el){
         var cb = el.querySelector('input');
-        var range = document.createRange(); range.selectNodeContents(el);
+        var tn = [].slice.call(el.childNodes).filter(function(n){ return n.nodeType === 3; }).pop();
+        var range = document.createRange();
+        if (tn) range.selectNodeContents(tn); else range.selectNodeContents(el);
         var tw = 0; try { tw = range.getBoundingClientRect().width; } catch(e) {}
         return (cb.offsetWidth + 5 + tw) > el.offsetWidth + 1;
       });
       if (page) page.style.display = prev;
+      if (bad.length === 0) return 'Y';
+      var b0 = bad[0], cb0 = b0.querySelector('input'), rg = document.createRange(); rg.selectNodeContents(b0);
+      return 'N:' + b0.textContent.trim() + ':itemW=' + b0.offsetWidth + ',cbW=' + cb0.offsetWidth + ',txtW=' + Math.round(rg.getBoundingClientRect().width) + ',cols=' + ws.join(',');
+    })(), 'Y'));
+    tests.push(eq('v0.144.1 十二长生区坐年起第二行', (function(){
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0];
+      var its = [].slice.call(g.querySelectorAll('.clp-item'));
+      if (its.length !== 18) return 'N:len=' + its.length;
+      var t = function(i){ return its[i].offsetTop; };
+      var t0 = t(0);
+      for (var i = 1; i < 9; i++) if (t(i) !== t0) return 'N:A行' + its[i].textContent.trim();
+      var t9 = t(9);
+      if (t9 <= t0) return 'N:坐年未换行';
+      for (var i = 10; i < 18; i++) if (t(i) !== t9) return 'N:B行' + its[i].textContent.trim();
+      return 'Y';
+    })(), 'Y'));
+    tests.push(eq('v0.144.1 组合卦区两行七项', (function(){
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1];
+      var its = [].slice.call(g.querySelectorAll('.clp-item'));
+      if (its.length !== 14) return 'N:len=' + its.length;
+      var t = function(i){ return its[i].offsetTop; };
+      var t0 = t(0), t7 = t(7);
+      for (var i = 1; i < 7; i++) if (t(i) !== t0) return 'N:A行' + its[i].textContent.trim();
+      if (t7 <= t0) return 'N:未换行';
+      for (var i = 8; i < 14; i++) if (t(i) !== t7) return 'N:B行' + its[i].textContent.trim();
+      return 'Y';
+    })(), 'Y'));
+    tests.push(eq('v0.144.1 通根区坐年根起第二行', (function(){
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2];
+      var its = [].slice.call(g.querySelectorAll('.clp-item'));
+      if (its.length !== 18) return 'N:len=' + its.length;
+      var t = function(i){ return its[i].offsetTop; };
+      var t0 = t(0);
+      for (var i = 1; i < 9; i++) if (t(i) !== t0) return 'N:A行' + its[i].textContent.trim();
+      var t9 = t(9);
+      if (t9 <= t0) return 'N:坐年根未换行';
+      for (var i = 10; i < 18; i++) if (t(i) !== t9) return 'N:B行' + its[i].textContent.trim();
+      return 'Y';
+    })(), 'Y'));
+    tests.push(eq('v0.144.1 旺衰区六列且项不溢出', (function(){
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[3];
+      var cs = getComputedStyle(g);
+      var ws = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(function(n){ return !isNaN(n); });
+      if (ws.length !== 6 || ws.some(function(w){ return w < 50; })) return 'N:cols=' + cs.gridTemplateColumns;
+      var bad = [].slice.call(g.querySelectorAll('.clp-item')).filter(function(el){
+        var cb = el.querySelector('input');
+        var tn = [].slice.call(el.childNodes).filter(function(n){ return n.nodeType === 3; }).pop();
+        var range = document.createRange();
+        if (tn) range.selectNodeContents(tn); else range.selectNodeContents(el);
+        var tw = 0; try { tw = range.getBoundingClientRect().width; } catch(e) {}
+        return (cb.offsetWidth + 5 + tw) > el.offsetWidth + 1;
+      });
       return bad.length === 0 ? 'Y' : 'N:' + bad.map(function(b){ return b.textContent.trim(); }).join(',');
     })(), 'Y'));
     var zts = [].map.call(lvPop.querySelectorAll('.clp-ztitle'), function(z){ return z.textContent; });
