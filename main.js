@@ -2112,6 +2112,15 @@ function captureScreenshot() {
     return (g ? g.textContent : cell.textContent).trim();
   }
 
+  // v0.146.0 横排：DOM 首个 table.chart 是三垣表（sy-table），四柱行都在 pillar-table 里
+  function firstChart(container) {
+    var arr = container.querySelectorAll('table.chart');
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i].querySelector('tr[data-row-type~="ln1"]')) return arr[i];
+    }
+    return arr.length ? arr[0] : null;
+  }
+
   // 干净环境首访 ?test=1：DOMContentLoaded 尚未触发，预置档案未建，
   // v0.37 对比段会因取不到杨禹赫/彭子旭抛 TypeError 中断整个测试流。
   // initPresetArchives 幂等（检测 hasPreset），DOMContentLoaded 再跑一次不会重复写入。
@@ -2553,6 +2562,11 @@ function captureScreenshot() {
     tests.push(eq('v0.36 TN06:留空格为空', blankRows.indexOf('data-gw="taiNian"></td>') >= 0, true));
 
     // TN07/TN08: 真实 DOM — 渲染盘 + 勾选/取消后胎年格内容
+    // v0.146.0 横排（layoutH）下三垣表行头文案是「盘式」，靠 sy-table 类名认表
+    var isSyHd = function (tr) {
+      return tr.children[0].textContent.indexOf('三垣') === 0 ||
+        (tr.closest('table') && tr.closest('table').classList.contains('sy-table'));
+    };
     GONGWEI.updateGroup(g.group.id, '胎年测试', ['天','地','玄','黄','宇','宙','洪','荒']);
     var tn = document.createElement('div');
     tn.id = 'tn36-out';
@@ -2565,7 +2579,7 @@ function captureScreenshot() {
     // TN07b: 开 → 胎年柱整体可见（v0.36.1 柱级显隐）
     var hds = tn.querySelectorAll('table tr.hd'), hdOn = null;
     for (var hi = 0; hi < hds.length; hi++) {
-      if (hds[hi].children[0].textContent.indexOf('三垣') === 0) { hdOn = hds[hi]; break; }
+      if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
     tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.visibility, ''));
     tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
@@ -2575,7 +2589,7 @@ function captureScreenshot() {
     // TN08b: 关 → 柱级隐藏（v0.36.1）
     var hds2 = tn.querySelectorAll('table tr.hd'), hdOff = null;
     for (var hj = 0; hj < hds2.length; hj++) {
-      if (hds2[hj].children[0].textContent.indexOf('三垣') === 0) { hdOff = hds2[hj]; break; }
+      if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
     tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
     tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
@@ -2604,7 +2618,7 @@ function captureScreenshot() {
     renderChart(paipan('胎年宫位DOM2', '男', 1984, 11, 15, 12, 0), undefined, 'tn36-out2');
     var hds3 = tn2.querySelectorAll('table tr.hd'), hdDft = null;
     for (var hk = 0; hk < hds3.length; hk++) {
-      if (hds3[hk].children[0].textContent.indexOf('三垣') === 0) { hdDft = hds3[hk]; break; }
+      if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
     tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.visibility, 'hidden'));
 
@@ -3311,10 +3325,6 @@ function captureScreenshot() {
     try { R2.renderChart(data29, undefined, 't29-out'); } catch (e) { threw29 = true; }
     tests.push(eq('v0.29 T02:renderChart 不抛', threw29, false));
 
-    function firstChart(container) {
-      var arr = container.querySelectorAll('table.chart');
-      return arr.length ? arr[0] : null;
-    }
     function typeSeq(table) {
       var out = [], trs = table.querySelectorAll('tr[data-row-type]');
       for (var i = 0; i < trs.length; i++) {
@@ -3740,7 +3750,7 @@ function captureScreenshot() {
     var threw30 = false;
     try { R2.renderChart(d30, undefined, 't30-out'); } catch (e) { threw30 = true; }
     tests.push(eq('v0.30 T07:renderChart 不抛', threw30, false));
-    var tbl30 = host30.querySelector('table.chart');
+    var tbl30 = firstChart(host30);
     if (tbl30) {
       var nRow30 = tbl30.querySelector('tr[data-row-type~="nayin"]');
       var gRow30 = tbl30.querySelector('tr[data-row-type~="ln1"]');
@@ -4956,7 +4966,7 @@ function captureScreenshot() {
     var threw44 = false;
     try { R.renderChart(data44, undefined, 't44-zuo'); } catch (e) { threw44 = true; }
     tests.push(eq('v0.43z:renderChart 不抛', threw44, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     tests.push(eq('v0.43z:容器含 table.chart', !!tbl, true));
     if (!tbl || !data44) { tests.push(fail('v0.43z:前置就绪', '缺失')); return; }
 
@@ -5059,7 +5069,7 @@ function captureScreenshot() {
     var threw139 = false;
     try { R.renderChart(data139, undefined, 't139-sitdl'); } catch (e) { threw139 = true; }
     tests.push(eq('SD T1:renderChart 不抛', threw139, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     var zy = tbl ? tbl.querySelector('tr[data-row-type~="zuoyun"]') : null;
     var zl = tbl ? tbl.querySelector('tr[data-row-type~="zuoliu"]') : null;
     tests.push(eq('SD T1:坐运行仅1条(仅四柱区)', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="zuoyun"]').length) : '', '1'));
@@ -5110,7 +5120,7 @@ function captureScreenshot() {
     var threw140 = false;
     try { R.renderChart(data140, undefined, 't140-zuodl'); } catch (e) { threw140 = true; }
     tests.push(eq('ZD T1:renderChart 不抛', threw140, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     var yz = tbl ? tbl.querySelector('tr[data-row-type~="yunzuo"]') : null;
     var lz = tbl ? tbl.querySelector('tr[data-row-type~="liuzuo"]') : null;
     tests.push(eq('ZD T1:运坐行2条(主区+三垣)', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="yunzuo"]').length) : '', '2'));
@@ -5174,7 +5184,7 @@ function captureScreenshot() {
     var threw141 = false;
     try { R.renderChart(data141, undefined, 't141-gen'); } catch (e) { threw141 = true; }
     tests.push(eq('GT T1:renderChart 不抛', threw141, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     var yg = tbl ? tbl.querySelector('tr[data-row-type~="yunGen"]') : null;
     var lg = tbl ? tbl.querySelector('tr[data-row-type~="liuGen"]') : null;
     var rg = tbl ? tbl.querySelector('tr[data-row-type~="riGen"]') : null;
@@ -5266,7 +5276,7 @@ function captureScreenshot() {
     var threw142 = false;
     try { R.renderChart(data142, undefined, 't142-ws'); } catch (e) { threw142 = true; }
     tests.push(eq('WS T1:renderChart 不抛', threw142, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     var wy = tbl ? tbl.querySelector('tr[data-row-type~="wsYue"]') : null;
     var wu = tbl ? tbl.querySelector('tr[data-row-type~="wsYun"]') : null;
     var wl = tbl ? tbl.querySelector('tr[data-row-type~="wsLiu"]') : null;
@@ -5362,7 +5372,7 @@ function captureScreenshot() {
     var threw104 = false;
     try { R.renderChart(data104, undefined, 't104-kw'); } catch (e) { threw104 = true; }
     tests.push(eq('KWZ T3:renderChart 不抛', threw104, false));
-    var tbl = host.querySelector('table.chart');
+    var tbl = firstChart(host);
     tests.push(eq('KWZ T3:两行紧跟空亡行且居其下', (function(){
       if (!tbl) return 'N';
       var trs = [].slice.call(tbl.querySelectorAll('tr[data-row-type]'));
@@ -5459,7 +5469,7 @@ function captureScreenshot() {
     var threw132 = false;
     try { R.renderChart(data132, undefined, 't132-gua'); } catch (e) { threw132 = true; }
     tests.push(eq('TG T4:renderChart 不抛', threw132, false));
-    var tbl132 = host.querySelector('table.chart');
+    var tbl132 = firstChart(host);
     var guaRows = tbl132 ? tbl132.querySelectorAll('tr[data-row-type~="gua"]') : [];
     tests.push(eq('TG T4:卦理行 2 条(四柱区+三垣区)', guaRows.length, 2));
     if (guaRows.length === 2) {
@@ -6880,7 +6890,7 @@ function captureScreenshot() {
     document.body.appendChild(tst56);
     try {
       R.renderChart(pd56, undefined, 'tst-dlyear');
-      var tab56 = tst56.querySelector('table.chart');
+      var tab56 = firstChart(tst56);
       var hd56 = tab56 ? tab56.querySelector('tr.hd') : null;
       var curDy56 = null;
       for (var k56 = pd56.daYun.length - 1; k56 >= 0; k56--) { if (pd56.daYun[k56].startYear <= nowY56) { curDy56 = pd56.daYun[k56]; break; } }
@@ -6927,7 +6937,7 @@ function captureScreenshot() {
     try {
       R.setMultiDLState({ on: false, dys: [], lns: [] });
       R.renderChart(pd57, undefined, 'tst-multidl');
-      var tab57 = tst57.querySelector('table.chart');
+      var tab57 = firstChart(tst57);
       var hd057 = tab57 ? tab57.querySelector('tr.hd') : null;
       tests.push(eq('MLT 前置: 主表渲染(7列)', hd057 ? hd057.querySelectorAll('th').length : 0, 7));
       var nDy57 = pd57.daYun.length;
@@ -7164,7 +7174,18 @@ function captureScreenshot() {
       tests.push(eq('LM04: 横排出两表(sy+pillar)', tabsL.length === 2 && !!outL.querySelector('.sy-table') && !!outL.querySelector('.pillar-table'), true));
       tests.push(eq('LM05: 三垣表在前', tabsL.indexOf(outL.querySelector('.sy-table')), 0));
       tests.push(eq('LM06: sy 表行 5 列(尾列已去)', outL.querySelector('.sy-table tr[data-row-type="sy-rs"]').cells.length, 5));
-      tests.push(eq('LM07: 四柱表 7 列(含运流项)', outL.querySelector('.pillar-table tr[data-row-type="ln1"]').cells.length, 7));
+      tests.push(eq('LM07: 四柱表 6 列(行头列已去,含运流项)', outL.querySelector('.pillar-table tr[data-row-type="ln1"]').cells.length, 6));
+      tests.push(eq('LM07a: 右表无行头格(主星/藏气保留左表)', !!outL.querySelector('.pillar-table .rl') || !!outL.querySelector('.pillar-table th.rl'), false));
+      tests.push(eq('LM07b: 横排三垣表头=盘式', outL.querySelector('.sy-table tr.hd th.rl').textContent.trim(), '盘式'));
+      tests.push(eq('LM07c: 两表缝距 8px', getComputedStyle(outL.querySelector('.chart-h-row')).columnGap, '8px'));
+      var pdLM = outL._paipanData, taiBakLM = pdLM.tai;
+      pdLM.tai = { gan:'', zhi:'' };
+      R.renderChart(pdLM);
+      tests.push(eq('LM07d: 胎元空隐藏胎元列(sy-rs 4列)', outL.querySelector('.sy-table tr[data-row-type="sy-rs"]').cells.length, 4));
+      tests.push(eq('LM07e: 胎元空无胎元格', !!outL.querySelector('.sy-table [data-pk="tai"]'), false));
+      pdLM.tai = taiBakLM;
+      R.renderChart(pdLM);
+      tests.push(eq('LM07f: 胎元恢复列回 5 列', outL.querySelector('.sy-table tr[data-row-type="sy-rs"]').cells.length, 5));
       tests.push(eq('LM08: 横排运流区下方', outL.querySelector('.body-cols').className.indexOf('luck-below') >= 0, true));
       tests.push(eq('LM09: 横排持久化', localStorage.getItem('bz_layout_h'), '1'));
       R.setChartSecVisible('sanyuan', false);
@@ -7242,7 +7263,7 @@ function captureScreenshot() {
     try {
       hostN._paipanData = pd;
       R.renderChart(pd, undefined, 'tst-nwq');
-      var tblN = hostN.querySelector('table.chart');
+      var tblN = firstChart(hostN);
       var yueZhiN = pd.yue.zhi;
       var fnMap = { naWang: A.nayinWang, naQiang: A.nayinQiang, naWangL:'纳月旺衰', naQiangL:'纳坐月根' };
       ['naWang','naQiang'].forEach(function(k, ki) {
@@ -7302,7 +7323,7 @@ function captureScreenshot() {
     try {
       hostL._paipanData = pdl;
       R.renderChart(pdl, undefined, 'tst-nwl');
-      var tblL = hostL.querySelector('table.chart');
+      var tblL = firstChart(hostL);
       R.setLevelPreset(4);
       var myRow = tblL.querySelector('tr[data-row-type~="naWangYun"]:not([data-sec])');
       var mlRow = tblL.querySelector('tr[data-row-type~="naWangLiu"]:not([data-sec])');
@@ -7374,7 +7395,7 @@ function captureScreenshot() {
     try {
       hostG._paipanData = pdg;
       R.renderChart(pdg, undefined, 'tst-ng');
-      var tblG = hostG.querySelector('table.chart');
+      var tblG = firstChart(hostG);
       var NKEYS = ['naQZ','naQN','naQiang','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL'];
       var NLBL = ['纳自坐根','纳坐年根','纳坐月根','纳坐日根','纳坐时根','纳坐身根','纳坐命根','纳坐胎根','纳坐运根','纳坐流根'];
       var ln1G = tblG.querySelector('tr[data-row-type~="ln1"]'), dy2G = tblG.querySelector('tr[data-row-type~="dy2"]');
@@ -7491,18 +7512,19 @@ function captureScreenshot() {
       var syT = outH.querySelector('table.sy-table');
       var ppT = outH.querySelector('table.pillar-table');
       tests.push(eq('HA00: 横排双表在位', !!(syT && ppT), true));
-      var alignedH = false;
+      var colW = []; // v0.146.0 右表去行头列后不再要求 x 对齐：改为两表数据列同宽（sy 四数据列=右表四柱列=112px）
       if (syT && ppT) {
         var sh = syT.querySelector('tr.hd'), ph = ppT.querySelector('tr.hd');
         alignedH = !!(sh && ph);
-        for (var i = 0; alignedH && i < 5; i++) {
-          var ra = sh.children[i].getBoundingClientRect(), rb = ph.children[i].getBoundingClientRect();
-          if (Math.abs(ra.x - rb.x) >= 1 || Math.abs(ra.width - rb.width) >= 1) alignedH = false;
+        if (alignedH) {
+          for (var i = 1; i < 5; i++) colW.push(Math.round(sh.children[i].getBoundingClientRect().width));
+          for (var j = 0; j < 4; j++) colW.push(Math.round(ph.children[j].getBoundingClientRect().width));
+          alignedH = colW.every(function(w) { return Math.abs(w - 112) <= 1; });
         }
       }
-      tests.push(eq('HA01: 前5列 x/width 对齐(±1px)', alignedH, true));
+      tests.push(eq('HA01: 两表数据列同宽 112px(±1)', alignedH ? 'Y' : ('N:' + colW.join('/')), 'Y'));
       tests.push(eq('HA02: 双表 fixed 布局', syT && ppT && getComputedStyle(syT).tableLayout === 'fixed' && getComputedStyle(ppT).tableLayout === 'fixed', true));
-      tests.push(eq('HA03: colgroup 列数 5+7', !!syT && !!ppT && syT.querySelectorAll('colgroup col').length === 5 && ppT.querySelectorAll('colgroup col').length === 7, true));
+      tests.push(eq('HA03: colgroup 列数 5+6(右表行头列已去)', !!syT && !!ppT && syT.querySelectorAll('colgroup col').length === 5 && ppT.querySelectorAll('colgroup col').length === 6, true));
     } finally {
       if (R.isLayoutH()) R.toggleLayoutMode();
       if (savedLayH === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH);
@@ -8575,7 +8597,7 @@ function captureScreenshot() {
     localStorage.setItem('bz_ssh_selected_v1', JSON.stringify(['军队']));
     R.renderChart(pd, undefined, 'tst-out');
 
-    var table = host.querySelector('table.chart');
+    var table = firstChart(host);
     var mkPill = function(g, z) {
       return { gan: g, zhi: z, rs: A.shiShen(pd.ri.gan, g, false), cg: '', wg: '', wz: '', ny: '', nayun: '', xy: '', zz: '', kw: '', sh: '' };
     };
@@ -8748,7 +8770,7 @@ function captureScreenshot() {
       tests.push(eq(sec + ' X07: 对应名列逐层左缘一致且右于十神', (xn.filter(function(v) { return v !== xn[0]; }).length === 0 && xn[0] > xt[0]) ? 'Y' : 'N', 'Y'));
       tests.push(eq(sec + ' X08: 天干组名竖排右于天干字', (xGanRight !== null && xGanNsLeft >= xGanRight) ? 'Y' : 'N', 'Y'));
       tests.push(eq(sec + ' X09: 天干/地支/藏气三行左对齐', (ganAlign === 'left' && zhiAlign === 'left' && cgAlign === 'left') ? 'Y' : 'N', 'Y'));
-      var tblOn = host2.querySelector('table.chart');
+      var tblOn = firstChart(host2);
       tests.push(eq(sec + ' X10: 勾选十神组时主表带 ssh-on', tblOn && tblOn.classList.contains('ssh-on') ? 'Y' : 'N', 'Y'));
       // v0.67.1 同一规则扩到三垣：胎年/胎元/命宫/身宫的天干、地支、藏气三行
       var padOf = function(sel) {
@@ -8806,7 +8828,7 @@ function captureScreenshot() {
     // 注意：键缺失时 loadSelected() 默认 ['军队']，必须显式写 '[]' 才是「未勾选」
     localStorage.setItem('bz_ssh_selected_v1', '[]');
     R.renderChart(pd2, undefined, 'tst-out');
-    var tblOff = host2.querySelector('table.chart');
+    var tblOff = firstChart(host2);
     var ganOff = host2.querySelector('tr[data-row-type="ln1"] td[data-gk="gan"]');
     var zhiOff = host2.querySelector('tr[data-row-type="dy2"] td[data-gk="zhi"]');
     var cgOff = host2.querySelector('tr[data-row-type="ln2"] td:nth-child(2)');
@@ -8848,7 +8870,7 @@ function captureScreenshot() {
       var bc = host.querySelector('.body-cols');
       var main = host.querySelector('.main-col');
       var luck = host.querySelector('.luck-col');
-      var chart = main ? main.querySelector('table.chart') : null;
+      var chart = main ? firstChart(main) : null;
       var secEl = luck ? luck.querySelector('.luck-section') : null;
       var mb = main ? main.getBoundingClientRect() : null;
       var lb = luck ? luck.getBoundingClientRect() : null;

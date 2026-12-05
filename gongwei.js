@@ -432,10 +432,10 @@ function updateGongWeiTags() {
 
       // 判断该表格是四柱区还是三垣区
       // 四柱区 hd 的结构: <th class="rl">盘式</th><th>年柱</th>...
-      // 三垣区 hd 的结构: <th class="rl">三垣</th>...
+      // 三垣区 hd 的结构: <th class="rl">三垣</th>...（横排 sy 表 v0.146.0 起表头也显示「盘式」，靠表类名判断）
       var isSanyuan = false;
       var hdThs = hdRow.querySelectorAll('th');
-      if (hdThs.length > 0 && hdThs[0].textContent === '三垣') {
+      if (hdThs.length > 0 && (hdThs[0].textContent === '三垣' || (table.classList && table.classList.contains('sy-table')))) {
         isSanyuan = true;
       }
 

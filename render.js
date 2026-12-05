@@ -1398,10 +1398,13 @@ function renderChart(data, twin, targetId, opts) {
   // 四柱-三垣分隔行
   chartRows.push('<tr class="sanyuan-sep" data-sec="sanyuan"><td colspan="7"></td></tr>');
 
+  const layoutH = _layoutH && !_multiDL.on && !opts.luckBelow; // v0.129.0 横排：多选/已下移态不叠加（v0.146.0 上移：syRows 表头文案在此分支）
+  const taiOff = !(tai.gan && tai.zhi); // v0.146.0 横排胎元为空时整列隐藏
+
   // 三垣行
   var syRows = [];
   // v0.10.0 三垣宫位标签行由 updateGongWeiTags() 动态生成
-  syRows.push('<tr class="hd" data-sec="sanyuan">'+th('rl','三垣')+th('','胎年',' data-pk="taiNian"')+th('','胎元',' data-pk="tai"')+th('','命宫',' data-pk="ming"')+th('','身宫',' data-pk="shen"')+emp('sep')+emp('col-ln')+'</tr>');
+  syRows.push('<tr class="hd" data-sec="sanyuan">'+th('rl', layoutH ? '盘式' : '三垣')+th('','胎年',' data-pk="taiNian"')+th('','胎元',' data-pk="tai"')+th('','命宫',' data-pk="ming"')+th('','身宫',' data-pk="shen"')+emp('sep')+emp('col-ln')+'</tr>');
   // 用原始 data 生成三垣（不依赖 buildPillarRows 的 level-based 结构）
   syRows.push('<tr class="rs" data-sec="sanyuan" data-row-type="sy-rs">'+rl('主星')+td('',pTaiNian.rs)+td('',pTai.rs)+td('',pMing.rs)+td('',pShen.rs)+emp('sep')+emp('col-ln')+'</tr>');
   syRows.push('<tr class="rg" data-sec="sanyuan" data-row-type="sy-gan">'+rl('')+
@@ -1547,15 +1550,21 @@ function renderChart(data, twin, targetId, opts) {
     </div>`;
   const sshOn = !!(sshSel.length || ganSel.length);
   const recOn = !opts.luckBelow && isRecOn();
-  const layoutH = _layoutH && !_multiDL.on && !opts.luckBelow; // v0.129.0 横排：多选/已下移态不叠加
   // v0.130.0 横排双表列宽对齐：auto 布局下两张表各自分配列宽（三垣表 117/102/117/117 vs 四柱表 114×4），
-  // 前五列永远对不齐；改 table-layout:fixed + 同一组 colgroup 固定宽（盘式 47 + 四柱 112×4）
+  // 前五列永远对不齐；改 table-layout:fixed + 同一组 colgroup 固定宽（盘式 47 + 四柱 112×4）；
+  // v0.146.0 右表去行头列（重复的行头保留左三垣表），H_CG6 不再含 47px 首列；左表胎元空时去胎元列
   const H_CG5 = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
-  const H_CG7 = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>';
+  const H_CG5NT = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
+  const H_CG6 = '<colgroup><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>';
+  const RL_CELL_RE = /^<tr([^>]*)><t([dh]) class="rl">[\s\S]*?<\/t\2>/;
+  function hDelCellIdx(row, idx) { // sy 行结构固定 [rl,taiNian,tai,ming,shen,...]；胎元列=idx2（部分行胎元格无 data-pk，按索引删）
+    var i = -1;
+    return row.replace(/<t[dh][^>]*>[\s\S]*?<\/t[dh]>/g, function(m) { i++; return i === idx ? '' : m; });
+  }
   const syTableRows = layoutH
-    ? syRows.map(function(r) { return r.replace(/<td class="sep"><\/td><td class="col-ln"><\/td><\/tr>$/, '</tr>'); })
+    ? syRows.map(function(r) { r = r.replace(/<td class="sep"><\/td><td class="col-ln"><\/td><\/tr>$/, '</tr>'); if (taiOff) r = hDelCellIdx(r, 2); return r; })
     : null;
-  const pillarTableRows = layoutH ? chartRows.slice(0, 1 + mainRows.length) : null;
+  const pillarTableRows = layoutH ? chartRows.slice(0, 1 + mainRows.length).map(function(r) { return r.replace(RL_CELL_RE, '<tr$1>'); }) : null;
   // 多选时运流区下移全宽：多选列排放需要更大空间（复用 luck-below 纵排布局）；横排时运流区也固定下方
   const bodyCls = (opts.luckBelow || _multiDL.on || layoutH) ? 'body-cols luck-below' : ((sshOn && !recOn) ? 'body-cols luck-moved' : 'body-cols');
   const luckColHtml = `
@@ -1591,7 +1600,7 @@ function renderChart(data, twin, targetId, opts) {
     <div class="${bodyCls}">
       <div class="main-col">
         <div class="chart-wrap">
-        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${H_CG5}${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${H_CG7}${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
+        ${layoutH ? `<div class="chart-h-row"><table class="chart sy-table">${taiOff ? H_CG5NT : H_CG5}${syTableRows.join('\n')}</table><table class="chart level-0 pillar-table${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${H_CG6}${pillarTableRows.join('\n')}</table></div>` : `<table class="chart level-0${(sshSel.length || ganSel.length) ? ' ssh-on' : ''}">${chartRows.join('\n')}</table>`}
         </div>
 ${recOn ? luckColHtml : ''}
       </div>
