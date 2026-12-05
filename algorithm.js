@@ -365,16 +365,23 @@ function nayinWang(nayinName, yueZhi) {
 }
 
 // ===== v0.138.0 纳强（通根）：纳音五行在月支藏干中的根 =====
+// ===== v0.141.0 通根行：抽出四层判定 genLevel，tongGen(gan,zhi)=天干五行坐在支的根，nayinQiang 复用 =====
 // 本气同五行→本根；中气→中根；余气→余根；都不同→无根（取最深的一层根，本气优先）
-function nayinQiang(nayinName, yueZhi) {
-  if (!nayinName || !yueZhi) return '';
-  const wx = nayinName[nayinName.length - 1];
-  const cg = CANG_GAN[yueZhi] || [];
+function genLevel(wx, zhi) {
+  if (!wx || !zhi) return '';
+  const cg = CANG_GAN[zhi] || [];
   const names = ['本根','中根','余根'];
   for (let i = 0; i < cg.length; i++) {
     if (WU_XING[cg[i]] === wx) return names[i] || '余根';
   }
   return '无根';
+}
+function tongGen(gan, zhi) {
+  return gan && zhi ? genLevel(WU_XING[gan], zhi) : '';
+}
+function nayinQiang(nayinName, yueZhi) {
+  if (!nayinName || !yueZhi) return '';
+  return genLevel(nayinName[nayinName.length - 1], yueZhi);
 }
 
 // ============ 藏干文本 ============
@@ -1953,6 +1960,8 @@ function buildShunLabel(shun, gender, nianGan) {
     nayunChangSheng: nayunChangSheng,
     nayinWang: nayinWang,
     nayinQiang: nayinQiang,
+    genLevel: genLevel,
+    tongGen: tongGen,
     cangGanAt: cangGanAt,
     guaName: guaName,
     guaNames: guaNames,
