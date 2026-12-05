@@ -1,4 +1,4 @@
-/* 八字排盘 v0.142.0 — main.js */
+/* 八字排盘 v0.142.1 — main.js */
 (function() {
 
   // ===== 别名：来自 constants.js =====
@@ -4361,6 +4361,24 @@ function captureScreenshot() {
     tests.push(eq('组合卦区下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '日坐卦,月坐卦,年坐卦,时坐卦,身坐卦,命坐卦,胎坐卦'));
     tests.push(eq('通根区上行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,9).join(','); })(), '年坐根,月坐根,日坐根,时坐根,胎坐根,命坐根,身坐根,运坐根,流坐根'));
     tests.push(eq('通根区下行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(9).join(','); })(), '坐年根,坐月根,坐日根,坐时根,坐胎根,坐命根,坐身根,坐运根,坐流根'));
+    tests.push(eq('v0.142.1 简分面板最小宽560', getComputedStyle(lvPop).minWidth, '560px'));
+    tests.push(eq('v0.142.1 通根区网格列宽≥76且项不溢出', (function(){
+      var page = document.querySelector('.page');
+      var prev = page ? page.style.display : '';
+      if (page) page.style.display = '';
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2];
+      var cs = getComputedStyle(g);
+      var ws = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(function(n){ return !isNaN(n); });
+      if (!ws.length || ws.some(function(w){ return w < 76; })) { if (page) page.style.display = prev; return 'N:cols=' + cs.gridTemplateColumns; }
+      var bad = [].slice.call(g.querySelectorAll('.clp-item')).filter(function(el){
+        var cb = el.querySelector('input');
+        var range = document.createRange(); range.selectNodeContents(el);
+        var tw = 0; try { tw = range.getBoundingClientRect().width; } catch(e) {}
+        return (cb.offsetWidth + 5 + tw) > el.offsetWidth + 1;
+      });
+      if (page) page.style.display = prev;
+      return bad.length === 0 ? 'Y' : 'N:' + bad.map(function(b){ return b.textContent.trim(); }).join(',');
+    })(), 'Y'));
     var zts = [].map.call(lvPop.querySelectorAll('.clp-ztitle'), function(z){ return z.textContent; });
     tests.push(eq('分组区标题序', zts.join(','), '基础,十二长生,组合卦,通根,旺衰'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));

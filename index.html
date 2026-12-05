@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.142.0 | 2026-12-05 -->
+<!-- 八字排盘 ·  从真版 v0.142.1 | 2026-12-05 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1186,7 +1186,7 @@
   .cmp-count { font-size:12px; color:var(--c-gray); margin-right:8px; }
   .cmp-toolbar .btn { flex:0 0 auto; }
   .cmp-level-wrap { position:relative; display:inline-block; }
-  .cmp-level-pop { display:none; position:absolute; top:100%; left:0; z-index:100; min-width:410px; background:var(--c-paper); border:1px solid var(--c-line); border-radius:4px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:12px 14px; margin-top:4px; }
+  .cmp-level-pop { display:none; position:absolute; top:100%; left:0; z-index:100; min-width:560px; background:var(--c-paper); border:1px solid var(--c-line); border-radius:4px; box-shadow:0 4px 16px rgba(0,0,0,.12); padding:12px 14px; margin-top:4px; }
   .cmp-level-pop.open { display:block; }
   .clp-levels { display:flex; gap:6px; margin-bottom:10px; }
   .clp-levels .clp-lv { font-family:var(--font-body); font-size:12px; padding:3px 10px; border:1px solid var(--c-line); border-radius:2px; background:var(--c-paper); color:var(--c-ink); cursor:pointer; white-space:nowrap; }
@@ -1196,7 +1196,7 @@
   .clp-ztitle { font-family:var(--font-body); font-size:10.5px; color:var(--c-gray); letter-spacing:1px; margin-bottom:7px; }
   .clp-rowbar { display:flex; flex-wrap:wrap; gap:8px 16px; }
   .clp-sep { border-top:1px solid var(--c-line); opacity:.45; margin-top:8px; }
-  .clp-tzgrid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px 6px; }
+  .clp-tzgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(76px,1fr)); gap:8px 6px; }
   @media (max-width:420px) {
     .cmp-level-pop { min-width:0; max-width:calc(100vw - 16px); overflow-x:auto; }
   }
@@ -27818,6 +27818,24 @@ function captureScreenshot() {
     tests.push(eq('组合卦区下行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[1]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(7).join(','); })(), '日坐卦,月坐卦,年坐卦,时坐卦,身坐卦,命坐卦,胎坐卦'));
     tests.push(eq('通根区上行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,9).join(','); })(), '年坐根,月坐根,日坐根,时坐根,胎坐根,命坐根,身坐根,运坐根,流坐根'));
     tests.push(eq('通根区下行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(9).join(','); })(), '坐年根,坐月根,坐日根,坐时根,坐胎根,坐命根,坐身根,坐运根,坐流根'));
+    tests.push(eq('v0.142.1 简分面板最小宽560', getComputedStyle(lvPop).minWidth, '560px'));
+    tests.push(eq('v0.142.1 通根区网格列宽≥76且项不溢出', (function(){
+      var page = document.querySelector('.page');
+      var prev = page ? page.style.display : '';
+      if (page) page.style.display = '';
+      var g = [].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[2];
+      var cs = getComputedStyle(g);
+      var ws = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(function(n){ return !isNaN(n); });
+      if (!ws.length || ws.some(function(w){ return w < 76; })) { if (page) page.style.display = prev; return 'N:cols=' + cs.gridTemplateColumns; }
+      var bad = [].slice.call(g.querySelectorAll('.clp-item')).filter(function(el){
+        var cb = el.querySelector('input');
+        var range = document.createRange(); range.selectNodeContents(el);
+        var tw = 0; try { tw = range.getBoundingClientRect().width; } catch(e) {}
+        return (cb.offsetWidth + 5 + tw) > el.offsetWidth + 1;
+      });
+      if (page) page.style.display = prev;
+      return bad.length === 0 ? 'Y' : 'N:' + bad.map(function(b){ return b.textContent.trim(); }).join(',');
+    })(), 'Y'));
     var zts = [].map.call(lvPop.querySelectorAll('.clp-ztitle'), function(z){ return z.textContent; });
     tests.push(eq('分组区标题序', zts.join(','), '基础,十二长生,组合卦,通根,旺衰'));
     tests.push(eq('初始全不勾', String(lvPop.querySelectorAll('.clp-item input:checked').length), '0'));
