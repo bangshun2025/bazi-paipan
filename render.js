@@ -1498,7 +1498,7 @@ function renderChart(data, twin, targetId, opts) {
       const gz = liuNianJZ(py);
       const gzCol = '<span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>';
       const preGua = ALGO.guaName(gz[0], gz[1]);
-      preLis += '<span class="li" data-di="-1" data-li="'+liIdx+'"'+(preGua?' data-gua="'+preGua+'"':'')+'>'+gzCol+'</span>';
+      preLis += '<span class="li" data-di="-1" data-li="'+liIdx+'"'+(preGua?' data-gua="'+preGua+'"':'')+'>'+gzCol+lnAgeHtml(py, y)+'</span>';
     }
     luckRows.push('<div class="cell pre-qy">'+preLis+'</div>');
   }
@@ -1512,7 +1512,7 @@ function renderChart(data, twin, targetId, opts) {
       const gzCol = '<span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>';
       const curCls = (i === curDyIdx && lnY === nowYear) ? 'li cur' : 'li';
       const lnGua = ALGO.guaName(gz[0], gz[1]);
-      lis += '<span class="'+curCls+'" data-di="'+i+'" data-li="'+j+'"'+(lnGua?' data-gua="'+lnGua+'"':'')+'>'+gzCol+'</span>';
+      lis += '<span class="'+curCls+'" data-di="'+i+'" data-li="'+j+'"'+(lnGua?' data-gua="'+lnGua+'"':'')+'>'+gzCol+lnAgeHtml(lnY, y)+'</span>';
     }
     luckRows.push('<div class="'+cls+'">'+lis+'</div>');
   }
@@ -4174,6 +4174,28 @@ var flowMonthOn = false;
 var flowDayOn = false;
 var flowNewCal = false;
 
+// v0.147.0 流年岁数（虚岁，出生年=1）：默认显示，可勾选关闭
+var lnAgeOn = true;
+try { lnAgeOn = localStorage.getItem('bz_ln_age') !== '0'; } catch (e) {}
+function lnAgeHtml(lnY, birthY) {
+  if (!lnAgeOn) return '';
+  var age = lnY - birthY + 1;
+  if (!(age > 0)) return '';
+  return '<i class="li-age">' + age + '</i>';
+}
+function setLnAge(checked) {
+  lnAgeOn = !!checked;
+  try { localStorage.setItem('bz_ln_age', lnAgeOn ? '1' : '0'); } catch (e) {}
+  document.querySelectorAll('[data-flow="age"]').forEach(function(input) { input.checked = lnAgeOn; });
+  if (!window.APP || !APP.doPaipan) return;
+  var savedFlows = [];
+  document.querySelectorAll('.flow-panel').forEach(function(panel) {
+    if (panel._flowRoot && panel._flowRoot._flowState) savedFlows.push({ root: panel._flowRoot, st: panel._flowRoot._flowState, data: panel._flowData });
+  });
+  APP.doPaipan();
+  savedFlows.forEach(function(s) { s.root._flowState = s.st; refreshFlow(s.root, s.data); });
+}
+
 function flowMonths(year) {
   return CONST.MONTH_TERM.map(function(term, index) {
     var start = ALGO.getSolarTerm(year + (index === 11 ? 1 : 0), term);
@@ -4188,7 +4210,7 @@ var CN_MONTHS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', 
 function cnMonthLabel(index) { return CN_MONTHS[index] + '月'; }
 
 function flowControlsHTML() {
-  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><button type="button" class="btn-simple" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
+  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><button type="button" class="btn-simple" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="age" onchange="RENDER.setLnAge(this.checked)"'+(lnAgeOn?' checked':'')+'>岁数</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
 }
 
 function setFlowNewCal(checked) {
@@ -6012,7 +6034,7 @@ function buildCardLuckHTML(daYun, qiYun, data, options) {
     var preLis = '';
     for (var py = data.y; py < data.y + preYears; py++) {
       var gz = liuNianJZ(py);
-      preLis += '<span class="li"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>';
+      preLis += '<span class="li"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>';
     }
     luckRows.push('<div class="cell pre-qy">'+preLis+'</div>');
   }
@@ -6023,7 +6045,7 @@ function buildCardLuckHTML(daYun, qiYun, data, options) {
       var lnY = dy.startYear + j;
       var gz = liuNianJZ(lnY);
       var curCls = (l === curDyIdx && lnY === nowYear) ? 'li cur' : 'li';
-      lis += '<span class="'+curCls+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>';
+      lis += '<span class="'+curCls+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>';
     }
     luckRows.push('<div class="'+cls+'">'+lis+'</div>');
   }
@@ -6194,8 +6216,8 @@ function renderLongFengCardsHtml(d1, d2, targetId) {
   for (var l = 0; l < dy1.length; l++) { lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+dy1[l].startYear+'</div>'); }
   lr1.push('</div>');
   lr1.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (qy1 && qy1.years > 0) { var pl1 = ''; for (var py = y, liI = 0; py < y + qy1.years; py++, liI++) { var gz = liuNianJZ(py); pl1 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr1.push('<div class="cell pre-qy">'+pl1+'</div>'); }
-  for (var l = 0; l < dy1.length; l++) { var dy = dy1[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd1&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+lis+'</div>'); }
+  if (qy1 && qy1.years > 0) { var pl1 = ''; for (var py = y, liI = 0; py < y + qy1.years; py++, liI++) { var gz = liuNianJZ(py); pl1 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } lr1.push('<div class="cell pre-qy">'+pl1+'</div>'); }
+  for (var l = 0; l < dy1.length; l++) { var dy = dy1[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd1&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+lis+'</div>'); }
   lr1.push('</div>');
   lr1.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');
   if (qy1 && qy1.years > 0) { lr1.push('<div class="cell pre-qy">'+(y + qy1.years - 1)+'</div>'); }
@@ -6219,8 +6241,8 @@ function renderLongFengCardsHtml(d1, d2, targetId) {
   for (var l = 0; l < dy2.length; l++) { lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+dy2[l].startYear+'</div>'); }
   lr2.push('</div>');
   lr2.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (qy2 && qy2.years > 0) { var pl2 = ''; for (var py = y, liI = 0; py < y + qy2.years; py++, liI++) { var gz = liuNianJZ(py); pl2 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr2.push('<div class="cell pre-qy">'+pl2+'</div>'); }
-  for (var l = 0; l < dy2.length; l++) { var dy = dy2[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd2&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+lis+'</div>'); }
+  if (qy2 && qy2.years > 0) { var pl2 = ''; for (var py = y, liI = 0; py < y + qy2.years; py++, liI++) { var gz = liuNianJZ(py); pl2 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } lr2.push('<div class="cell pre-qy">'+pl2+'</div>'); }
+  for (var l = 0; l < dy2.length; l++) { var dy = dy2[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd2&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+lis+'</div>'); }
   lr2.push('</div>');
   lr2.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');
   if (qy2 && qy2.years > 0) { lr2.push('<div class="cell pre-qy">'+(y + qy2.years - 1)+'</div>'); }
@@ -7324,6 +7346,7 @@ function cmpSetState(entries) {
     flowMonths: flowMonths,
     flowControlsHTML: flowControlsHTML,
     setFlowNewCal: setFlowNewCal,
+    setLnAge: setLnAge,
     locateFlowDate: locateFlowDate,
     refreshFlow: refreshFlow,
     applyLevelRows: applyLevelRows,

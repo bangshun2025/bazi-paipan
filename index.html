@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.146.1 | 2026-12-05 -->
+<!-- 八字排盘 ·  从真版 v0.147.0 | 2026-12-05 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -720,6 +720,9 @@
 
   .liu-row .cell { font-size:17px; line-height:1.6; padding:5px 6px; vertical-align:top; white-space:normal; min-width:68px; }
   .liu-row .li { display:block; padding:1px 0; }
+  /* v0.147.0 流年岁数：干支后小字（虚岁，默认显示，运流区可勾选关闭） */
+  .liu-row .li-age { font-style:normal; font-size:10px; color:var(--c-gray); margin-left:3px; letter-spacing:0; }
+  .liu-row .li.cur .li-age { color:inherit; opacity:.7; }
   .liu-row .li.cur { color:var(--c-red); font-weight:700; }
   .liu-row .rtag { vertical-align:top; padding-top:10px; }
   .luck-row.hd .cell { background:rgba(201,169,110,.04); font-size:17px; color:var(--c-gray); }
@@ -14904,7 +14907,7 @@ function renderChart(data, twin, targetId, opts) {
       const gz = liuNianJZ(py);
       const gzCol = '<span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>';
       const preGua = ALGO.guaName(gz[0], gz[1]);
-      preLis += '<span class="li" data-di="-1" data-li="'+liIdx+'"'+(preGua?' data-gua="'+preGua+'"':'')+'>'+gzCol+'</span>';
+      preLis += '<span class="li" data-di="-1" data-li="'+liIdx+'"'+(preGua?' data-gua="'+preGua+'"':'')+'>'+gzCol+lnAgeHtml(py, y)+'</span>';
     }
     luckRows.push('<div class="cell pre-qy">'+preLis+'</div>');
   }
@@ -14918,7 +14921,7 @@ function renderChart(data, twin, targetId, opts) {
       const gzCol = '<span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>';
       const curCls = (i === curDyIdx && lnY === nowYear) ? 'li cur' : 'li';
       const lnGua = ALGO.guaName(gz[0], gz[1]);
-      lis += '<span class="'+curCls+'" data-di="'+i+'" data-li="'+j+'"'+(lnGua?' data-gua="'+lnGua+'"':'')+'>'+gzCol+'</span>';
+      lis += '<span class="'+curCls+'" data-di="'+i+'" data-li="'+j+'"'+(lnGua?' data-gua="'+lnGua+'"':'')+'>'+gzCol+lnAgeHtml(lnY, y)+'</span>';
     }
     luckRows.push('<div class="'+cls+'">'+lis+'</div>');
   }
@@ -17580,6 +17583,28 @@ var flowMonthOn = false;
 var flowDayOn = false;
 var flowNewCal = false;
 
+// v0.147.0 流年岁数（虚岁，出生年=1）：默认显示，可勾选关闭
+var lnAgeOn = true;
+try { lnAgeOn = localStorage.getItem('bz_ln_age') !== '0'; } catch (e) {}
+function lnAgeHtml(lnY, birthY) {
+  if (!lnAgeOn) return '';
+  var age = lnY - birthY + 1;
+  if (!(age > 0)) return '';
+  return '<i class="li-age">' + age + '</i>';
+}
+function setLnAge(checked) {
+  lnAgeOn = !!checked;
+  try { localStorage.setItem('bz_ln_age', lnAgeOn ? '1' : '0'); } catch (e) {}
+  document.querySelectorAll('[data-flow="age"]').forEach(function(input) { input.checked = lnAgeOn; });
+  if (!window.APP || !APP.doPaipan) return;
+  var savedFlows = [];
+  document.querySelectorAll('.flow-panel').forEach(function(panel) {
+    if (panel._flowRoot && panel._flowRoot._flowState) savedFlows.push({ root: panel._flowRoot, st: panel._flowRoot._flowState, data: panel._flowData });
+  });
+  APP.doPaipan();
+  savedFlows.forEach(function(s) { s.root._flowState = s.st; refreshFlow(s.root, s.data); });
+}
+
 function flowMonths(year) {
   return CONST.MONTH_TERM.map(function(term, index) {
     var start = ALGO.getSolarTerm(year + (index === 11 ? 1 : 0), term);
@@ -17594,7 +17619,7 @@ var CN_MONTHS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', 
 function cnMonthLabel(index) { return CN_MONTHS[index] + '月'; }
 
 function flowControlsHTML() {
-  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><button type="button" class="btn-simple" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
+  return '<span class="flow-date-picker"><label>新历 <input type="date" aria-label="新历流年流月流日" onchange="RENDER.locateFlowDate(this)"></label><button type="button" onclick="RENDER.locateFlowDate(this.previousElementSibling.querySelector(\'input\'))">定位</button><span class="flow-date-status" role="status"></span></span><span style="display:inline-flex;align-items:center;gap:10px;font-size:12px;white-space:nowrap"><button type="button" class="btn-simple" id="btnMultiDL" onclick="RENDER.toggleMultiDL()" title="多选模式：勾选两个大运与其底下的多个流年（流年只能是所选大运底下的，取消大运时其流年一并清除）；流月（≤4）只能挂已勾流年、流日（≤4）只能挂已勾流月，取消上层时下层联动清除；时柱右=早大运、身宫右=晚大运，按起始年升序排列">多选</button><label><input type="checkbox" data-flow="month" onchange="RENDER.setFlowVisible(\'month\',this.checked)">流月</label><label><input type="checkbox" data-flow="day" onchange="RENDER.setFlowVisible(\'day\',this.checked)">流月日</label><label><input type="checkbox" data-flow="age" onchange="RENDER.setLnAge(this.checked)"'+(lnAgeOn?' checked':'')+'>岁数</label><label><input type="checkbox" data-flow="newcal" onchange="RENDER.setFlowNewCal(this.checked)">新历</label></span>';
 }
 
 function setFlowNewCal(checked) {
@@ -19418,7 +19443,7 @@ function buildCardLuckHTML(daYun, qiYun, data, options) {
     var preLis = '';
     for (var py = data.y; py < data.y + preYears; py++) {
       var gz = liuNianJZ(py);
-      preLis += '<span class="li"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>';
+      preLis += '<span class="li"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>';
     }
     luckRows.push('<div class="cell pre-qy">'+preLis+'</div>');
   }
@@ -19429,7 +19454,7 @@ function buildCardLuckHTML(daYun, qiYun, data, options) {
       var lnY = dy.startYear + j;
       var gz = liuNianJZ(lnY);
       var curCls = (l === curDyIdx && lnY === nowYear) ? 'li cur' : 'li';
-      lis += '<span class="'+curCls+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>';
+      lis += '<span class="'+curCls+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>';
     }
     luckRows.push('<div class="'+cls+'">'+lis+'</div>');
   }
@@ -19600,8 +19625,8 @@ function renderLongFengCardsHtml(d1, d2, targetId) {
   for (var l = 0; l < dy1.length; l++) { lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+dy1[l].startYear+'</div>'); }
   lr1.push('</div>');
   lr1.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (qy1 && qy1.years > 0) { var pl1 = ''; for (var py = y, liI = 0; py < y + qy1.years; py++, liI++) { var gz = liuNianJZ(py); pl1 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr1.push('<div class="cell pre-qy">'+pl1+'</div>'); }
-  for (var l = 0; l < dy1.length; l++) { var dy = dy1[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd1&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+lis+'</div>'); }
+  if (qy1 && qy1.years > 0) { var pl1 = ''; for (var py = y, liI = 0; py < y + qy1.years; py++, liI++) { var gz = liuNianJZ(py); pl1 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } lr1.push('<div class="cell pre-qy">'+pl1+'</div>'); }
+  for (var l = 0; l < dy1.length; l++) { var dy = dy1[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd1&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } lr1.push('<div class="cell'+(l===cd1?' cc':'')+'">'+lis+'</div>'); }
   lr1.push('</div>');
   lr1.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');
   if (qy1 && qy1.years > 0) { lr1.push('<div class="cell pre-qy">'+(y + qy1.years - 1)+'</div>'); }
@@ -19625,8 +19650,8 @@ function renderLongFengCardsHtml(d1, d2, targetId) {
   for (var l = 0; l < dy2.length; l++) { lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+dy2[l].startYear+'</div>'); }
   lr2.push('</div>');
   lr2.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (qy2 && qy2.years > 0) { var pl2 = ''; for (var py = y, liI = 0; py < y + qy2.years; py++, liI++) { var gz = liuNianJZ(py); pl2 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr2.push('<div class="cell pre-qy">'+pl2+'</div>'); }
-  for (var l = 0; l < dy2.length; l++) { var dy = dy2[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd2&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+lis+'</div>'); }
+  if (qy2 && qy2.years > 0) { var pl2 = ''; for (var py = y, liI = 0; py < y + qy2.years; py++, liI++) { var gz = liuNianJZ(py); pl2 += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } lr2.push('<div class="cell pre-qy">'+pl2+'</div>'); }
+  for (var l = 0; l < dy2.length; l++) { var dy = dy2[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===cd2&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } lr2.push('<div class="cell'+(l===cd2?' cc':'')+'">'+lis+'</div>'); }
   lr2.push('</div>');
   lr2.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');
   if (qy2 && qy2.years > 0) { lr2.push('<div class="cell pre-qy">'+(y + qy2.years - 1)+'</div>'); }
@@ -20730,6 +20755,7 @@ function cmpSetState(entries) {
     flowMonths: flowMonths,
     flowControlsHTML: flowControlsHTML,
     setFlowNewCal: setFlowNewCal,
+    setLnAge: setLnAge,
     locateFlowDate: locateFlowDate,
     refreshFlow: refreshFlow,
     applyLevelRows: applyLevelRows,
@@ -31166,6 +31192,52 @@ function captureScreenshot() {
     } finally {
       if (R.isLayoutH()) R.toggleLayoutMode();
       if (savedLayH2 === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH2);
+    }
+  })();
+
+  // ===== v0.147.0 SAGE: 流年岁数（干支后小字虚岁，默认显示，运流区可勾选关闭）=====
+  (function() {
+    tests.push({ section:'流年岁数(v0.147.0)' });
+    var R = window.RENDER;
+    var outG = document.getElementById('output');
+    var boxG = document.querySelector('[data-flow="age"]');
+    if (!R || typeof R.setLnAge !== 'function' || typeof R.renderChart !== 'function' || !boxG) {
+      tests.push(fail('SAGE 前置: RENDER.setLnAge / 岁数开关', '缺失'));
+      return;
+    }
+    var savedAge = localStorage.getItem('bz_ln_age');
+    var tstG = document.createElement('div');
+    tstG.id = 'tst-sage';
+    tstG.style.display = 'none';
+    document.body.appendChild(tstG);
+    try {
+      tests.push(eq('SAGE01: 岁数开关默认勾选', boxG.checked, true));
+      var pdG = paipan('岁数测试', '男', 1982, 10, 18, 5, 1);
+      if (typeof R.setLnAge === 'function') R.setLnAge(true);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tstG._paipanData = pdG;
+      var lisG = tstG.querySelectorAll('.liu-row .li');
+      var agesG = tstG.querySelectorAll('.liu-row .li-age');
+      tests.push(eq('SAGE02: 每个流年干支各带一个岁数', lisG.length > 0 && agesG.length === lisG.length, true));
+      var a0 = agesG[0], g0 = a0 ? a0.parentNode.querySelector('span') : null;
+      tests.push(eq('SAGE03: 岁数字号小于干支字号', !!a0 && !!g0 && parseFloat(getComputedStyle(a0).fontSize) < parseFloat(getComputedStyle(g0).fontSize), true));
+      tests.push(eq('SAGE04: 首格(出生年)虚岁为1', a0 ? a0.textContent.trim() : 'none', '1'));
+      var seqG = true;
+      tstG.querySelectorAll('.liu-row .cell').forEach(function(cellG) {
+        var as = cellG.querySelectorAll('.li-age');
+        for (var i = 1; i < as.length; i++) { if (parseInt(as[i].textContent, 10) - parseInt(as[i - 1].textContent, 10) !== 1) seqG = false; }
+      });
+      tests.push(eq('SAGE05: 同一列岁数逐格递增1', seqG, true));
+      R.setLnAge(false);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tests.push(eq('SAGE06: 取消勾选后重渲无岁数', tstG.querySelectorAll('.liu-row .li-age').length, 0));
+      R.setLnAge(true);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tests.push(eq('SAGE07: 重新勾选后岁数恢复', tstG.querySelectorAll('.liu-row .li-age').length > 0, true));
+    } finally {
+      if (savedAge === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAge);
+      if (tstG.parentNode) tstG.parentNode.removeChild(tstG);
+      tests.push(eq('SAGE 现场还原: 容器与开关态已复位', !document.getElementById('tst-sage') && !!document.querySelector('[data-flow="age"]'), true));
     }
   })();
 

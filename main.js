@@ -7560,6 +7560,52 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.147.0 SAGE: 流年岁数（干支后小字虚岁，默认显示，运流区可勾选关闭）=====
+  (function() {
+    tests.push({ section:'流年岁数(v0.147.0)' });
+    var R = window.RENDER;
+    var outG = document.getElementById('output');
+    var boxG = document.querySelector('[data-flow="age"]');
+    if (!R || typeof R.setLnAge !== 'function' || typeof R.renderChart !== 'function' || !boxG) {
+      tests.push(fail('SAGE 前置: RENDER.setLnAge / 岁数开关', '缺失'));
+      return;
+    }
+    var savedAge = localStorage.getItem('bz_ln_age');
+    var tstG = document.createElement('div');
+    tstG.id = 'tst-sage';
+    tstG.style.display = 'none';
+    document.body.appendChild(tstG);
+    try {
+      tests.push(eq('SAGE01: 岁数开关默认勾选', boxG.checked, true));
+      var pdG = paipan('岁数测试', '男', 1982, 10, 18, 5, 1);
+      if (typeof R.setLnAge === 'function') R.setLnAge(true);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tstG._paipanData = pdG;
+      var lisG = tstG.querySelectorAll('.liu-row .li');
+      var agesG = tstG.querySelectorAll('.liu-row .li-age');
+      tests.push(eq('SAGE02: 每个流年干支各带一个岁数', lisG.length > 0 && agesG.length === lisG.length, true));
+      var a0 = agesG[0], g0 = a0 ? a0.parentNode.querySelector('span') : null;
+      tests.push(eq('SAGE03: 岁数字号小于干支字号', !!a0 && !!g0 && parseFloat(getComputedStyle(a0).fontSize) < parseFloat(getComputedStyle(g0).fontSize), true));
+      tests.push(eq('SAGE04: 首格(出生年)虚岁为1', a0 ? a0.textContent.trim() : 'none', '1'));
+      var seqG = true;
+      tstG.querySelectorAll('.liu-row .cell').forEach(function(cellG) {
+        var as = cellG.querySelectorAll('.li-age');
+        for (var i = 1; i < as.length; i++) { if (parseInt(as[i].textContent, 10) - parseInt(as[i - 1].textContent, 10) !== 1) seqG = false; }
+      });
+      tests.push(eq('SAGE05: 同一列岁数逐格递增1', seqG, true));
+      R.setLnAge(false);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tests.push(eq('SAGE06: 取消勾选后重渲无岁数', tstG.querySelectorAll('.liu-row .li-age').length, 0));
+      R.setLnAge(true);
+      R.renderChart(pdG, undefined, 'tst-sage');
+      tests.push(eq('SAGE07: 重新勾选后岁数恢复', tstG.querySelectorAll('.liu-row .li-age').length > 0, true));
+    } finally {
+      if (savedAge === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAge);
+      if (tstG.parentNode) tstG.parentNode.removeChild(tstG);
+      tests.push(eq('SAGE 现场还原: 容器与开关态已复位', !document.getElementById('tst-sage') && !!document.querySelector('[data-flow="age"]'), true));
+    }
+  })();
+
   // ===== v0.130.2 HR: 横排双表行高同步（表头/主星/干/支/藏气等行两表纵向对齐） =====
   (function() {
     tests.push({ section:'横排双表行高同步(v0.130.2)' });
