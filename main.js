@@ -7531,6 +7531,35 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.146.1 SEPL: 七柱/运流分界红线（三垣区与四柱区同一规则）=====
+  (function() {
+    tests.push({ section:'七柱运流分界红线(v0.146.1)' });
+    var R = window.RENDER;
+    var outS = document.getElementById('output');
+    if (!R || typeof R.toggleLayoutMode !== 'function' || !outS) {
+      tests.push(fail('SEPL 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedLayH2 = localStorage.getItem('bz_layout_h');
+    try {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      var tds = outS.querySelectorAll('table.chart td.sep');
+      var mainSep = null, sySep = null;
+      for (var i = 0; i < tds.length; i++) {
+        var tr = tds[i].parentNode;
+        if ((tr.getAttribute('data-sec') || '') === 'sanyuan') { if (!sySep) sySep = tds[i]; }
+        else if (!mainSep) mainSep = tds[i];
+      }
+      var sh = function(el) { return el ? getComputedStyle(el).boxShadow : ''; };
+      tests.push(eq('SEP01: 四柱区 sep 格 inset 红线', /inset/.test(sh(mainSep)) && /rgba?\(181/.test(sh(mainSep)), true));
+      tests.push(eq('SEP02: 三垣区 sep 格 inset 红线', /inset/.test(sh(sySep)) && /rgba?\(181/.test(sh(sySep)), true));
+      tests.push(eq('SEP03: 两区红线同一样式(collapse 不吃掉)', !!mainSep && !!sySep && sh(mainSep) === sh(sySep) && /inset/.test(sh(sySep)), true));
+    } finally {
+      if (R.isLayoutH()) R.toggleLayoutMode();
+      if (savedLayH2 === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH2);
+    }
+  })();
+
   // ===== v0.130.2 HR: 横排双表行高同步（表头/主星/干/支/藏气等行两表纵向对齐） =====
   (function() {
     tests.push({ section:'横排双表行高同步(v0.130.2)' });
