@@ -392,6 +392,18 @@ function wangShuaiRowMain(p, k, luck) {
 function wangShuaiRowsMain(p, luck) {
   return LEVEL_WS_KEYS.map(function(k){ return wangShuaiRowMain(p, k, luck); }).filter(Boolean);
 }
+// v0.143.0 旺衰行（三垣区）：列=胎年/胎元/命宫/身宫四干，值=wangXuaiSi(干, 参照支令)
+function wangShuaiRowSy(p, k, tail, luck) {
+  var zhi = k === 'wsYue' ? (p.yue ? p.yue.zhi : '') : (luck && luck[WS_SRC[k]] ? luck[WS_SRC[k]].zhi : '');
+  if (!zhi) return '';
+  function v(ck) { return p[ck] && p[ck].gan ? wangXuaiSi(p[ck].gan, zhi) : ''; }
+  return '<tr class="rm" data-sec="sanyuan" data-row-type="' + k + ' ' + WS_TOKEN[k] + '"><td class="rl">' + LEVEL_ROW_LABELS[k] + '</td>'
+    + '<td>' + v('taiNian') + '</td><td>' + v('tai') + '</td><td>' + v('ming') + '</td><td>' + v('shen') + '</td>'
+    + (tail ? '<td class="sep"></td><td class="col-ln"></td>' : '') + '</tr>';
+}
+function wangShuaiRowsSy(p, tail, luck) {
+  return LEVEL_WS_KEYS.map(function(k){ return wangShuaiRowSy(p, k, tail, luck); }).filter(Boolean);
+}
 function zuoRowSy(p, k, tail, luck) {
   var isGen = !!GEN_REF[k];
   var REF = isGen ? GEN_REF : ZUO_REF, vf = isGen ? tongGen : changSheng;
@@ -1348,7 +1360,7 @@ function renderChart(data, twin, targetId, opts) {
   // v0.43.0 追加：三垣区主坐后插七坐组，自坐后插坐年~坐时（三垣干对四柱支）与坐胎/坐命/坐身
   insertAfterAnchor(syRows, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(pAll, k, true, luckCols); }).concat(GEN_GROUP.map(function(k){ return zuoRowSy(pAll, k, true, luckCols); })).filter(Boolean));
   insertAfterAnchor(syRows, /data-row-type="zizuo"/, SIT_MAIN_KEYS.map(function(k){ return sitRowSy(pAll, k, true, SIT_MAIN_COL); }));
-  insertAfterAnchor(syRows, /data-row-type="zuoshi"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); }).concat(GEN_SIT_MAIN_KEYS.map(function(k){ return sitRowSy(pAll, k, true, GEN_SIT_MAIN_COL); })).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); })));
+  insertAfterAnchor(syRows, /data-row-type="zuoshi"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); }).concat(GEN_SIT_MAIN_KEYS.map(function(k){ return sitRowSy(pAll, k, true, GEN_SIT_MAIN_COL); })).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(pAll, k, true); })).concat(wangShuaiRowsSy(pAll, true, luckCols)));
   // v0.104.0 空亡互见两行（三垣区）：空亡行后插入，自带尾列（池含运/流，与四柱区同口径）
   insertAfterAnchor(syRows, /data-sec="sanyuan" data-row-type="kongwang"/, kwCrossRowsSy(pAll, luckCols, true));
   // v0.138.0 纳旺/纳强行（三垣区）：纳运行后（与四柱区同口径）
@@ -4694,8 +4706,8 @@ function _zuoRefs(d) {
   SIT_MAIN_KEYS.forEach(function(k) { var c = d[SIT_MAIN_COL[k]]; if (c && c.zhi) r[SIT_MAIN_COL[k] + 'Zhi'] = c.zhi; });
   // v0.53.0 十神组对应名行刷新需要十神参照干
   if (d.ri && d.ri.gan) r.riGan = d.ri.gan;
-  // v0.141.0 运坐/流坐三垣行整行重算需要三垣四支快照
-  if (d.taiNian && d.tai && d.ming && d.shen) r.syZhis = [d.taiNian.zhi, d.tai.zhi, d.ming.zhi, d.shen.zhi];
+  // v0.141.0 运坐/流坐三垣行整行重算需要三垣四支快照；v0.143.0 旺衰三垣行需要四干快照
+  if (d.taiNian && d.tai && d.ming && d.shen) { r.syZhis = [d.taiNian.zhi, d.tai.zhi, d.ming.zhi, d.shen.zhi]; r.syGans = [d.taiNian.gan, d.tai.gan, d.ming.gan, d.shen.gan]; }
   // v0.104.0 空亡互见两行整行重算需要各柱干支快照
   var rKw = {};
   KW_POOL_ORDER.forEach(function(k) {
@@ -4777,6 +4789,7 @@ function _updateCardDyLnColumns(container, clickedEl, dyIdx, lnIdx) {
     var st = c.querySelector('.bz-sanyuan-area table.chart');
     if (st && refsC && refsC.kwPillars) _applyKwCrossUpdates(st, refsC.kwPillars, pDy, pLn);
     if (st && refsC && refsC.syZhis) _applyZuoDlUpdates(st, refsC, pDy, pLn);
+    if (st && refsC && refsC.syGans) _applyWangShuaiDlUpdates(st, refsC, pDy, pLn);
   });
 }
 
@@ -4849,6 +4862,7 @@ function _applyZuoDlUpdates(rootEl, refs, pDy, pLn) {
 // v0.142.0 旺衰行 DL 刷新：月旺衰=月支参照不变只刷运/流列；运/流旺衰=参照支随 DL 变，整行重算
 function _applyWangShuaiDlUpdates(rootEl, refs, pDy, pLn) {
   if (!rootEl || !refs || !pDy || !pLn || !pDy.zhi || !pLn.zhi) return;
+  var syGans = refs.syGans || [];
   var defs = [
     { tk: WS_TOKEN.wsYue, zhi: refs.yueZhi, full: false },
     { tk: WS_TOKEN.wsYun, zhi: pDy.zhi, full: true },
@@ -4859,16 +4873,18 @@ function _applyWangShuaiDlUpdates(rootEl, refs, pDy, pLn) {
     if (!def.zhi) continue;
     var trs = rootEl.querySelectorAll('tr[data-row-type~="' + def.tk + '"]');
     for (var j = 0; j < trs.length; j++) {
+      var isSy = /(^|\s)sanyuan(\s|$)/.test(trs[j].getAttribute('data-sec') || '');
+      if (isSy && !syGans.length) continue;
       var tds = trs[j].querySelectorAll('td');
       if (tds.length < 7) continue;
       if (def.full) {
-        tds[1].innerHTML = refs.nian ? wangXuaiSi(refs.nian, def.zhi) : '';
-        tds[2].innerHTML = refs.yue ? wangXuaiSi(refs.yue, def.zhi) : '';
-        tds[3].innerHTML = refs.riGan ? wangXuaiSi(refs.riGan, def.zhi) : '';
-        tds[4].innerHTML = refs.shi ? wangXuaiSi(refs.shi, def.zhi) : '';
+        var cols = isSy ? syGans : [refs.nian, refs.yue, refs.riGan, refs.shi];
+        for (var c2 = 0; c2 < 4; c2++) tds[c2 + 1].innerHTML = cols[c2] ? wangXuaiSi(cols[c2], def.zhi) : '';
       }
-      tds[5].innerHTML = pDy.gan ? wangXuaiSi(pDy.gan, def.zhi) : '';
-      tds[6].innerHTML = pLn.gan ? wangXuaiSi(pLn.gan, def.zhi) : '';
+      if (!isSy) {
+        tds[5].innerHTML = pDy.gan ? wangXuaiSi(pDy.gan, def.zhi) : '';
+        tds[6].innerHTML = pLn.gan ? wangXuaiSi(pLn.gan, def.zhi) : '';
+      }
     }
   }
 }
@@ -5747,7 +5763,7 @@ function buildCardHTML(data, options) {
     insertBeforeNayin(rows.sanyuan, xyRowSyCore(p));
     // v0.43.0 追加：三垣区主坐后插七坐组，自坐后插坐胎/坐命/坐身（si 循环自动补尾列）
     insertAfterAnchor(rows.sanyuan, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(p, k, false, { dy:pDy, ln:pLn }); }).concat(GEN_GROUP.map(function(k){ return zuoRowSy(p, k, false, { dy:pDy, ln:pLn }); })).filter(Boolean));
-    insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); })));
+    insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); })).concat(wangShuaiRowsSy(p, false, { dy:pDy, ln:pLn })));
     // v0.104.0 空亡互见两行（三垣区）：空亡行后插入，si 循环自动补尾列
     insertAfterAnchor(rows.sanyuan, /data-row-type="kongwang"/, kwCrossRowsSy(p, { dy:pDy, ln:pLn }, false));
     // v0.132.0 卦理行（三垣区，5 列）：纳音行后（si 循环前插入，随循环补尾列）
@@ -5782,7 +5798,7 @@ function buildCardHTML(data, options) {
     insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(p, k, false, dm); }));
     // v0.43.0 追加：5 列分支同构插入
     insertAfterAnchor(rows.sanyuan, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(p, k, false, null); }).concat(GEN_GROUP.map(function(k){ return zuoRowSy(p, k, false, null); })).filter(Boolean));
-    insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); })));
+    insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); })).concat(wangShuaiRowsSy(p, false, null)));
     insertAfterAnchor(rows.main, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowMain(p, k, null); }).concat(GEN_GROUP.map(function(k){ return zuoRowMain(p, k, null); })).filter(Boolean));
     insertAfterAnchor(rows.main, /data-row-type="zizuo"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, null); }).concat(GEN_SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, null); })));
     // v0.104.0 空亡互见两行：空亡行后插入（5 列，无大运/流年）

@@ -3328,7 +3328,7 @@ function captureScreenshot() {
     tests.push(eq('v0.29 T02:容器含 table.chart', !!tbl, true));
     if (tbl) {
       var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naWang','naQiang','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuoyun','zuoliu','zuoyunGen','zuoliuGen','wsYue','wsYun','wsLiu','kongwang','zainakong','zaicikong','shensha'];
-      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naWang','naQiang','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naWang','naQiang','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','wsYue','wsYun','wsLiu','kongwang','zainakong','zaicikong','shensha'];
       var seq = typeSeq(tbl);
       tests.push(eq('v0.29 T02:主表+三垣行序（藏气→星曜→纳音）', seq.join(','), EXP_MAIN.concat(EXP_SY).join(',')));
       tests.push(eq('v0.29 T02:星曜行紧邻于纳音行之前', seq.indexOf('xingyao') === seq.indexOf('nayin') - 1, true));
@@ -5213,9 +5213,12 @@ function captureScreenshot() {
     var wy = tbl ? tbl.querySelector('tr[data-row-type~="wsYue"]') : null;
     var wu = tbl ? tbl.querySelector('tr[data-row-type~="wsYun"]') : null;
     var wl = tbl ? tbl.querySelector('tr[data-row-type~="wsLiu"]') : null;
-    tests.push(eq('WS T1:月旺衰行1条(仅主区)', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsYue"]').length) : '', '1'));
-    tests.push(eq('WS T1:运旺衰行1条', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsYun"]').length) : '', '1'));
-    tests.push(eq('WS T1:流旺衰行1条', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsLiu"]').length) : '', '1'));
+    tests.push(eq('WS T1:月旺衰主区1条', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsYue"]:not([data-sec~="sanyuan"])').length) : '', '1'));
+    tests.push(eq('WS T1:运旺衰主区1条', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsYun"]:not([data-sec~="sanyuan"])').length) : '', '1'));
+    tests.push(eq('WS T1:流旺衰主区1条', tbl ? String(tbl.querySelectorAll('tr[data-row-type~="wsLiu"]:not([data-sec~="sanyuan"])').length) : '', '1'));
+    tests.push(eq('WS T1:旺衰三垣行各1条', tbl ? String(tbl.querySelectorAll('tr[data-sec~="sanyuan"][data-row-type~="wsYue"]').length + tbl.querySelectorAll('tr[data-sec~="sanyuan"][data-row-type~="wsYun"]').length + tbl.querySelectorAll('tr[data-sec~="sanyuan"][data-row-type~="wsLiu"]').length) : '', '3'));
+    var wysT1 = tbl ? tbl.querySelector('tr[data-sec~="sanyuan"][data-row-type~="wsYue"]') : null;
+    tests.push(eq('WS T1:三垣行出厂态隐藏', wysT1 && wysT1.style.display === 'none' ? 'Y' : 'N', 'Y'));
     tests.push(eq('WS T1:月旺衰7列', wy ? wy.cells.length : -1, 7));
     tests.push(eq('WS T1:月旺衰标签', wy ? wy.cells[0].textContent.trim() : '', '月旺衰'));
     tests.push(eq('WS T1:运旺衰标签', wu ? wu.cells[0].textContent.trim() : '', '运旺衰'));
@@ -5241,10 +5244,23 @@ function captureScreenshot() {
     tests.push(eq('WS T2:流旺衰流列=ws(流干,流支)', wl.cells[6].textContent, A.wangXuaiSi(lnGz142.gan, lnGz142.zhi)));
     tests.push(eq('WS T2:值域词域', ['旺','相','休','囚','死'].indexOf(wy.cells[1].textContent) >= 0 ? 'Y' : 'N', 'Y'));
 
+    // v0.143.0 三垣区旺衰行：列=胎年/胎元/命宫/身宫四干×参照支令（全局七局覆盖）
+    var wys = tbl.querySelector('tr[data-sec~="sanyuan"][data-row-type~="wsYue"]');
+    var wus = tbl.querySelector('tr[data-sec~="sanyuan"][data-row-type~="wsYun"]');
+    var wls = tbl.querySelector('tr[data-sec~="sanyuan"][data-row-type~="wsLiu"]');
+    var syG142 = [data142.taiNian.gan, data142.tai.gan, data142.ming.gan, data142.shen.gan];
+    tests.push(eq('WS T4:三垣行7列', (wys && wus && wls && wys.cells.length === 7 && wus.cells.length === 7 && wls.cells.length === 7) ? 'Y' : 'N', 'Y'));
+    tests.push(eq('WS T4:三垣行标签', (wys && wus && wls) ? wys.cells[0].textContent.trim() + '/' + wus.cells[0].textContent.trim() + '/' + wls.cells[0].textContent.trim() : '', '月旺衰/运旺衰/流旺衰'));
+    tests.push(eq('WS T4:月旺衰三垣四列', wys ? [1,2,3,4].map(function(i){ return wys.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, data142.yue.zhi); }).join(',')));
+    tests.push(eq('WS T4:运旺衰三垣四列', wus ? [1,2,3,4].map(function(i){ return wus.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, dyGz142.zhi); }).join(',')));
+    tests.push(eq('WS T4:流旺衰三垣四列', wls ? [1,2,3,4].map(function(i){ return wls.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, lnGz142.zhi); }).join(',')));
+    tests.push(eq('WS T4:三垣行尾占位空', (wys && wls && wys.cells[5].textContent === '' && wys.cells[6].textContent === '' && wls.cells[5].textContent === '' && wls.cells[6].textContent === '') ? 'Y' : 'N', 'Y'));
+
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊', xy:'', zz:'' }, { zhi:'子', gan:'壬', xy:'', zz:'' }, true,
       { nian: data142.nian.gan, yue: data142.yue.gan, riGan: data142.ri.gan, shi: data142.shi.gan,
         nianZhi: data142.nian.zhi, yueZhi: data142.yue.zhi, riZhi: data142.ri.zhi, shiZhi: data142.shi.zhi,
-        syZhis: [data142.taiNian.zhi, data142.tai.zhi, data142.ming.zhi, data142.shen.zhi] });
+        syZhis: [data142.taiNian.zhi, data142.tai.zhi, data142.ming.zhi, data142.shen.zhi],
+        syGans: syG142 });
     tests.push(eq('WS T3:DL后月旺衰运列=ws(戊,月支不变)', wy.cells[5].textContent, A.wangXuaiSi('戊', data142.yue.zhi)));
     tests.push(eq('WS T3:DL后月旺衰流列=ws(壬,月支不变)', wy.cells[6].textContent, A.wangXuaiSi('壬', data142.yue.zhi)));
     tests.push(eq('WS T3:DL后运旺衰年列=ws(年干,午)', wu.cells[1].textContent, A.wangXuaiSi(data142.nian.gan, '午')));
@@ -5252,6 +5268,8 @@ function captureScreenshot() {
     tests.push(eq('WS T3:DL后运旺衰流列=ws(壬,午)', wu.cells[6].textContent, A.wangXuaiSi('壬', '午')));
     tests.push(eq('WS T3:DL后流旺衰年列=ws(年干,子)', wl.cells[1].textContent, A.wangXuaiSi(data142.nian.gan, '子')));
     tests.push(eq('WS T3:DL后流旺衰流列=ws(壬,子)', wl.cells[6].textContent, A.wangXuaiSi('壬', '子')));
+    tests.push(eq('WS T3:DL后运旺衰三垣命宫列=ws(命干,午)', wus ? wus.cells[3].textContent : '', A.wangXuaiSi(data142.ming.gan, '午')));
+    tests.push(eq('WS T3:DL后流旺衰三垣身宫列=ws(身干,子)', wls ? wls.cells[4].textContent : '', A.wangXuaiSi(data142.shen.gan, '子')));
 
     R.setRowVisible('wsYue', false);
     R.setRowVisible('wsYun', false);
