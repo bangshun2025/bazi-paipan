@@ -517,6 +517,19 @@ function kongWang(riGan, riZhi) {
   return KONG_WANG[riGan + riZhi] || '';
 }
 
+// 旬组：六十甲子每十为一旬，返回旬首干支+「旬」（乙亥→甲戌旬）
+function xunGroup(gan, zhi) {
+  var gi = TG.indexOf(gan), zi = DZ.indexOf(zhi);
+  if (gi < 0 || zi < 0) return '';
+  for (var i = 0; i < 60; i++) {
+    if (i % 10 === gi && i % 12 === zi) {
+      var head = i - i % 10;
+      return TG[head % 10] + DZ[head % 12] + '旬';
+    }
+  }
+  return '';
+}
+
 // 空亡互见：pillars = { key:'干支' }（按展示顺序传入，池不含胎年）。
 // zaiNa[x]：x 的旬空收了哪些柱的支（x 空了谁）；zaiCi[x]：x 支落在哪些柱的旬空里（x 被谁的空收）。两表互为转置。
 function kongWangCross(pillars) {
@@ -1988,6 +2001,7 @@ function buildShunLabel(shun, gender, nianGan) {
     cangGanLayers: cangGanLayers,
     fmtCGLayer: fmtCGLayer,
     kongWang: kongWang,
+    xunGroup: xunGroup,
     kongWangCross: kongWangCross,
     shenSha: shenSha,
     taiYuan: taiYuan,

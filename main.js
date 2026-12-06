@@ -3337,8 +3337,8 @@ function captureScreenshot() {
     var tbl = firstChart(host);
     tests.push(eq('v0.29 T02:容器含 table.chart', !!tbl, true));
     if (tbl) {
-      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naQZ','naQN','naQiang','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuoyun','zuoliu','zuoyunGen','zuoliuGen','wsYue','naWang','naWangYun','naWangLiu','wsYun','wsLiu','kongwang','zainakong','zaicikong','shensha'];
-      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naQZ','naQN','naQiang','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','wsYue','naWang','naWangYun','naWangLiu','wsYun','wsLiu','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_MAIN = ['dy1','ln1','dy2','ln2','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naQZ','naQN','naQiang','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuoyun','zuoliu','zuoyunGen','zuoliuGen','wsYue','naWang','naWangYun','naWangLiu','wsYun','wsLiu','xun','kongwang','zainakong','zaicikong','shensha'];
+      var EXP_SY = ['sy-rs','sy-gan','sy-zhi','sy-cg','xingyao','nayin','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','nayun','naQZ','naQN','naQiang','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','wsYue','naWang','naWangYun','naWangLiu','wsYun','wsLiu','xun','kongwang','zainakong','zaicikong','shensha'];
       var seq = typeSeq(tbl);
       tests.push(eq('v0.29 T02:主表+三垣行序（藏气→星曜→纳音）', seq.join(','), EXP_MAIN.concat(EXP_SY).join(',')));
       tests.push(eq('v0.29 T02:星曜行紧邻于纳音行之前', seq.indexOf('xingyao') === seq.indexOf('nayin') - 1, true));
@@ -4362,8 +4362,23 @@ function captureScreenshot() {
     tests.push(eq('点击后简分面板打开', lvPop && lvPop.classList.contains('open') ? 'Y' : 'N', 'Y'));
     tests.push(eq('面板五档按钮并排', String(lvPop.querySelectorAll('.clp-lv').length), '5'));
     tests.push(eq('五档首字=少', lvPop.querySelector('.clp-lv').textContent, '少'));
-    tests.push(eq('分组七十五项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '75'));
-    tests.push(eq('基础组九项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,自坐,空亡,在哪空,在此空,神煞'));
+    tests.push(eq('分组七十六项可勾', String(lvPop.querySelectorAll('.clp-rowbar .clp-item input[type=checkbox]').length + lvPop.querySelectorAll('.clp-tzgrid .clp-item input[type=checkbox]').length), '76'));
+    tests.push(eq('基础组十项序', (function(){ var ls=[].slice.call(lvPop.querySelectorAll('.clp-rowbar .clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.join(','); })(), '星曜,纳音,纳运,自坐卦,自坐,旬组,空亡,在哪空,在此空,神煞'));
+    tests.push(eq('每个勾选项都点得动（74 行注册无遗漏）', (function() {
+      var items = [].slice.call(lvPop.querySelectorAll('.clp-item[data-k]'));
+      var bad = [];
+      items.forEach(function(it) {
+        var k = it.getAttribute('data-k');
+        var trs = document.querySelectorAll('table.chart tr[data-row-type~="' + k + '"]');
+        if (!trs.length) return;
+        RENDER.setRowVisible(k, true);
+        for (var a = 0; a < trs.length; a++) { if (trs[a].style.display === 'none') { bad.push(k + ':勾了不显'); break; } }
+        RENDER.setRowVisible(k, false);
+        for (var b = 0; b < trs.length; b++) { if (trs[b].style.display !== 'none') { bad.push(k + ':取了不藏'); break; } }
+      });
+      RENDER.setLevelPreset(0);
+      return bad.join('|');
+    })(), ''));
     tests.push(eq('转置组上行七项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,7).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐'));
     tests.push(eq('X坐组上行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(0,9).join(','); })(), '年坐,月坐,主坐,时坐,胎坐,命坐,身坐,运坐,流坐'));
     tests.push(eq('转置组下行九项序', (function(){ var g=[].slice.call(lvPop.querySelectorAll('.clp-tzgrid'))[0]; var ls=[].slice.call(g.querySelectorAll('.clp-item')).map(function(l){ return l.textContent.trim(); }); return ls.slice(9).join(','); })(), '坐年,坐月,坐日,坐时,坐胎,坐命,坐身,坐运,坐流'));
@@ -7557,6 +7572,52 @@ function captureScreenshot() {
     } finally {
       if (R.isLayoutH()) R.toggleLayoutMode();
       if (savedLayH2 === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH2);
+    }
+  })();
+
+  // ===== v0.148.0 XUN: 旬组行（基础区，每柱所属旬，如乙亥→甲戌旬）=====
+  (function() {
+    tests.push({ section:'旬组(v0.148.0)' });
+    var R = window.RENDER, A = window.ALGO;
+    if (!R || !A || typeof A.xunGroup !== 'function' || typeof R.renderChart !== 'function') {
+      tests.push(fail('XUN 前置: ALGO.xunGroup / RENDER.renderChart', '缺失'));
+      return;
+    }
+    tests.push(eq('XUN01: 乙亥属甲戌旬', A.xunGroup('乙', '亥'), '甲戌旬'));
+    var TGx = '甲乙丙丁戊己庚辛壬癸', DZx = '子丑寅卯辰巳午未申酉戌亥', ok60 = true;
+    for (var ix = 0; ix < 60; ix++) {
+      var hx = ix - ix % 10;
+      if (A.xunGroup(TGx[ix % 10], DZx[ix % 12]) !== TGx[hx % 10] + DZx[hx % 12] + '旬') ok60 = false;
+    }
+    tests.push(eq('XUN02: 六十甲子旬首全对', ok60, true));
+    var bx = document.createElement('div');
+    bx.id = 'tst-xun';
+    bx.style.display = 'none';
+    document.body.appendChild(bx);
+    try {
+      var pdx = paipan('旬组测试', '男', 1982, 10, 18, 5, 1);
+      R.renderChart(pdx, undefined, 'tst-xun');
+      var tblx = bx.querySelector('table.chart');
+      var xr = tblx ? tblx.querySelector('tr[data-row-type~="xun"]:not([data-sec])') : null;
+      tests.push(eq('XUN03: 主表旬组行存在且 7 列', !!xr && xr.children.length === 7, true));
+      var valOk = !!xr;
+      ['nian', 'yue', 'ri', 'shi'].forEach(function(pk, idx) {
+        var g = tblx.querySelector('tr[data-row-type~="ln1"] td[data-pk="' + pk + '"]');
+        var z = tblx.querySelector('tr[data-row-type~="dy2"] td[data-pk="' + pk + '"]');
+        var expect = (g && z) ? A.xunGroup(g.getAttribute('data-gz'), z.getAttribute('data-gz')) : null;
+        var got = xr ? xr.children[idx + 1].textContent.trim() : null;
+        if (!expect || got !== expect) valOk = false;
+      });
+      tests.push(eq('XUN04: 四柱旬组值 = xunGroup(本柱干支)', valOk, true));
+      var xs = tblx ? tblx.querySelector('tr[data-sec="sanyuan"][data-row-type~="xun"]') : null;
+      tests.push(eq('XUN05: 三垣旬组行存在且 7 列', !!xs && xs.children.length === 7, true));
+      R.setRowVisible('xun', true);
+      tests.push(eq('XUN06: 勾选旬组后行可见', xr.style.display, ''));
+      R.setRowVisible('xun', false);
+      tests.push(eq('XUN07: 取消勾选后行隐藏', xr.style.display, 'none'));
+    } finally {
+      R.setRowVisible('xun', false);
+      if (bx.parentNode) bx.parentNode.removeChild(bx);
     }
   })();
 
