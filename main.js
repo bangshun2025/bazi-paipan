@@ -7803,6 +7803,23 @@ function captureScreenshot() {
         tstH.style.top = '';
         tstH.style.display = 'none';
       }
+      // v0.151.1 LNH09: 点选流年后列头虚岁联动——换选非今年流年时岁数须重算为所选年虚岁（曾固化为初渲染的今年岁数）
+      try {
+        R.renderChart(pdH, undefined, 'tst-lnh');
+        var dy9 = pdH.daYun[1], lnY9 = dy9.startYear + 3;
+        var hdAgeNow9 = tstH.querySelector('tr.hd th.col-ln .li-age');
+        if (lnY9 !== nowYH && hdAgeNow9) {
+          R.updateCardDyLnColumns(tstH, tstH, 1, 3);
+          var hdLn9 = tstH.querySelector('tr.hd th.col-ln');
+          tests.push(eq('LNH09: 点选后流年列头年份=所选年', hdLn9.querySelector('.dyln-yr') ? hdLn9.querySelector('.dyln-yr').textContent : 'none', String(lnY9)));
+          tests.push(eq('LNH10: 点选后列头岁数=所选年虚岁', hdLn9.querySelector('.li-age') ? hdLn9.querySelector('.li-age').textContent : 'none', String(lnY9 - 1982 + 1)));
+          tests.push(eq('LNH11: 列头岁数不再等于今年岁数', hdLn9.querySelector('.li-age') ? hdLn9.querySelector('.li-age').textContent !== String(nowYH - 1982 + 1) : false, true));
+        } else {
+          tests.push(fail('LNH09 前置: 所选年与今年不同', 'skip'));
+        }
+      } catch (e9) {
+        tests.push(fail('LNH09: 点选联动异常', e9.message));
+      }
     } finally {
       R.setMultiDLState(savedMdlH);
       if (savedAgeH === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAgeH);

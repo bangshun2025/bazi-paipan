@@ -4959,14 +4959,14 @@ function _updateCardDyLnColumns(container, clickedEl, dyIdx, lnIdx) {
   // v0.6.6: 单人模式回退 —— 无 .bz-twin-card 时直接更新主 chart 表格
   if (cards.length === 0) {
     var mainChart = container.querySelector('table.chart');
-    if (mainChart) _applyDLUpdates(mainChart, pDy, pLn, true, _zuoRefs(cardData), { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear });
+    if (mainChart) _applyDLUpdates(mainChart, pDy, pLn, true, _zuoRefs(cardData), { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear, birthY: cardData.y });
     return;
   }
 
   cards.forEach(function(c) {
     var refsC = _zuoRefs(cardData);
     var ct = c.querySelector('.chart-wrap table.chart');
-    if (ct) _applyDLUpdates(ct, pDy, pLn, false, refsC, { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear });
+    if (ct) _applyDLUpdates(ct, pDy, pLn, false, refsC, { dyYear: (dyIdx >= 0 && daYun[dyIdx]) ? daYun[dyIdx].startYear : '', lnYear: lnYear, birthY: cardData.y });
     // v0.104.0 双胞胎三垣独立成表，不进 _applyDLUpdates（防误填占位空列），空亡互见行单独重算
     var st = c.querySelector('.bz-sanyuan-area table.chart');
     if (st && refsC && refsC.kwPillars) _applyKwCrossUpdates(st, refsC.kwPillars, pDy, pLn);
@@ -5260,6 +5260,12 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
     if (dyYrEl) dyYrEl.textContent = (yr.dyYear === null || yr.dyYear === undefined) ? '' : String(yr.dyYear);
     var lnYrEl = tableEl.querySelector('tr.hd th.col-ln .dyln-yr');
     if (lnYrEl) lnYrEl.textContent = (yr.lnYear === null || yr.lnYear === undefined) ? '' : String(yr.lnYear);
+    // v0.150.1 流年列头虚岁小字随所选流年联动（与 lnAgeHtml 同式：出生年=1）
+    var lnAgeEl = tableEl.querySelector('tr.hd th.col-ln i.li-age');
+    if (lnAgeEl && yr.lnYear != null && yr.birthY != null) {
+      var lnAge = yr.lnYear - yr.birthY + 1;
+      if (lnAge > 0) lnAgeEl.textContent = String(lnAge);
+    }
   }
   // v0.135.0 组合卦行大运/流年列重算
   refreshCguaRows(tableEl, pDy, pLn);
