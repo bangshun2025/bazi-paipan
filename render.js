@@ -233,9 +233,15 @@
   var loadFromArchive = ARCHIVE.loadFromArchive;
 
 var LEVEL_LABELS = ['少','简','中','详','全'];
-var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','naWang','naWangYun','naWangLiu','naQiang','naQZ','naQN','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuoyun','zuoliu','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','zuoyunGen','zuoliuGen','wsYue','wsYun','wsLiu','xun','kongwang','zainakong','zaicikong','shensha'];
-var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运', naWang:'纳月旺衰', naWangYun:'纳运旺衰', naWangLiu:'纳流旺衰', naQiang:'纳坐月根', naQZ:'纳自坐根', naQN:'纳坐年根', naQR:'纳坐日根', naQS:'纳坐时根', naQSh:'纳坐身根', naQM:'纳坐命根', naQT:'纳坐胎根', naQYun:'纳坐运根', naQL:'纳坐流根', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', yunzuo:'运坐', liuzuo:'流坐', nianGen:'年坐根', yueGen:'月坐根', riGen:'日坐根', shiGen:'时坐根', taiGen:'胎坐根', mingGen:'命坐根', shenGen:'身坐根', yunGen:'运坐根', liuGen:'流坐根', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', zuoyun:'坐运', zuoliu:'坐流', zuonianGen:'坐年根', zuoyueGen:'坐月根', zuoriGen:'坐日根', zuoshiGen:'坐时根', zuotaiGen:'坐胎根', zuomingGen:'坐命根', zuoshenGen:'坐身根', zuoyunGen:'坐运根', zuoliuGen:'坐流根', wsYue:'日月旺衰', wsYun:'日运旺衰', wsLiu:'日流旺衰', xun:'旬组', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
-var LEVEL_BASE_KEYS = ['xingyao','nayin','nayun','gua','zizuo','xun','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_KEYS = ['xingyao','nayin','nayun','nyQN','nyQR','nyQS','nyQSh','nyQM','nyQT','nyQYun','nyQL','naWang','naWangYun','naWangLiu','naQiang','naQZ','naQN','naQR','naQS','naQSh','naQM','naQT','naQYun','naQL','gua','zgRi','zgYue','zgNian','zgShi','riZg','yueZg','nianZg','shiZg','zgShen','zgMing','zgTai','shenZg','mingZg','taiZg','zhuzuo','nianzuo','yuezuo','shizuo','taizuo','mingzuo','shenzuo','yunzuo','liuzuo','nianGen','yueGen','riGen','shiGen','taiGen','mingGen','shenGen','yunGen','liuGen','zizuo','zuonian','zuoyue','zuori','zuoshi','zuotai','zuoming','zuoshen','zuoyun','zuoliu','zuonianGen','zuoyueGen','zuoriGen','zuoshiGen','zuotaiGen','zuomingGen','zuoshenGen','zuoyunGen','zuoliuGen','wsYue','wsYun','wsLiu','xun','kongwang','zainakong','zaicikong','shensha'];
+var LEVEL_ROW_LABELS = { xingyao:'星曜', nayin:'纳音', nayun:'纳运坐月', nyQN:'纳运坐年', nyQR:'纳运坐日', nyQS:'纳运坐时', nyQSh:'纳运坐身', nyQM:'纳运坐命', nyQT:'纳运坐胎', nyQYun:'纳运坐运', nyQL:'纳运坐流', naWang:'纳月旺衰', naWangYun:'纳运旺衰', naWangLiu:'纳流旺衰', naQiang:'纳坐月根', naQZ:'纳自坐根', naQN:'纳坐年根', naQR:'纳坐日根', naQS:'纳坐时根', naQSh:'纳坐身根', naQM:'纳坐命根', naQT:'纳坐胎根', naQYun:'纳坐运根', naQL:'纳坐流根', gua:'自坐卦', zgRi:'坐日卦', zgYue:'坐月卦', zgNian:'坐年卦', zgShi:'坐时卦', riZg:'日坐卦', yueZg:'月坐卦', nianZg:'年坐卦', shiZg:'时坐卦', zgShen:'坐身卦', zgMing:'坐命卦', zgTai:'坐胎卦', shenZg:'身坐卦', mingZg:'命坐卦', taiZg:'胎坐卦', zhuzuo:'主坐', nianzuo:'年坐', yuezuo:'月坐', shizuo:'时坐', taizuo:'胎坐', mingzuo:'命坐', shenzuo:'身坐', yunzuo:'运坐', liuzuo:'流坐', nianGen:'年坐根', yueGen:'月坐根', riGen:'日坐根', shiGen:'时坐根', taiGen:'胎坐根', mingGen:'命坐根', shenGen:'身坐根', yunGen:'运坐根', liuGen:'流坐根', zizuo:'自坐', zuonian:'坐年', zuoyue:'坐月', zuori:'坐日', zuoshi:'坐时', zuotai:'坐胎', zuoming:'坐命', zuoshen:'坐身', zuoyun:'坐运', zuoliu:'坐流', zuonianGen:'坐年根', zuoyueGen:'坐月根', zuoriGen:'坐日根', zuoshiGen:'坐时根', zuotaiGen:'坐胎根', zuomingGen:'坐命根', zuoshenGen:'坐身根', zuoyunGen:'坐运根', zuoliuGen:'坐流根', wsYue:'日月旺衰', wsYun:'日运旺衰', wsLiu:'日流旺衰', xun:'旬组', kongwang:'空亡', zainakong:'在哪空', zaicikong:'在此空', shensha:'神煞' };
+var LEVEL_BASE_KEYS = ['xingyao','nayin','gua','zizuo','xun','kongwang','zainakong','zaicikong','shensha'];
+// v0.149.0 纳运区：纳音五行十二长生 × 各参照支（坐月=原纳运 nayun，标签改纳运坐月）
+var LEVEL_NY_KEYS_A = ['nyQN','nayun','nyQR','nyQS','nyQSh'];
+var LEVEL_NY_KEYS_B = ['nyQM','nyQT','nyQYun','nyQL'];
+var NY_TOKEN = { nyQN:'ny1', nayun:'ny2', nyQR:'ny3', nyQS:'ny4', nyQSh:'ny5', nyQM:'ny6', nyQT:'ny7', nyQYun:'ny8', nyQL:'ny9' };
+// 参照支：nyQYun/nyQL=运/流支（随 DL 变）；其余=原局固定列支（坐月=月支）
+var NY_REF = { nyQN:'nian', nayun:'yue', nyQR:'ri', nyQS:'shi', nyQSh:'shen', nyQM:'ming', nyQT:'tai' };
 // v0.145.0 纳根区：纳音通根十行族（纳自坐根=各柱纳音×本柱坐支；纳坐X根=各柱纳音×X支；纳坐月根=原纳强）
 var LEVEL_NG_KEYS_A = ['naQZ','naQN','naQiang','naQR','naQS'];
 var LEVEL_NG_KEYS_B = ['naQSh','naQM','naQT','naQYun','naQL'];
@@ -459,11 +465,13 @@ function naWylRefZhi(p, k, luck) {
 function naWqRowMain(p, k, luck, dmf) {
   var lbl = LEVEL_ROW_LABELS[k];
   var isNg = !!NG_TOKEN[k];
-  var refZhi = isNg ? naQRefZhi(p, k, luck) : naWylRefZhi(p, k, luck);
+  var isNy = !!NY_TOKEN[k];
+  var refZhi = isNy ? nyRefZhi(p, k, luck) : (isNg ? naQRefZhi(p, k, luck) : naWylRefZhi(p, k, luck));
   if (!refZhi) return '';
-  var token = ' ' + (isNg ? NG_TOKEN[k] : NA_WYL_TOKEN[k]);
+  var token = ' ' + (isNy ? NY_TOKEN[k] : (isNg ? NG_TOKEN[k] : NA_WYL_TOKEN[k]));
   function ny(c) { return c.gan ? (NAYIN[c.gan + c.zhi] || '') : ''; }
   function val(n, col) {
+    if (isNy) return nayunChangSheng(n, refZhi);
     if (!isNg) return nayinWang(n, refZhi);
     if (k === 'naQZ') return col && col.zhi ? nayinQiang(n, col.zhi) : '';
     return nayinQiang(n, refZhi);
@@ -487,7 +495,8 @@ function naWqRowMain(p, k, luck, dmf) {
 function naWqRowSy(p, k, tail, luck, dmf) {
   var lbl = LEVEL_ROW_LABELS[k];
   var isNg = !!NG_TOKEN[k];
-  var refZhi = isNg ? naQRefZhi(p, k, luck) : naWylRefZhi(p, k, luck);
+  var isNy = !!NY_TOKEN[k];
+  var refZhi = isNy ? nyRefZhi(p, k, luck) : (isNg ? naQRefZhi(p, k, luck) : naWylRefZhi(p, k, luck));
   if (!refZhi) return '';
   function ny(c) { return c.gan ? (NAYIN[c.gan + c.zhi] || '') : ''; }
   function v(pk) {
@@ -495,6 +504,7 @@ function naWqRowSy(p, k, tail, luck, dmf) {
     if (!c) return '';
     var n = ny(c);
     if (!n) return '';
+    if (isNy) return nayunChangSheng(n, refZhi);
     if (!isNg) return nayinWang(n, refZhi);
     if (k === 'naQZ') return c.zhi ? nayinQiang(n, c.zhi) : '';
     return nayinQiang(n, refZhi);
@@ -515,6 +525,24 @@ function naQRefZhi(p, k, luck) {
   if (k === 'naQL') return luck && luck.ln ? luck.ln.zhi : '';
   var c = p[NA_Q_REF[k]];
   return c ? c.zhi : '';
+}
+// v0.149.0 纳运族参照支：nyQYun/nyQL 随 DL 变，其余取原局固定列支（三垣取 tai/ming/shen）
+function nyRefZhi(p, k, luck) {
+  if (k === 'nyQYun') return luck && luck.dy ? luck.dy.zhi : '';
+  if (k === 'nyQL') return luck && luck.ln ? luck.ln.zhi : '';
+  var c = p[NY_REF[k]];
+  return c ? c.zhi : '';
+}
+var NY_FIX_KEYS = ['nyQN','nyQR','nyQS','nyQSh','nyQM','nyQT'];
+function nyRefZhiOf(k, r) {
+  if (k === 'nyQSh') return (r.syZhis || [])[3] || '';
+  if (k === 'nyQM') return (r.syZhis || [])[2] || '';
+  if (k === 'nyQT') return (r.syZhis || [])[1] || '';
+  return r[NY_REF[k] + 'Zhi'] || '';
+}
+function nyRefCol(col, rz) {
+  var n = col && col.gan ? NAYIN[col.gan + col.zhi] : '';
+  return n ? nayunChangSheng(n, rz) : '';
 }
 // v0.145.0 纳根族参照恒定行（ng1~ng7）DL 回填：运/流列=运/流柱纳音×参照支（naQZ=运/流柱自坐）
 var NG_FIX_KEYS = ['naQZ','naQN','naQR','naQS','naQSh','naQM','naQT'];
@@ -601,6 +629,10 @@ function levelPopHTML(withSecs) {
   h += '</div></div><div class="clp-zone"><div class="clp-ztitle">纳根</div><div class="clp-tzgrid clp-grid-ng">';
   LEVEL_NG_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
   LEVEL_NG_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
+  // v0.149.0 纳运区：9 项（纳音十二长生 × 坐年/月/日/时/身/命/胎/运/流）
+  h += '</div></div><div class="clp-zone"><div class="clp-ztitle">纳运</div><div class="clp-tzgrid clp-grid-ny">';
+  LEVEL_NY_KEYS_A.forEach(function(k) { h += levelItemHTML(k); });
+  LEVEL_NY_KEYS_B.forEach(function(k) { h += levelItemHTML(k); });
   h += '</div></div>';
   if (withSecs) {
     h += '<div class="clp-zone"><div class="clp-ztitle">区块</div><div class="clp-rowbar">';
@@ -1063,8 +1095,8 @@ function buildPillarRows(p, options) {
   // 纳音
   main.push('<tr class="rn" data-row-type="nayin">' + rl('纳音') +
     cols.map(function(k){return td(dm(k+'.ny'), p[k].ny);}).join('') + '</tr>');
-  // 纳运 ← v0.17.0 从自坐下移至纳音下
-  main.push('<tr class="rm" data-row-type="nayun">' + rl('纳运') +
+  // 纳运 ← v0.17.0 从自坐下移至纳音下（v0.149.0 纳运族九行由调用方 insertAfterAnchor 插入：详版/多卡均需 DL token 与列宽，不走此处）
+  main.push('<tr class="rm" data-row-type="nayun">' + rl(LEVEL_ROW_LABELS.nayun) +
     cols.map(function(k){return td(dm(k+'.nayun'), p[k].nayun);}).join('') + '</tr>');
   // 主坐 ← v0.43.0 追加：原「星运」改名
   main.push('<tr class="rm" data-row-type="zhuzuo">' + rl('主坐') +
@@ -1096,7 +1128,7 @@ function buildPillarRows(p, options) {
     });
     sanyuan.push('<tr class="rn" data-row-type="nayin">' + rl('纳音') +
       syCols.map(function(k){return td(dm(k+'.ny'), p[k].ny);}).join('') + '</tr>');
-    sanyuan.push('<tr class="rm" data-row-type="nayun">' + rl('纳运') +
+    sanyuan.push('<tr class="rm" data-row-type="nayun">' + rl(LEVEL_ROW_LABELS.nayun) +
       syCols.map(function(k){return td(dm(k+'.nayun'), p[k].nayun);}).join('') + '</tr>');
     sanyuan.push('<tr class="rm" data-row-type="zhuzuo">' + rl('主坐') +
       syCols.map(function(k){return td(dm(k+'.xy'), p[k].xy);}).join('') + '</tr>');
@@ -1386,7 +1418,7 @@ function renderChart(data, twin, targetId, opts) {
   // 纳音 — splice 后索引从 6 偏移至 4
   mainRows[4] = '<tr class="rn" data-row-type="nayin dy3">'+rl('纳音')+td('',pNian.ny)+td('',pYue.ny)+td('',pRi.ny)+td('',pShi.ny)+td('sep col-dy',pDy.ny)+td('col-ln',pLn.ny)+'</tr>';
   // 纳运 ← v0.17.0 从自坐下移至纳音下
-  mainRows[5] = '<tr class="rm" data-row-type="nayun dy4">'+rl('纳运')+td('',pNian.nayun)+td('',pYue.nayun)+td('',pRi.nayun)+td('',pShi.nayun)+td('sep col-dy',pDy.nayun)+td('col-ln',pLn.nayun)+'</tr>';
+  mainRows[5] = '<tr class="rm" data-row-type="nayun dy4">'+rl(LEVEL_ROW_LABELS.nayun)+td('',pNian.nayun)+td('',pYue.nayun)+td('',pRi.nayun)+td('',pShi.nayun)+td('sep col-dy',pDy.nayun)+td('col-ln',pLn.nayun)+'</tr>';
   // 主坐 ← v0.43.0 追加：原「星运」改名（token ln3 保留，供 _applyDLUpdates 值级刷新）
   mainRows[6] = '<tr class="rm" data-row-type="zhuzuo ln3">'+rl('主坐')+td('',pNian.xy)+td('',pYue.xy)+td('',pRi.xy)+td('',pShi.xy)+td('sep col-dy',pDy.xy)+td('col-ln',pLn.xy)+'</tr>';
   // 自坐 ← v0.17.0 dy4→dy5
@@ -1405,6 +1437,9 @@ function renderChart(data, twin, targetId, opts) {
   insertAfterAnchor(mainRows, /data-row-type="gua"/, CG_ALL_ORDER.map(function(o){ return cgRowMain(pAll, o[2], o[1], o[0], luckCols); }));
   // v0.138.0 纳旺/纳强行：纳运行后（纳音五行 vs 月令：旺衰+通根，含大运/流年列）
   insertAfterAnchor(mainRows, /data-row-type="nayun dy4"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(pAll, k, luckCols); }));
+  // v0.149.0 纳运族：坐年插纳运前，坐日/时/身/命/胎/运/流紧随纳运后（先插纳根族再插本族 → 本族位于纳根之前）
+  insertBeforeAnchor(mainRows, /data-row-type="nayun dy4"/, ['nyQN'].map(function(k){ return naWqRowMain(pAll, k, luckCols); }));
+  insertAfterAnchor(mainRows, /data-row-type="nayun dy4"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT','nyQYun','nyQL'].map(function(k){ return naWqRowMain(pAll, k, luckCols); }));
   // v0.65.0 十神组对应名并入天干单元（不再另起组名行）
   // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时（index-independent 锚点插入，自带 7 列）
   insertAfterAnchor(mainRows, /data-row-type="zhuzuo ln3"/, ZUO_GROUP.map(function(k){ return zuoRowMain(pAll, k, luckCols); }).concat(GEN_GROUP.map(function(k){ return zuoRowMain(pAll, k, luckCols); })).filter(Boolean));
@@ -1450,7 +1485,7 @@ function renderChart(data, twin, targetId, opts) {
     +td('', sshCg ? sshCgVert(pShen,'shen',0,riGan,sshSel,ganSel) : pShen.cg)
     +emp('sep')+emp('col-ln')+'</tr>');
   syRows.push('<tr class="rn" data-sec="sanyuan" data-row-type="nayin">'+rl('纳音')+td('',pTaiNian.ny)+td('',pTai.ny)+td('',pMing.ny)+td('',pShen.ny)+emp('sep')+emp('col-ln')+'</tr>');
-  syRows.push('<tr class="rm" data-sec="sanyuan" data-row-type="nayun">'+rl('纳运')+td('',pTaiNian.nayun)+td('',pTai.nayun)+td('',pMing.nayun)+td('',pShen.nayun)+emp('sep')+emp('col-ln')+'</tr>');
+  syRows.push('<tr class="rm" data-sec="sanyuan" data-row-type="nayun">'+rl(LEVEL_ROW_LABELS.nayun)+td('',pTaiNian.nayun)+td('',pTai.nayun)+td('',pMing.nayun)+td('',pShen.nayun)+emp('sep')+emp('col-ln')+'</tr>');
   syRows.push('<tr class="rm" data-sec="sanyuan" data-row-type="zhuzuo">'+rl('主坐')+td('',pTaiNian.xy)+td('',pTai.xy)+td('',pMing.xy)+td('',pShen.xy)+emp('sep')+emp('col-ln')+'</tr>');
   syRows.push('<tr class="rm" data-sec="sanyuan" data-row-type="zizuo">'+rl('自坐')+td('',pTaiNian.zz)+td('',pTai.zz)+td('',pMing.zz)+td('',pShen.zz)+emp('sep')+emp('col-ln')+'</tr>');
   // v0.148.0 旬组行（三垣区）：空亡前
@@ -1471,6 +1506,9 @@ function renderChart(data, twin, targetId, opts) {
   insertAfterAnchor(syRows, /data-sec="sanyuan" data-row-type="kongwang"/, kwCrossRowsSy(pAll, luckCols, true));
   // v0.138.0 纳旺/纳强行（三垣区）：纳运行后（与四柱区同口径）
   insertAfterAnchor(syRows, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(pAll, k, true, luckCols); }));
+  // v0.149.0 纳运族（三垣区）：坐年插纳运前，其余紧随纳运后、纳根族之前
+  insertBeforeAnchor(syRows, /data-row-type="nayun"/, ['nyQN'].map(function(k){ return naWqRowSy(pAll, k, true, luckCols); }));
+  insertAfterAnchor(syRows, /data-row-type="nayun"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT','nyQYun','nyQL'].map(function(k){ return naWqRowSy(pAll, k, true, luckCols); }));
   // v0.65.0 三垣区组对应名并入天干单元（不再另起组名行）
   chartRows.push.apply(chartRows, syRows);
 
@@ -5030,12 +5068,16 @@ function _applyNaWylDlUpdates(rootEl, refs, pDy, pLn) {
   var defs = [
     { tk: NA_WYL_TOKEN.naWangYun, zhi: pDy.zhi },
     { tk: NA_WYL_TOKEN.naWangLiu, zhi: pLn.zhi },
-    { tk: NG_TOKEN.naQYun, zhi: pDy.zhi, ng: 1 },
-    { tk: NG_TOKEN.naQL, zhi: pLn.zhi, ng: 1 }
+    { tk: NG_TOKEN.naQYun, zhi: pDy.zhi, m: 'ng' },
+    { tk: NG_TOKEN.naQL, zhi: pLn.zhi, m: 'ng' },
+    // v0.149.0 纳运坐运/坐流：参照支随 DL 变，整行重算（各柱纳音十二长生×运/流支）
+    { tk: NY_TOKEN.nyQYun, zhi: pDy.zhi, m: 'ny' },
+    { tk: NY_TOKEN.nyQL, zhi: pLn.zhi, m: 'ny' }
   ];
-  function calc(g, z, rz, ng) {
+  function calc(g, z, rz, m) {
     var n = g && z && NAYIN[g + z] ? NAYIN[g + z] : '';
-    return n ? (ng ? nayinQiang(n, rz) : nayinWang(n, rz)) : '';
+    if (!n) return '';
+    return m === 'ny' ? nayunChangSheng(n, rz) : m === 'ng' ? nayinQiang(n, rz) : nayinWang(n, rz);
   }
   for (var i = 0; i < defs.length; i++) {
     var def = defs[i];
@@ -5047,14 +5089,14 @@ function _applyNaWylDlUpdates(rootEl, refs, pDy, pLn) {
       var tds = trs[j].querySelectorAll('td');
       if (tds.length < 7) continue;
       if (isSy) {
-        for (var c2 = 0; c2 < 4; c2++) tds[c2 + 1].innerHTML = calc(syGans[c2], syZhis[c2], def.zhi, def.ng);
+        for (var c2 = 0; c2 < 4; c2++) tds[c2 + 1].innerHTML = calc(syGans[c2], syZhis[c2], def.zhi, def.m);
       } else {
-        tds[1].innerHTML = calc(refs.nian, refs.nianZhi, def.zhi, def.ng);
-        tds[2].innerHTML = calc(refs.yue, refs.yueZhi, def.zhi, def.ng);
-        tds[3].innerHTML = calc(refs.riGan, refs.riZhi, def.zhi, def.ng);
-        tds[4].innerHTML = calc(refs.shi, refs.shiZhi, def.zhi, def.ng);
-        tds[5].innerHTML = calc(pDy.gan, pDy.zhi, def.zhi, def.ng);
-        tds[6].innerHTML = calc(pLn.gan, pLn.zhi, def.zhi, def.ng);
+        tds[1].innerHTML = calc(refs.nian, refs.nianZhi, def.zhi, def.m);
+        tds[2].innerHTML = calc(refs.yue, refs.yueZhi, def.zhi, def.m);
+        tds[3].innerHTML = calc(refs.riGan, refs.riZhi, def.zhi, def.m);
+        tds[4].innerHTML = calc(refs.shi, refs.shiZhi, def.zhi, def.m);
+        tds[5].innerHTML = calc(pDy.gan, pDy.zhi, def.zhi, def.m);
+        tds[6].innerHTML = calc(pLn.gan, pLn.zhi, def.zhi, def.m);
       }
     }
   }
@@ -5110,6 +5152,11 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
         var rz = ngRefZhiOf(k, refs);
         if (k === 'naQZ' || rz) updates.push([NG_TOKEN[k], ngRefCol(k, pDy, rz), ngRefCol(k, pLn, rz)]);
       });
+      // v0.149.0 纳运族固定参照行：参照支恒定 → 只回填运/流列（坐运/坐流由 _applyNaWylDlUpdates 整行重算）
+      NY_FIX_KEYS.forEach(function(k) {
+        var rz = nyRefZhiOf(k, refs);
+        if (rz) updates.push([NY_TOKEN[k], nyRefCol(pDy, rz), nyRefCol(pLn, rz)]);
+      });
     }
   } else {
     // 双胞胎模式：藏干分层
@@ -5158,6 +5205,11 @@ function _applyDLUpdates(tableEl, pDy, pLn, isSingle, refs, yr) {
       NG_FIX_KEYS.forEach(function(k) {
         var rz = ngRefZhiOf(k, refs);
         if (k === 'naQZ' || rz) updates.push([NG_TOKEN[k], ngRefCol(k, pDy, rz), ngRefCol(k, pLn, rz)]);
+      });
+      // v0.149.0 纳运族固定参照行：参照支恒定 → 只回填运/流列（坐运/坐流由 _applyNaWylDlUpdates 整行重算）
+      NY_FIX_KEYS.forEach(function(k) {
+        var rz = nyRefZhiOf(k, refs);
+        if (rz) updates.push([NY_TOKEN[k], nyRefCol(pDy, rz), nyRefCol(pLn, rz)]);
       });
     }
   }
@@ -5931,7 +5983,7 @@ function buildCardHTML(data, options) {
     // 纳音(6)
     rows.main[6] = '<tr class="rn" data-row-type="nayin dy4">'+rl('纳音')+td(dm('nian.ny'),p.nian.ny)+td(dm('yue.ny'),p.yue.ny)+td(dm('ri.ny'),p.ri.ny)+td(dm('shi.ny'),p.shi.ny)+td('sep col-dy',pDy.ny)+td('col-ln',pLn.ny)+'</tr>';
     // 纳运(7) ← v0.17.0 从自坐下移至纳音下
-    rows.main[7] = '<tr class="rm" data-row-type="nayun dy5">'+rl('纳运')+td(dm('nian.nayun'),p.nian.nayun)+td(dm('yue.nayun'),p.yue.nayun)+td(dm('ri.nayun'),p.ri.nayun)+td(dm('shi.nayun'),p.shi.nayun)+td('sep col-dy',pDy.nayun)+td('col-ln',pLn.nayun)+'</tr>';
+    rows.main[7] = '<tr class="rm" data-row-type="nayun dy5">'+rl(LEVEL_ROW_LABELS.nayun)+td(dm('nian.nayun'),p.nian.nayun)+td(dm('yue.nayun'),p.yue.nayun)+td(dm('ri.nayun'),p.ri.nayun)+td(dm('shi.nayun'),p.shi.nayun)+td('sep col-dy',pDy.nayun)+td('col-ln',pLn.nayun)+'</tr>';
     // 主坐(8) ← v0.43.0 追加：原「星运」改名（token ln4 保留）
     rows.main[8] = '<tr class="rm" data-row-type="zhuzuo ln4">'+rl('主坐')+td(dm('nian.xy'),p.nian.xy)+td(dm('yue.xy'),p.yue.xy)+td(dm('ri.xy'),p.ri.xy)+td(dm('shi.xy'),p.shi.xy)+td('sep col-dy',pDy.xy)+td('col-ln',pLn.xy)+'</tr>';
     // 自坐(9) ← v0.17.0 dy5→dy6
@@ -5955,6 +6007,9 @@ function buildCardHTML(data, options) {
     insertAfterNayin(rows.sanyuan, guaRowSy(p));
     // v0.145.0 纳根族（三垣区，si 循环自动补尾列，dm 高亮）：纳运行后
     insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(p, k, false, { dy:pDy, ln:pLn }, dm); }));
+    // v0.149.0 纳运族（三垣区，si 循环自动补尾列）：坐年前置、其余紧随纳运后
+    insertBeforeAnchor(rows.sanyuan, /data-row-type="nayun"/, ['nyQN'].map(function(k){ return naWqRowSy(p, k, false, { dy:pDy, ln:pLn }, dm); }));
+    insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT','nyQYun','nyQL'].map(function(k){ return naWqRowSy(p, k, false, { dy:pDy, ln:pLn }, dm); }));
     for (var si = 1; si < rows.sanyuan.length; si++) {
       rows.sanyuan[si] = rows.sanyuan[si].replace('</tr>', emp('sep')+emp('col-ln')+'</tr>');
     }
@@ -5964,6 +6019,9 @@ function buildCardHTML(data, options) {
     insertAfterNayin(rows.main, guaRowMain(p, pDy, pLn));
     // v0.138.0 纳旺/纳强行：纳运行后（含大运/流年列，dm 高亮）
     insertAfterAnchor(rows.main, /data-row-type="nayun dy5"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(p, k, { dy:pDy, ln:pLn }, dm); }));
+    // v0.149.0 纳运族（四柱区，7 列）：坐年前置、其余紧随纳运后、纳根族之前
+    insertBeforeAnchor(rows.main, /data-row-type="nayun dy5"/, ['nyQN'].map(function(k){ return naWqRowMain(p, k, { dy:pDy, ln:pLn }, dm); }));
+    insertAfterAnchor(rows.main, /data-row-type="nayun dy5"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT','nyQYun','nyQL'].map(function(k){ return naWqRowMain(p, k, { dy:pDy, ln:pLn }, dm); }));
     // v0.43.0 追加：主坐后插七坐组，自坐后插坐年~坐时
     insertAfterAnchor(rows.main, /data-row-type="zhuzuo ln4"/, ZUO_GROUP.map(function(k){ return zuoRowMain(p, k, { dy:pDy, ln:pLn }); }).concat(GEN_GROUP.map(function(k){ return zuoRowMain(p, k, { dy:pDy, ln:pLn }); })).filter(Boolean));
     insertAfterAnchor(rows.main, /data-row-type="zizuo dy6"/, SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, { dy:pDy, ln:pLn }); }).concat(GEN_SIT_MAIN_KEYS.map(function(k){ return sitRowMain(p, k, { dy:pDy, ln:pLn }); })).concat(sitDLRowsMain(p, { dy:pDy, ln:pLn })).concat(wsNaWangRowsMain(p, { dy:pDy, ln:pLn }, dm)));
@@ -5978,11 +6036,17 @@ function buildCardHTML(data, options) {
     insertAfterNayin(rows.main, guaRowMainNoLuck(p));
     // v0.138.0 纳旺/纳强行（5 列，dm 高亮）：纳运行后
     insertAfterAnchor(rows.main, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowMain(p, k, null, dm); }));
+    // v0.149.0 纳运族（5 列）：坐年前置、其余紧随纳运后
+    insertBeforeAnchor(rows.main, /data-row-type="nayun"/, ['nyQN'].map(function(k){ return naWqRowMain(p, k, null, dm); }));
+    insertAfterAnchor(rows.main, /data-row-type="nayun"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT'].map(function(k){ return naWqRowMain(p, k, null, dm); }));
     insertBeforeNayin(rows.sanyuan, xyRowSyCore(p));
     // v0.132.0 卦理行（三垣区，5 列）：纳音行后
     insertAfterNayin(rows.sanyuan, guaRowSy(p));
     // v0.138.0 纳旺/纳强行（三垣区，5 列，dm 高亮）：纳运行后
     insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, NA_WQ_KEYS.map(function(k){ return naWqRowSy(p, k, false, null, dm); }));
+    // v0.149.0 纳运族（三垣区，5 列）：坐年前置、其余紧随纳运后
+    insertBeforeAnchor(rows.sanyuan, /data-row-type="nayun"/, ['nyQN'].map(function(k){ return naWqRowSy(p, k, false, null, dm); }));
+    insertAfterAnchor(rows.sanyuan, /data-row-type="nayun"/, ['nyQR','nyQS','nyQSh','nyQM','nyQT'].map(function(k){ return naWqRowSy(p, k, false, null, dm); }));
     // v0.43.0 追加：5 列分支同构插入
     insertAfterAnchor(rows.sanyuan, /data-row-type="zhuzuo"/, ZUO_GROUP.map(function(k){ return zuoRowSy(p, k, false, null); }).concat(GEN_GROUP.map(function(k){ return zuoRowSy(p, k, false, null); })).filter(Boolean));
     insertAfterAnchor(rows.sanyuan, /data-row-type="zizuo"/, SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); }).concat(GEN_SIT_SY_KEYS.map(function(k){ return sitRowSy(p, k, false); })).concat(wsNaWangRowsSy(p, false, null)));
