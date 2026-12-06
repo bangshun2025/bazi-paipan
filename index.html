@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.150.0 | 2026-12-06 -->
+<!-- 八字排盘 ·  从真版 v0.151.0 | 2026-12-06 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -397,7 +397,7 @@
   .chart td.rl, .chart th.rl { width:54px; min-width:54px; background:rgba(201,169,110,.06); font-size:14px; color:var(--c-gray); letter-spacing:.1em; font-weight:500; padding:3px 2px; white-space:nowrap; }
   .chart tr.hd th { font-size:18px; color:var(--c-gray); font-weight:500; background:rgba(201,169,110,.04); padding:6px 3px; }
   .chart tr.hd th .dyln-yr, .chart tr.hd td .dyln-yr { display:block; font-size:11px; font-weight:400; color:var(--c-gray); letter-spacing:.05em; margin-top:1px; opacity:.85; }
-  .chart tr.hd .dyln-line { display:block; }
+  .chart tr.hd .dyln-line { display:block; font-size:11px; margin-top:1px; }
   .chart tr.hd .dyln-line .dyln-yr { display:inline; margin-top:0; }
   .chart tr.hd .dyln-line .li-age { font-style:normal; font-size:10px; color:var(--c-gray); margin-left:3px; letter-spacing:0; opacity:.9; }
   #btnMultiDL.active { background:var(--c-ink)!important; color:var(--c-paper)!important; border-color:var(--c-ink)!important; }
@@ -31541,6 +31541,30 @@ function captureScreenshot() {
         tests.push(eq('LNH07: 双胞胎共享运流区流年齐带岁数', twinLi.length > 0 && twinAge.length === twinLi.length, true));
       } finally {
         if (twinBoxH.parentNode) twinBoxH.parentNode.removeChild(twinBoxH);
+      }
+      // v0.151.0 LNH08: 流年列头两行间距以大运列头为准——岁数包裹层曾继承表头 18px 字号把行盒撑到 21.6px，比大运年份(11px 行盒 13.2px)多出约 8px 空隙
+      tstH.style.display = 'block';
+      tstH.style.position = 'absolute';
+      tstH.style.left = '-9999px';
+      tstH.style.top = '0';
+      try {
+        R.renderChart(pdH, undefined, 'tst-lnh');
+        var gapOf8 = function(th) {
+          if (!th || !th.firstChild || th.firstChild.nodeType !== 3) return null;
+          var yr8 = th.querySelector('.dyln-yr');
+          if (!yr8) return null;
+          var rg8 = document.createRange();
+          rg8.selectNodeContents(th.firstChild);
+          return yr8.getBoundingClientRect().top - rg8.getBoundingClientRect().bottom;
+        };
+        var gDy8 = gapOf8(tstH.querySelector('tr.hd th.col-dy'));
+        var gLn8 = gapOf8(tstH.querySelector('tr.hd th.col-ln'));
+        tests.push(eq('LNH08: 流年列头两行间距与大运一致(≤1px)', (gDy8 !== null && gLn8 !== null && Math.abs(gLn8 - gDy8) <= 1), true));
+      } finally {
+        tstH.style.position = '';
+        tstH.style.left = '';
+        tstH.style.top = '';
+        tstH.style.display = 'none';
       }
     } finally {
       R.setMultiDLState(savedMdlH);

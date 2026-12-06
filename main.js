@@ -7779,6 +7779,30 @@ function captureScreenshot() {
       } finally {
         if (twinBoxH.parentNode) twinBoxH.parentNode.removeChild(twinBoxH);
       }
+      // v0.151.0 LNH08: 流年列头两行间距以大运列头为准——岁数包裹层曾继承表头 18px 字号把行盒撑到 21.6px，比大运年份(11px 行盒 13.2px)多出约 8px 空隙
+      tstH.style.display = 'block';
+      tstH.style.position = 'absolute';
+      tstH.style.left = '-9999px';
+      tstH.style.top = '0';
+      try {
+        R.renderChart(pdH, undefined, 'tst-lnh');
+        var gapOf8 = function(th) {
+          if (!th || !th.firstChild || th.firstChild.nodeType !== 3) return null;
+          var yr8 = th.querySelector('.dyln-yr');
+          if (!yr8) return null;
+          var rg8 = document.createRange();
+          rg8.selectNodeContents(th.firstChild);
+          return yr8.getBoundingClientRect().top - rg8.getBoundingClientRect().bottom;
+        };
+        var gDy8 = gapOf8(tstH.querySelector('tr.hd th.col-dy'));
+        var gLn8 = gapOf8(tstH.querySelector('tr.hd th.col-ln'));
+        tests.push(eq('LNH08: 流年列头两行间距与大运一致(≤1px)', (gDy8 !== null && gLn8 !== null && Math.abs(gLn8 - gDy8) <= 1), true));
+      } finally {
+        tstH.style.position = '';
+        tstH.style.left = '';
+        tstH.style.top = '';
+        tstH.style.display = 'none';
+      }
     } finally {
       R.setMultiDLState(savedMdlH);
       if (savedAgeH === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAgeH);
