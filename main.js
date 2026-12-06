@@ -7724,6 +7724,70 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.150.0 LNH: 流年列头岁数（盘面右侧「流年」列 + 多选插入的流年列头，同款虚岁小字）=====
+  (function() {
+    tests.push({ section:'流年列头岁数(v0.150.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof R.setMultiDLState !== 'function' || typeof R.applyMultiDL !== 'function' || typeof R.setLnAge !== 'function') {
+      tests.push(fail('LNH 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedAgeH = localStorage.getItem('bz_ln_age');
+    var savedMdlH = R.multiDLState();
+    var tstH = document.createElement('div');
+    tstH.id = 'tst-lnh';
+    tstH.style.display = 'none';
+    document.body.appendChild(tstH);
+    try {
+      var pdH = paipan('列头岁数测试', '男', 1982, 10, 18, 5, 1);
+      R.setLnAge(true);
+      tstH._paipanData = pdH;
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      var nowYH = new Date().getFullYear();
+      var hdLnH = tstH.querySelector('tr.hd th.col-ln');
+      var hdAgeH = hdLnH ? hdLnH.querySelectorAll('.li-age') : [];
+      tests.push(eq('LNH01: 默认流年列头带一个岁数', hdAgeH.length, 1));
+      tests.push(eq('LNH02: 列头岁数=今年虚岁', hdAgeH.length ? hdAgeH[0].textContent.trim() : 'none', String(nowYH - 1982 + 1)));
+      tests.push(eq('LNH03: 年份小字文本仍是纯年份', hdLnH && hdLnH.querySelector('.dyln-yr') ? hdLnH.querySelector('.dyln-yr').textContent : 'none', String(nowYH)));
+      R.setMultiDLState({ on: true, dys: [1, 2], lns: [1990, 1991, 2024, 2025], lms: [], lds: [] });
+      R.applyMultiDL(tstH, pdH);
+      var colsH = [];
+      tstH.querySelectorAll('tr.hd .col-ln').forEach(function(el) {
+        var yEl = el.querySelector('.dyln-yr');
+        if (!yEl) return;
+        var aEl = el.querySelector('.li-age');
+        colsH.push({ yr: parseInt(yEl.textContent, 10), age: aEl ? parseInt(aEl.textContent, 10) : null });
+      });
+      tests.push(eq('LNH04: 多选后每个流年列头岁数=年-出生年+1', colsH.length >= 4 && colsH.every(function(c) { return c.age === c.yr - 1982 + 1; }), true));
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.applyMultiDL(tstH, pdH);
+      R.setLnAge(false);
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      tests.push(eq('LNH05: 关岁数开关后列头无岁数', tstH.querySelectorAll('tr.hd .li-age').length, 0));
+      R.setLnAge(true);
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      tests.push(eq('LNH06: 重新开启后列头岁数恢复', tstH.querySelectorAll('tr.hd .li-age').length > 0, true));
+      var twinBoxH = document.createElement('div');
+      twinBoxH.id = 'tst-lnh-twin';
+      twinBoxH.style.display = 'none';
+      document.body.appendChild(twinBoxH);
+      try {
+        R.renderTwinCardsHtml(paipan('双胞胎列头', '男', 1982, 10, 18, 5, 1), 'tst-lnh-twin');
+        var twinLi = twinBoxH.querySelectorAll('.liu-row .li');
+        var twinAge = twinBoxH.querySelectorAll('.liu-row .li-age');
+        tests.push(eq('LNH07: 双胞胎共享运流区流年齐带岁数', twinLi.length > 0 && twinAge.length === twinLi.length, true));
+      } finally {
+        if (twinBoxH.parentNode) twinBoxH.parentNode.removeChild(twinBoxH);
+      }
+    } finally {
+      R.setMultiDLState(savedMdlH);
+      if (savedAgeH === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAgeH);
+      R.setLnAge(savedAgeH !== '0');
+      if (tstH.parentNode) tstH.parentNode.removeChild(tstH);
+      tests.push(eq('LNH 现场还原: 容器、多选态、岁数开关已复位', !document.getElementById('tst-lnh') && R.multiDLState().on === savedMdlH.on, true));
+    }
+  })();
+
   // ===== v0.130.2 HR: 横排双表行高同步（表头/主星/干/支/藏气等行两表纵向对齐） =====
   (function() {
     tests.push({ section:'横排双表行高同步(v0.130.2)' });

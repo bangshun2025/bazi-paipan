@@ -1239,7 +1239,17 @@ function liunianYearOf(cd, dyIdx, lnIdx) {
 }
 
 // v0.56.0 运列表头年份小字（大运=该运起始年，流年=当年）
-function dyLnYearHtml(y) { return (y !== null && y !== undefined && y !== '') ? '<span class="dyln-yr">'+y+'</span>' : ''; }
+// v0.150.0 传 birthY 时年份后跟虚岁小字，与运流区流年行同款，受「岁数」勾选控制；
+// 岁数放在 .dyln-line 包裹里而非 .dyln-yr 内，保持 .dyln-yr.textContent 仍是纯年份
+function dyLnYearHtml(y, birthY) {
+  if (y === null || y === undefined || y === '') return '';
+  var yr = '<span class="dyln-yr">'+y+'</span>';
+  if (birthY !== null && birthY !== undefined && lnAgeOn !== false) {
+    var age = y - birthY + 1;
+    if (age > 0) return '<span class="dyln-line">'+yr+'<i class="li-age">'+age+'</i></span>';
+  }
+  return yr;
+}
 function gzYearLabel(y) { return y ? CONST.TG[((y - 4) % 10 + 10) % 10] + CONST.DZ[((y - 4) % 12 + 12) % 12] : ''; }
 
 // 把 root 内唯一的 .jieqi-section 整块替换为 buildJieqiHtml(year, lng) 的产物，
@@ -1367,7 +1377,7 @@ function renderChart(data, twin, targetId, opts) {
   const chartRows = [];
   // v0.10.0 宫位标签行由 updateGongWeiTags() 动态生成
   // 柱名头
-  chartRows.push('<tr class="hd">'+th('rl','盘式')+th('','年柱',' data-pk="nian"')+th('','月柱',' data-pk="yue"')+th('','日柱',' data-pk="ri"')+th('','时柱',' data-pk="shi"')+th('sep col-dy','大运'+dyLnYearHtml(curDy?curDy.startYear:''))+th('col-ln','流年'+dyLnYearHtml(nowYear))+'</tr>');
+  chartRows.push('<tr class="hd">'+th('rl','盘式')+th('','年柱',' data-pk="nian"')+th('','月柱',' data-pk="yue"')+th('','日柱',' data-pk="ri"')+th('','时柱',' data-pk="shi"')+th('sep col-dy','大运'+dyLnYearHtml(curDy?curDy.startYear:''))+th('col-ln','流年'+dyLnYearHtml(nowYear, data.y))+'</tr>');
 
   // 生成四柱行（5列），再拼接大运/流年列
   var bp = buildPillarRows({ nian:pNian, yue:pYue, ri:pRi, shi:pShi, taiNian:pTaiNian, tai:pTai, ming:pMing, shen:pShen });
@@ -5776,13 +5786,13 @@ function applyMultiDL(root, data) {
         }
         if (lns2.length) {
           lnCell.className = 'col-ln';
-          lnCell.innerHTML = '流年' + dyLnYearHtml(lns2[0]._yr);
+          lnCell.innerHTML = '流年' + dyLnYearHtml(lns2[0]._yr, data.y);
           _mdlBindLnCell(lnCell, root, dysSorted[1], lns2[0]._yr);
           var syRef = lnCell;
           for (var si = 1; si < lns2.length; si++) {
             var syN = document.createElement(cellTag);
             syN.className = 'col-ln';
-            syN.innerHTML = '流年' + dyLnYearHtml(lns2[si]._yr);
+            syN.innerHTML = '流年' + dyLnYearHtml(lns2[si]._yr, data.y);
             syRef.insertAdjacentElement('afterend', syN);
             _mdlBindLnCell(syN, root, dysSorted[1], lns2[si]._yr);
             syRef = syN;
@@ -5808,13 +5818,13 @@ function applyMultiDL(root, data) {
         dyCell.className = 'sep col-dy';
         dyCell.innerHTML = '大运' + dyLnYearHtml(dy1.startYear);
         if (lns1.length) {
-          lnCell.innerHTML = '流年' + dyLnYearHtml(lns1[0]._yr);
+          lnCell.innerHTML = '流年' + dyLnYearHtml(lns1[0]._yr, data.y);
           _mdlBindLnCell(lnCell, root, dysSorted[0], lns1[0]._yr);
           var ref = lnCell;
           for (var li = 1; li < lns1.length; li++) {
             var thn = document.createElement(cellTag);
             thn.className = 'col-ln';
-            thn.innerHTML = '流年' + dyLnYearHtml(lns1[li]._yr);
+            thn.innerHTML = '流年' + dyLnYearHtml(lns1[li]._yr, data.y);
             ref.insertAdjacentElement('afterend', thn);
             _mdlBindLnCell(thn, root, dysSorted[0], lns1[li]._yr);
             ref = thn;
@@ -5966,7 +5976,7 @@ function buildCardHTML(data, options) {
   if (includeLuckCols && curDaYun && curLiuNian) {
     var pDy = pillar(curDaYun.gan, curDaYun.zhi, 'dayun');
     var pLn = pillar(curLiuNian.gan, curLiuNian.zhi, 'liunian');
-    hdr = '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运'+dyLnYearHtml(curDyYear)+'</th><th class="col-ln">流年'+dyLnYearHtml(curLnYear)+'</th></tr>';
+    hdr = '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运'+dyLnYearHtml(curDyYear)+'</th><th class="col-ln">流年'+dyLnYearHtml(curLnYear, data.y)+'</th></tr>';
     // v0.10.0 宫位标签行由 updateGongWeiTags() 动态生成
     // 主星(0)
     rows.main[0] = '<tr class="rs" data-row-type="dy1">'+rl('主星')+td(dm('nian.rs'),p.nian.rs)+td(dm('yue.rs'),p.yue.rs)+td(dm('ri.rs'),p.ri.rs)+td(dm('shi.rs'),p.shi.rs)+td('sep col-dy',pDy.rs)+td('col-ln',pLn.rs)+'</tr>';
@@ -6220,8 +6230,8 @@ function renderTwinCardsHtml(data, targetId) {
   luckRows.push('</div>');
   // 流年 + 运前列
   luckRows.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (preYears > 0) { var preLis = ''; for (var py = y, liI = 0; py < y + preYears; py++, liI++) { var gz = liuNianJZ(py); preLis += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } luckRows.push('<div class="cell pre-qy">'+preLis+'</div>'); }
-  for (var l = 0; l < daYun.length; l++) { var dy = daYun[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===curDyIdx&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } luckRows.push('<div class="cell'+(l===curDyIdx?' cc':'')+'">'+lis+'</div>'); }
+  if (preYears > 0) { var preLis = ''; for (var py = y, liI = 0; py < y + preYears; py++, liI++) { var gz = liuNianJZ(py); preLis += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } luckRows.push('<div class="cell pre-qy">'+preLis+'</div>'); }
+  for (var l = 0; l < daYun.length; l++) { var dy = daYun[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===curDyIdx&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } luckRows.push('<div class="cell'+(l===curDyIdx?' cc':'')+'">'+lis+'</div>'); }
   luckRows.push('</div>');
   // 止于
   luckRows.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');

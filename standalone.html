@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.149.0 | 2026-12-06 -->
+<!-- 八字排盘 ·  从真版 v0.150.0 | 2026-12-06 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -397,6 +397,9 @@
   .chart td.rl, .chart th.rl { width:54px; min-width:54px; background:rgba(201,169,110,.06); font-size:14px; color:var(--c-gray); letter-spacing:.1em; font-weight:500; padding:3px 2px; white-space:nowrap; }
   .chart tr.hd th { font-size:18px; color:var(--c-gray); font-weight:500; background:rgba(201,169,110,.04); padding:6px 3px; }
   .chart tr.hd th .dyln-yr, .chart tr.hd td .dyln-yr { display:block; font-size:11px; font-weight:400; color:var(--c-gray); letter-spacing:.05em; margin-top:1px; opacity:.85; }
+  .chart tr.hd .dyln-line { display:block; }
+  .chart tr.hd .dyln-line .dyln-yr { display:inline; margin-top:0; }
+  .chart tr.hd .dyln-line .li-age { font-style:normal; font-size:10px; color:var(--c-gray); margin-left:3px; letter-spacing:0; opacity:.9; }
   #btnMultiDL.active { background:var(--c-ink)!important; color:var(--c-paper)!important; border-color:var(--c-ink)!important; }
   .chart .sep { border-left:1.5px solid rgba(181,52,58,.4) !important; box-shadow:inset 1.6px 0 0 rgba(181,52,58,.45); }
   .chart .rs td { font-size:18px; color:var(--c-ink); font-weight:500; }
@@ -14663,7 +14666,17 @@ function liunianYearOf(cd, dyIdx, lnIdx) {
 }
 
 // v0.56.0 运列表头年份小字（大运=该运起始年，流年=当年）
-function dyLnYearHtml(y) { return (y !== null && y !== undefined && y !== '') ? '<span class="dyln-yr">'+y+'</span>' : ''; }
+// v0.150.0 传 birthY 时年份后跟虚岁小字，与运流区流年行同款，受「岁数」勾选控制；
+// 岁数放在 .dyln-line 包裹里而非 .dyln-yr 内，保持 .dyln-yr.textContent 仍是纯年份
+function dyLnYearHtml(y, birthY) {
+  if (y === null || y === undefined || y === '') return '';
+  var yr = '<span class="dyln-yr">'+y+'</span>';
+  if (birthY !== null && birthY !== undefined && lnAgeOn !== false) {
+    var age = y - birthY + 1;
+    if (age > 0) return '<span class="dyln-line">'+yr+'<i class="li-age">'+age+'</i></span>';
+  }
+  return yr;
+}
 function gzYearLabel(y) { return y ? CONST.TG[((y - 4) % 10 + 10) % 10] + CONST.DZ[((y - 4) % 12 + 12) % 12] : ''; }
 
 // 把 root 内唯一的 .jieqi-section 整块替换为 buildJieqiHtml(year, lng) 的产物，
@@ -14791,7 +14804,7 @@ function renderChart(data, twin, targetId, opts) {
   const chartRows = [];
   // v0.10.0 宫位标签行由 updateGongWeiTags() 动态生成
   // 柱名头
-  chartRows.push('<tr class="hd">'+th('rl','盘式')+th('','年柱',' data-pk="nian"')+th('','月柱',' data-pk="yue"')+th('','日柱',' data-pk="ri"')+th('','时柱',' data-pk="shi"')+th('sep col-dy','大运'+dyLnYearHtml(curDy?curDy.startYear:''))+th('col-ln','流年'+dyLnYearHtml(nowYear))+'</tr>');
+  chartRows.push('<tr class="hd">'+th('rl','盘式')+th('','年柱',' data-pk="nian"')+th('','月柱',' data-pk="yue"')+th('','日柱',' data-pk="ri"')+th('','时柱',' data-pk="shi"')+th('sep col-dy','大运'+dyLnYearHtml(curDy?curDy.startYear:''))+th('col-ln','流年'+dyLnYearHtml(nowYear, data.y))+'</tr>');
 
   // 生成四柱行（5列），再拼接大运/流年列
   var bp = buildPillarRows({ nian:pNian, yue:pYue, ri:pRi, shi:pShi, taiNian:pTaiNian, tai:pTai, ming:pMing, shen:pShen });
@@ -19200,13 +19213,13 @@ function applyMultiDL(root, data) {
         }
         if (lns2.length) {
           lnCell.className = 'col-ln';
-          lnCell.innerHTML = '流年' + dyLnYearHtml(lns2[0]._yr);
+          lnCell.innerHTML = '流年' + dyLnYearHtml(lns2[0]._yr, data.y);
           _mdlBindLnCell(lnCell, root, dysSorted[1], lns2[0]._yr);
           var syRef = lnCell;
           for (var si = 1; si < lns2.length; si++) {
             var syN = document.createElement(cellTag);
             syN.className = 'col-ln';
-            syN.innerHTML = '流年' + dyLnYearHtml(lns2[si]._yr);
+            syN.innerHTML = '流年' + dyLnYearHtml(lns2[si]._yr, data.y);
             syRef.insertAdjacentElement('afterend', syN);
             _mdlBindLnCell(syN, root, dysSorted[1], lns2[si]._yr);
             syRef = syN;
@@ -19232,13 +19245,13 @@ function applyMultiDL(root, data) {
         dyCell.className = 'sep col-dy';
         dyCell.innerHTML = '大运' + dyLnYearHtml(dy1.startYear);
         if (lns1.length) {
-          lnCell.innerHTML = '流年' + dyLnYearHtml(lns1[0]._yr);
+          lnCell.innerHTML = '流年' + dyLnYearHtml(lns1[0]._yr, data.y);
           _mdlBindLnCell(lnCell, root, dysSorted[0], lns1[0]._yr);
           var ref = lnCell;
           for (var li = 1; li < lns1.length; li++) {
             var thn = document.createElement(cellTag);
             thn.className = 'col-ln';
-            thn.innerHTML = '流年' + dyLnYearHtml(lns1[li]._yr);
+            thn.innerHTML = '流年' + dyLnYearHtml(lns1[li]._yr, data.y);
             ref.insertAdjacentElement('afterend', thn);
             _mdlBindLnCell(thn, root, dysSorted[0], lns1[li]._yr);
             ref = thn;
@@ -19390,7 +19403,7 @@ function buildCardHTML(data, options) {
   if (includeLuckCols && curDaYun && curLiuNian) {
     var pDy = pillar(curDaYun.gan, curDaYun.zhi, 'dayun');
     var pLn = pillar(curLiuNian.gan, curLiuNian.zhi, 'liunian');
-    hdr = '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运'+dyLnYearHtml(curDyYear)+'</th><th class="col-ln">流年'+dyLnYearHtml(curLnYear)+'</th></tr>';
+    hdr = '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运'+dyLnYearHtml(curDyYear)+'</th><th class="col-ln">流年'+dyLnYearHtml(curLnYear, data.y)+'</th></tr>';
     // v0.10.0 宫位标签行由 updateGongWeiTags() 动态生成
     // 主星(0)
     rows.main[0] = '<tr class="rs" data-row-type="dy1">'+rl('主星')+td(dm('nian.rs'),p.nian.rs)+td(dm('yue.rs'),p.yue.rs)+td(dm('ri.rs'),p.ri.rs)+td(dm('shi.rs'),p.shi.rs)+td('sep col-dy',pDy.rs)+td('col-ln',pLn.rs)+'</tr>';
@@ -19644,8 +19657,8 @@ function renderTwinCardsHtml(data, targetId) {
   luckRows.push('</div>');
   // 流年 + 运前列
   luckRows.push('<div class="luck-row liu-row"><div class="cell rtag">流年</div>');
-  if (preYears > 0) { var preLis = ''; for (var py = y, liI = 0; py < y + preYears; py++, liI++) { var gz = liuNianJZ(py); preLis += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } luckRows.push('<div class="cell pre-qy">'+preLis+'</div>'); }
-  for (var l = 0; l < daYun.length; l++) { var dy = daYun[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===curDyIdx&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span></span>'; } luckRows.push('<div class="cell'+(l===curDyIdx?' cc':'')+'">'+lis+'</div>'); }
+  if (preYears > 0) { var preLis = ''; for (var py = y, liI = 0; py < y + preYears; py++, liI++) { var gz = liuNianJZ(py); preLis += '<span class="li" data-di="-1" data-li="'+liI+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(py, y)+'</span>'; } luckRows.push('<div class="cell pre-qy">'+preLis+'</div>'); }
+  for (var l = 0; l < daYun.length; l++) { var dy = daYun[l]; var lis = ''; for (var j = 0; j < 10; j++) { var lnY = dy.startYear + j; var gz = liuNianJZ(lnY); lis += '<span class="li'+(l===curDyIdx&&lnY===nowYear?' cur':'')+'" data-di="'+l+'" data-li="'+j+'"><span class="'+wxClass(gz[0])+'">'+gz[0]+'</span><span class="'+wxClass(gz[1])+'">'+gz[1]+'</span>'+lnAgeHtml(lnY, y)+'</span>'; } luckRows.push('<div class="cell'+(l===curDyIdx?' cc':'')+'">'+lis+'</div>'); }
   luckRows.push('</div>');
   // 止于
   luckRows.push('<div class="luck-row end-row"><div class="cell rtag">止于</div>');
@@ -31471,6 +31484,70 @@ function captureScreenshot() {
       if (savedAge === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAge);
       if (tstG.parentNode) tstG.parentNode.removeChild(tstG);
       tests.push(eq('SAGE 现场还原: 容器与开关态已复位', !document.getElementById('tst-sage') && !!document.querySelector('[data-flow="age"]'), true));
+    }
+  })();
+
+  // ===== v0.150.0 LNH: 流年列头岁数（盘面右侧「流年」列 + 多选插入的流年列头，同款虚岁小字）=====
+  (function() {
+    tests.push({ section:'流年列头岁数(v0.150.0)' });
+    var R = window.RENDER;
+    if (!R || typeof R.renderChart !== 'function' || typeof R.setMultiDLState !== 'function' || typeof R.applyMultiDL !== 'function' || typeof R.setLnAge !== 'function') {
+      tests.push(fail('LNH 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedAgeH = localStorage.getItem('bz_ln_age');
+    var savedMdlH = R.multiDLState();
+    var tstH = document.createElement('div');
+    tstH.id = 'tst-lnh';
+    tstH.style.display = 'none';
+    document.body.appendChild(tstH);
+    try {
+      var pdH = paipan('列头岁数测试', '男', 1982, 10, 18, 5, 1);
+      R.setLnAge(true);
+      tstH._paipanData = pdH;
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      var nowYH = new Date().getFullYear();
+      var hdLnH = tstH.querySelector('tr.hd th.col-ln');
+      var hdAgeH = hdLnH ? hdLnH.querySelectorAll('.li-age') : [];
+      tests.push(eq('LNH01: 默认流年列头带一个岁数', hdAgeH.length, 1));
+      tests.push(eq('LNH02: 列头岁数=今年虚岁', hdAgeH.length ? hdAgeH[0].textContent.trim() : 'none', String(nowYH - 1982 + 1)));
+      tests.push(eq('LNH03: 年份小字文本仍是纯年份', hdLnH && hdLnH.querySelector('.dyln-yr') ? hdLnH.querySelector('.dyln-yr').textContent : 'none', String(nowYH)));
+      R.setMultiDLState({ on: true, dys: [1, 2], lns: [1990, 1991, 2024, 2025], lms: [], lds: [] });
+      R.applyMultiDL(tstH, pdH);
+      var colsH = [];
+      tstH.querySelectorAll('tr.hd .col-ln').forEach(function(el) {
+        var yEl = el.querySelector('.dyln-yr');
+        if (!yEl) return;
+        var aEl = el.querySelector('.li-age');
+        colsH.push({ yr: parseInt(yEl.textContent, 10), age: aEl ? parseInt(aEl.textContent, 10) : null });
+      });
+      tests.push(eq('LNH04: 多选后每个流年列头岁数=年-出生年+1', colsH.length >= 4 && colsH.every(function(c) { return c.age === c.yr - 1982 + 1; }), true));
+      R.setMultiDLState({ on: false, dys: [], lns: [], lms: [], lds: [] });
+      R.applyMultiDL(tstH, pdH);
+      R.setLnAge(false);
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      tests.push(eq('LNH05: 关岁数开关后列头无岁数', tstH.querySelectorAll('tr.hd .li-age').length, 0));
+      R.setLnAge(true);
+      R.renderChart(pdH, undefined, 'tst-lnh');
+      tests.push(eq('LNH06: 重新开启后列头岁数恢复', tstH.querySelectorAll('tr.hd .li-age').length > 0, true));
+      var twinBoxH = document.createElement('div');
+      twinBoxH.id = 'tst-lnh-twin';
+      twinBoxH.style.display = 'none';
+      document.body.appendChild(twinBoxH);
+      try {
+        R.renderTwinCardsHtml(paipan('双胞胎列头', '男', 1982, 10, 18, 5, 1), 'tst-lnh-twin');
+        var twinLi = twinBoxH.querySelectorAll('.liu-row .li');
+        var twinAge = twinBoxH.querySelectorAll('.liu-row .li-age');
+        tests.push(eq('LNH07: 双胞胎共享运流区流年齐带岁数', twinLi.length > 0 && twinAge.length === twinLi.length, true));
+      } finally {
+        if (twinBoxH.parentNode) twinBoxH.parentNode.removeChild(twinBoxH);
+      }
+    } finally {
+      R.setMultiDLState(savedMdlH);
+      if (savedAgeH === null) localStorage.removeItem('bz_ln_age'); else localStorage.setItem('bz_ln_age', savedAgeH);
+      R.setLnAge(savedAgeH !== '0');
+      if (tstH.parentNode) tstH.parentNode.removeChild(tstH);
+      tests.push(eq('LNH 现场还原: 容器、多选态、岁数开关已复位', !document.getElementById('tst-lnh') && R.multiDLState().on === savedMdlH.on, true));
     }
   })();
 
