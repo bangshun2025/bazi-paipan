@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.152.1 | 2026-12-07 -->
+<!-- 八字排盘 ·  从真版 v0.152.2 | 2026-12-08 -->
 <!-- v0.102.2: 全局「AI 设置」面板 —— 模型选择与参考文件夹搬出 Agent 抽屉：顶栏「⚙ AI 设置」入口，模型改下拉（「跟随欢喜默认」+ GET /models 段级 id 列表缓存 bz_ai_models + 刷新按钮 + 不可用自动回落守门），参考文件夹行列表（句柄存 IndexedDB bz_agent_ref，.md/.txt 按预算注入【参考文件夹】上下文）；Agent 抽屉瘦身只消费全局配置。断言 +5（AGP T24~T28）。 -->
 <!-- v0.102.1: 弹窗让位 —— 挤压态下 11 个全屏居中层（档案/记录/记录详情/对比/AI分析/AI配置/六爻设置/干支设置/干支编辑/编辑/登录）收窄到抽屉左侧，内容不再被 ✦Agent 抽屉盖住；≤1080px 小屏抽屉为浮层时回退全宽。断言 +3（AGP T21/T22/T23）。（修复在 index/standalone 静态 CSS，split 版见外部 render/main 引用与本文件 124 行区规则；外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud） -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。外部模块清单不变：constants/algorithm/archive/gongwei/xingyao/render/main/config/auth/records/gongwei-cloud。 -->
@@ -135,7 +135,7 @@
 
   /* ===== 输入表单 ===== */
   .input-section { margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--c-line); transition:max-height .26s cubic-bezier(.2,0,0,1), padding .26s cubic-bezier(.2,0,0,1), margin .26s cubic-bezier(.2,0,0,1), opacity .26s cubic-bezier(.2,0,0,1), border-color .26s; }
-  /* v0.127.0 藏录：录入栏默认收起（body.bz-input-hide），鼠标移到顶部/点把手滑出（bz-input-peek） */
+  /* v0.127.0 藏录：录入栏默认收起（body.bz-input-hide），鼠标移到右上角/点把手滑出（bz-input-peek） */
   body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
   body.bz-input-hide .input-section { max-height:520px; }
   #bzInputHandle { display:none; }
@@ -1354,7 +1354,7 @@
       <button class="btn" onclick="ARCHIVE.openArchivePanel()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📋 档案</button>
       <button class="btn btn-privacy" id="btnScreenshot" onclick="APP.captureScreenshot()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📷 截图</button>
       <button class="btn btn-privacy" id="btnCopyChart" onclick="RENDER.copyChartForAi()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">📋 复制盘面</button>
-      <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到页面顶部或点「⌄ 录入」把手显示" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">藏录</button>
+      <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到右上角或点「⌄ 录入」把手显示" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">藏录</button>
       <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" style="padding:5px 12px;background:var(--c-paper);color:var(--c-ink);border:1px solid var(--c-line);border-radius:2px;cursor:pointer;font-size:13px;letter-spacing:.05em;font-family:var(--font-display);">🔒 隐私</button>
       <button class="btn-arch" onclick="ARCHIVE.showTrash()" title="回收站">♻️</button>
       <label style="margin-left:8px;">双胞</label><select id="inTwin"><option value="0">无</option><option value="1">同性</option><option value="2">龙凤</option></select>
@@ -1773,7 +1773,7 @@
 
 
   <script>
-  // v0.127.0 藏录：录入栏默认收起，鼠标移到页面顶部滑出；按钮在「隐私」前（UI 粘合，不进模块同步体系）
+  // v0.127.0 藏录：录入栏默认收起，鼠标移到右上角滑出；按钮在「隐私」前（UI 粘合，不进模块同步体系）
   (function() {
     var KEY = 'bz_input_hide';
     var btn = document.getElementById('btnHideInput');
@@ -1783,17 +1783,18 @@
     function apply(on) {
       body.classList.toggle('bz-input-hide', on);
       if (btn) btn.classList.toggle('privacy-on', on);
-      if (btn) btn.title = on ? '录入栏已藏起：鼠标移到页面顶部或点「⌄ 录入」显示；再点恢复常显' : '点击藏起录入栏（鼠标移到顶部可临时显示）';
+      if (btn) btn.title = on ? '录入栏已藏起：鼠标移到右上角或点「⌄ 录入」显示；再点恢复常显' : '点击藏起录入栏（鼠标移到右上角可临时显示）';
       if (!on) body.classList.remove('bz-input-peek');
     }
     window.bzCangLu = apply;
     var saved = /[?&]test=1(&|$)/.test(location.search) ? '0' : /[?&]cz=1(&|$)/.test(location.search) ? '1' : localStorage.getItem(KEY);
+    var isCz = function() { return window.__bzCzOverride !== undefined ? window.__bzCzOverride : /[?&]cz=1(&|$)/.test(location.search); }; // 预览嵌入态：热区自动唤出全禁，只留把手显式点击（函数式读取，测试钩子可动态切换）
     var on = saved === null ? true : saved === '1';
     apply(on);
     if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
     if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
-    // v0.131.0 顺畅唤出：原 14px 热区太窄（鼠标常停在 15~40px 漂过）、快速上移事件采样漂移、
-    // 页面下滚后表单展开在视口外看不见——改为热区停留 150ms 唤出 + 滚走时跳顶 + 收起后须先离开热区
+    // v0.152.2 唤出热区移到右上角（右侧150×顶部60，停留150ms）：顶部划过不再唤出；
+    // 收起后须先离开热区再进才能重展；预览嵌入态(cz=1)热区全禁只留把手点击
     var _clTimer = null, _clArmed = true;
     function clTryPeek() {
       var sec = document.querySelector('.input-section');
@@ -1802,24 +1803,23 @@
       var r = sec.getBoundingClientRect();
       if (r.top < -2) window.scrollTo(0, 0);
     }
-    if (handle) handle.addEventListener('mouseenter', clTryPeek);
     document.addEventListener('mousemove', function(e) {
       if (!isOn()) return;
-      var y = e.clientY;
-      if (y > 44) _clArmed = true;
+      var corner = !isCz() && e.clientX >= window.innerWidth - 150 && e.clientY <= 60;
+      if (!corner) _clArmed = true;
       var peek = body.classList.contains('bz-input-peek');
       var sec = document.querySelector('.input-section');
       if (!sec) return;
       if (!peek) {
-        if (_clArmed && y <= 44) {
+        if (_clArmed && corner) {
           if (!_clTimer) _clTimer = setTimeout(function() { _clTimer = null; clTryPeek(); }, 150);
-        } else if (_clTimer && y > 44) {
+        } else if (_clTimer && !corner) {
           clearTimeout(_clTimer); _clTimer = null;
         }
       } else {
         if (_clTimer) { clearTimeout(_clTimer); _clTimer = null; }
         var r = sec.getBoundingClientRect();
-        if (y > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
+        if (e.clientY > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
       }
     }, { passive: true });
     // peek 态下页面下滚把表单顶出视口即收，防止一直遮挡盘面

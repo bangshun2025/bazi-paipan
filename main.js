@@ -4232,7 +4232,7 @@ function captureScreenshot() {
     }
   })();
 
-  // ===== 藏录·顺畅唤出(v0.130.6) =====
+  // ===== 藏录·顺畅唤出(v0.152.2) =====
   tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });
   (function() {
     try {
@@ -4240,29 +4240,31 @@ function captureScreenshot() {
     var preKey = localStorage.getItem(KEY);
     var preHide = document.body.classList.contains('bz-input-hide');
     var preScroll = window.scrollY;
-    function mv(y) {
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: y, bubbles: true }));
+    function mv(x, y) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true }));
     }
+    function cornerMv(dy) { mv(window.innerWidth - 20, dy); }
     function peekOn() { return document.body.classList.contains('bz-input-peek'); }
     window.bzCangLu(true);
     document.body.classList.remove('bz-input-peek');
     tests.push(eq('TP01 藏录开启', document.body.classList.contains('bz-input-hide') ? 'Y' : 'N', 'Y'));
-    mv(10);
-    tests.push(eq('TP02 热区立即不展开(150ms 停留判定)', peekOn() ? 'Y' : 'N', 'N'));
+    mv(200, 10);
+    tests.push(eq('TP02 顶部划过不再唤出(热区已移右上角)', peekOn() ? 'Y' : 'N', 'N'));
+    cornerMv(10);
     setTimeout(function() {
       try {
         window.bzCangLu(true);
-        tests.push(eq('TP03 停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
-        mv(700);
+        tests.push(eq('TP03 右上角停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
+        mv(200, 700);
         tests.push(eq('TP04 下移离场收起', peekOn() ? 'Y' : 'N', 'N'));
-        mv(10);
-        mv(30);
+        cornerMv(10);
+        cornerMv(30);
         tests.push(eq('TP05 收起后热区内不动不重展(armed 防抖)', peekOn() ? 'Y' : 'N', 'N'));
-        mv(120);
+        mv(200, 120);
         setTimeout(function() {
           try {
             window.bzCangLu(true);
-            mv(10);
+            cornerMv(10);
             setTimeout(function() {
               try {
                 window.bzCangLu(true);
@@ -4273,16 +4275,13 @@ function captureScreenshot() {
                 document.getElementById('output').appendChild(filler);
                 document.body.classList.remove('bz-input-peek');
                 window.scrollTo(0, 600);
-                mv(10);
+                cornerMv(10);
                 setTimeout(function() {
                   try {
-                    // 同步流中后续段可能搅动 scroll，导致首轮跳顶判定失效；
-                    // 此刻首轮 clTryPeek 已把 peek 置 on——先离场收起(armed=false)，
-                    // 再纯离开置 armed=true，最后回热区重启 150ms 停留
                     window.scrollTo(0, 600);
-                    mv(700);
-                    mv(500);
-                    mv(10);
+                    mv(200, 700);
+                    mv(200, 500);
+                    cornerMv(10);
                     setTimeout(function() {
                       try {
                         tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
@@ -11310,6 +11309,31 @@ function captureScreenshot() {
   } else {
     document.title = '❌ ' + failed + ' 失败 — 八字排盘回归测试';
   }
+})();
+
+// v0.152.2 ZL08：cz=1 预览嵌入态右上角热区禁自动唤出、普通态可唤出（异步：热区唤出经 150ms 定时器；延后启动避开 TP 套件定时器窗口）
+(function(){
+  var body = document.body;
+  var fire = function(x, y){ document.dispatchEvent(new MouseEvent('mousemove', {clientX: x, clientY: y, bubbles: true})); };
+  var corner = function(){ fire(window.innerWidth - 20, 10); };
+  setTimeout(function(){
+    try { window.bzCangLu(true); } catch (_) {} // 藏起态才有热区唤出行为（常显态 isOn() 直接 return）
+    window.__bzCzOverride = true;
+    body.classList.remove('bz-input-peek');
+    fire(200, 10); corner();
+    setTimeout(function(){
+      var blocked = !body.classList.contains('bz-input-peek');
+      window.__bzCzOverride = undefined;
+      body.classList.remove('bz-input-peek');
+      corner();
+      setTimeout(function(){
+        var allowed = body.classList.contains('bz-input-peek');
+        body.classList.remove('bz-input-peek');
+        try { window.bzCangLu(false); } catch (_) {}
+        window.__testAppend({ ok: blocked && allowed, label: '藏录:ZL08 cz=1 右上角热区禁自动唤出·普通态可唤出', detail: blocked ? (allowed ? '' : '普通态 150ms 未唤出') : 'cz=1 热区仍自动唤出' });
+      }, 250);
+    }, 250);
+  }, 1200);
 })();
 
 // ===== v0.25.0 追加断言辅助 =====

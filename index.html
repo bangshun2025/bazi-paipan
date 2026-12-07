@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.152.1 | 2026-12-07 -->
+<!-- 八字排盘 ·  从真版 v0.152.2 | 2026-12-08 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -164,7 +164,7 @@
 
   /* ===== 输入表单 ===== */
   .input-section { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--c-line); transition:max-height .26s cubic-bezier(.2,0,0,1), padding .26s cubic-bezier(.2,0,0,1), margin .26s cubic-bezier(.2,0,0,1), opacity .26s cubic-bezier(.2,0,0,1), border-color .26s; }
-  /* v0.127.0 藏录：录入栏默认收起（body.bz-input-hide），鼠标移到顶部/点把手滑出（bz-input-peek） */
+  /* v0.127.0 藏录：录入栏默认收起（body.bz-input-hide），鼠标移到右上角/点把手滑出（bz-input-peek） */
   body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
   body.bz-input-hide .input-section { max-height:520px; }
   #bzInputHandle { display:none; }
@@ -1408,7 +1408,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       <button class="btn btn-paipan" onclick="APP.doPaipan()">排 盘</button>
       <button class="btn" onclick="ARCHIVE.openArchivePanel()">档案</button>
       <span class="row-spacer"></span>
-      <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到页面顶部或点「⌄ 录入」把手显示">藏录</button>
+      <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到右上角或点「⌄ 录入」把手显示">藏录</button>
       <button class="btn btn-privacy" id="btnPrivacy" onclick="ARCHIVE.togglePrivacy()" title="隐藏姓名等隐私信息">隐私</button>
       <button class="btn-more" id="btnMoreFields" onclick="toggleMoreFields()">更多 ▾</button>
       <div class="menu-wrap">
@@ -1524,7 +1524,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
   })();
 
-  // v0.127.0 藏录：录入栏默认收起，鼠标移到页面顶部滑出；按钮在「隐私」前（UI 粘合，不进模块同步体系）
+  // v0.127.0 藏录：录入栏默认收起，鼠标移到右上角滑出；按钮在「隐私」前（UI 粘合，不进模块同步体系）
   (function() {
     var KEY = 'bz_input_hide';
     var btn = document.getElementById('btnHideInput');
@@ -1534,17 +1534,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     function apply(on) {
       body.classList.toggle('bz-input-hide', on);
       if (btn) btn.classList.toggle('privacy-on', on);
-      if (btn) btn.title = on ? '录入栏已藏起：鼠标移到页面顶部或点「⌄ 录入」显示；再点恢复常显' : '点击藏起录入栏（鼠标移到顶部可临时显示）';
+      if (btn) btn.title = on ? '录入栏已藏起：鼠标移到右上角或点「⌄ 录入」显示；再点恢复常显' : '点击藏起录入栏（鼠标移到右上角可临时显示）';
       if (!on) body.classList.remove('bz-input-peek');
     }
     window.bzCangLu = apply;
     var saved = /[?&]test=1(&|$)/.test(location.search) ? '0' : /[?&]cz=1(&|$)/.test(location.search) ? '1' : localStorage.getItem(KEY);
+    var isCz = function() { return window.__bzCzOverride !== undefined ? window.__bzCzOverride : /[?&]cz=1(&|$)/.test(location.search); }; // 预览嵌入态：热区自动唤出全禁，只留把手显式点击（函数式读取，测试钩子可动态切换）
     var on = saved === null ? true : saved === '1';
     apply(on);
     if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
     if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
-    // v0.131.0 顺畅唤出：原 14px 热区太窄（鼠标常停在 15~40px 漂过）、快速上移事件采样漂移、
-    // 页面下滚后表单展开在视口外看不见——改为热区停留 150ms 唤出 + 滚走时跳顶 + 收起后须先离开热区
+    // v0.152.2 唤出热区移到右上角（右侧150×顶部60，停留150ms）：顶部划过不再唤出；
+    // 收起后须先离开热区再进才能重展；预览嵌入态(cz=1)热区全禁只留把手点击
     var _clTimer = null, _clArmed = true;
     function clTryPeek() {
       var sec = document.querySelector('.input-section');
@@ -1553,24 +1554,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       var r = sec.getBoundingClientRect();
       if (r.top < -2) window.scrollTo(0, 0);
     }
-    if (handle) handle.addEventListener('mouseenter', clTryPeek);
     document.addEventListener('mousemove', function(e) {
       if (!isOn()) return;
-      var y = e.clientY;
-      if (y > 44) _clArmed = true;
+      var corner = !isCz() && e.clientX >= window.innerWidth - 150 && e.clientY <= 60;
+      if (!corner) _clArmed = true;
       var peek = body.classList.contains('bz-input-peek');
       var sec = document.querySelector('.input-section');
       if (!sec) return;
       if (!peek) {
-        if (_clArmed && y <= 44) {
+        if (_clArmed && corner) {
           if (!_clTimer) _clTimer = setTimeout(function() { _clTimer = null; clTryPeek(); }, 150);
-        } else if (_clTimer && y > 44) {
+        } else if (_clTimer && !corner) {
           clearTimeout(_clTimer); _clTimer = null;
         }
       } else {
         if (_clTimer) { clearTimeout(_clTimer); _clTimer = null; }
         var r = sec.getBoundingClientRect();
-        if (y > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
+        if (e.clientY > r.bottom + 24) { body.classList.remove('bz-input-peek'); _clArmed = false; }
       }
     }, { passive: true });
     // peek 态下页面下滚把表单顶出视口即收，防止一直遮挡盘面
@@ -28047,7 +28047,7 @@ function captureScreenshot() {
     }
   })();
 
-  // ===== 藏录·顺畅唤出(v0.130.6) =====
+  // ===== 藏录·顺畅唤出(v0.152.2) =====
   tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });
   (function() {
     try {
@@ -28055,29 +28055,31 @@ function captureScreenshot() {
     var preKey = localStorage.getItem(KEY);
     var preHide = document.body.classList.contains('bz-input-hide');
     var preScroll = window.scrollY;
-    function mv(y) {
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: y, bubbles: true }));
+    function mv(x, y) {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true }));
     }
+    function cornerMv(dy) { mv(window.innerWidth - 20, dy); }
     function peekOn() { return document.body.classList.contains('bz-input-peek'); }
     window.bzCangLu(true);
     document.body.classList.remove('bz-input-peek');
     tests.push(eq('TP01 藏录开启', document.body.classList.contains('bz-input-hide') ? 'Y' : 'N', 'Y'));
-    mv(10);
-    tests.push(eq('TP02 热区立即不展开(150ms 停留判定)', peekOn() ? 'Y' : 'N', 'N'));
+    mv(200, 10);
+    tests.push(eq('TP02 顶部划过不再唤出(热区已移右上角)', peekOn() ? 'Y' : 'N', 'N'));
+    cornerMv(10);
     setTimeout(function() {
       try {
         window.bzCangLu(true);
-        tests.push(eq('TP03 停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
-        mv(700);
+        tests.push(eq('TP03 右上角停留后展开', peekOn() ? 'Y' : 'N', 'Y'));
+        mv(200, 700);
         tests.push(eq('TP04 下移离场收起', peekOn() ? 'Y' : 'N', 'N'));
-        mv(10);
-        mv(30);
+        cornerMv(10);
+        cornerMv(30);
         tests.push(eq('TP05 收起后热区内不动不重展(armed 防抖)', peekOn() ? 'Y' : 'N', 'N'));
-        mv(120);
+        mv(200, 120);
         setTimeout(function() {
           try {
             window.bzCangLu(true);
-            mv(10);
+            cornerMv(10);
             setTimeout(function() {
               try {
                 window.bzCangLu(true);
@@ -28088,16 +28090,13 @@ function captureScreenshot() {
                 document.getElementById('output').appendChild(filler);
                 document.body.classList.remove('bz-input-peek');
                 window.scrollTo(0, 600);
-                mv(10);
+                cornerMv(10);
                 setTimeout(function() {
                   try {
-                    // 同步流中后续段可能搅动 scroll，导致首轮跳顶判定失效；
-                    // 此刻首轮 clTryPeek 已把 peek 置 on——先离场收起(armed=false)，
-                    // 再纯离开置 armed=true，最后回热区重启 150ms 停留
                     window.scrollTo(0, 600);
-                    mv(700);
-                    mv(500);
-                    mv(10);
+                    mv(200, 700);
+                    mv(200, 500);
+                    cornerMv(10);
                     setTimeout(function() {
                       try {
                         tests.push(eq('TP07 滚走状态下唤出并跳顶', (peekOn() ? 'Y' : 'N') + '/' + window.scrollY, 'Y/0'));
@@ -35125,6 +35124,31 @@ function captureScreenshot() {
   } else {
     document.title = '❌ ' + failed + ' 失败 — 八字排盘回归测试';
   }
+})();
+
+// v0.152.2 ZL08：cz=1 预览嵌入态右上角热区禁自动唤出、普通态可唤出（异步：热区唤出经 150ms 定时器；延后启动避开 TP 套件定时器窗口）
+(function(){
+  var body = document.body;
+  var fire = function(x, y){ document.dispatchEvent(new MouseEvent('mousemove', {clientX: x, clientY: y, bubbles: true})); };
+  var corner = function(){ fire(window.innerWidth - 20, 10); };
+  setTimeout(function(){
+    try { window.bzCangLu(true); } catch (_) {} // 藏起态才有热区唤出行为（常显态 isOn() 直接 return）
+    window.__bzCzOverride = true;
+    body.classList.remove('bz-input-peek');
+    fire(200, 10); corner();
+    setTimeout(function(){
+      var blocked = !body.classList.contains('bz-input-peek');
+      window.__bzCzOverride = undefined;
+      body.classList.remove('bz-input-peek');
+      corner();
+      setTimeout(function(){
+        var allowed = body.classList.contains('bz-input-peek');
+        body.classList.remove('bz-input-peek');
+        try { window.bzCangLu(false); } catch (_) {}
+        window.__testAppend({ ok: blocked && allowed, label: '藏录:ZL08 cz=1 右上角热区禁自动唤出·普通态可唤出', detail: blocked ? (allowed ? '' : '普通态 150ms 未唤出') : 'cz=1 热区仍自动唤出' });
+      }, 250);
+    }, 250);
+  }, 1200);
 })();
 
 // ===== v0.25.0 追加断言辅助 =====
