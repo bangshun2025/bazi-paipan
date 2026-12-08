@@ -537,7 +537,7 @@ function autoSaveArchive() {
   d.sanyuan = baziData.sanyuan;
   d.extras = baziData.extras;
   d.gongWeiType = baziData.gongWeiType;
-  var existIdx = archives.findIndex(function(a) { return a.name === d.name && a.gender === d.gender; });
+  var existIdx = archives.findIndex(function(a) { return sameArchivePerson(a, d); });
   if (existIdx >= 0) {
     // v0.133.0 身份字段防清空：排盘表单没填艺名/昵称时，不得抹掉档案里已存的值
     //（邦顺 2026-12-04 实锤：档案弹窗改好的艺名被空表单的自动同步覆盖回空）
@@ -569,8 +569,8 @@ function saveArchive() {
   d.sanyuan = baziData.sanyuan;
   d.extras = baziData.extras;
   d.gongWeiType = baziData.gongWeiType;
-  // 检查同名同性别是否已存在
-  var existIdx = archives.findIndex(function(a) { return a.name === d.name && a.gender === d.gender; });
+  // 检查同一条记录（姓名+性别+生日）是否已存在
+  var existIdx = archives.findIndex(function(a) { return sameArchivePerson(a, d); });
   if (existIdx >= 0) {
     if (!confirm('「' + getDisplayName(d) + '」已存在，覆盖更新？')) return;
     archives[existIdx] = Object.assign({}, archives[existIdx], d, {updatedAt: ts});
@@ -801,7 +801,7 @@ function saveEdit() {
   var conflictIdx = -1;
   for (var c = 0; c < archives.length; c++) {
     if (c === _editIdx) continue;
-    if (archives[c].name === edited.name && archives[c].gender === edited.gender) {
+    if (sameArchivePerson(archives[c], edited)) {
       conflictIdx = c;
       break;
     }
@@ -838,6 +838,19 @@ function archiveSolarYmd(a) {
     y = s.y; m = s.m; d = s.d;
   }
   return { y: y, m: m, d: d };
+}
+
+// v0.153.2 同源判定（邦顺 2026-12-09 定）：姓名 + 性别 + 生日（公历化后同年月日）全同才算同一条记录。
+// 起因：两套「石崇」命盘（公历 259/8/14 与 249/8/4）同名同性别不同生日，入档时被旧规则判为同一人而互相覆盖。
+// 任一方没有生日信息时退回「姓名 + 性别」（保持旧行为，避免空盘刷出一堆同名重复档案）。
+function sameArchivePerson(a, b) {
+  if (!a || !b) return false;
+  if ((a.name || '') !== (b.name || '')) return false;
+  if ((a.gender || '') !== (b.gender || '')) return false;
+  if (!a.year || !a.month || !a.day || !b.year || !b.month || !b.day) return true;
+  var sa = archiveSolarYmd(a), sb = archiveSolarYmd(b);
+  if (!sa || !sb) return true;
+  return sa.y === sb.y && sa.m === sb.m && sa.d === sb.d;
 }
 // v0.103.0 编号挂载：档案/记录/录音改挂档案编号（#id），改名改生日不再迁移键。
 // 未建档的无名盘保持原指纹段，建档（autoSaveArchive）时由 migrateFreeNotesToArchive 绑定编号。
@@ -1234,7 +1247,7 @@ function restoreFromTrash(idx) {
   // 恢复后预置标记置为false（PRD E1）
   const restored = Object.assign({}, arch, { isPreset: false, updatedAt: new Date().toISOString() });
   const archives = getArchives();
-  const existIdx = archives.findIndex(a => a.name === restored.name && a.gender === restored.gender);
+  const existIdx = archives.findIndex(a => sameArchivePerson(a, restored));
   if (existIdx >= 0) {
     if (!confirm('「' + getDisplayName(restored) + '」已存在，覆盖恢复？')) return;
     archives[existIdx] = restored;
@@ -3346,7 +3359,26 @@ function openChartMd() {
     }
   }
   if (/[\?&]test=1(&|$)/.test(location.search)) {
-    var runAllTests = function() { runV032Tests(); runV0137Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); };
+    // v0.153.2 档案同源判定（姓名 + 性别 + 生日）——纯函数，不碰真实档案
+    function runV1532Tests() {
+      var t = function(label, ok, detail) {
+        var item = { label: label, ok: !!ok, detail: detail };
+        if (window.__testAppend) window.__testAppend(item);
+        else if (window.console) console.log((ok ? '✅ ' : '❌ ') + label, detail || '');
+      };
+      var A = { name: '石崇', gender: '男', year: 259, month: 8, day: 14 };
+      var B = { name: '石崇', gender: '男', year: 249, month: 8, day: 4 };
+      t('v0.153.2 A01:同名同性别不同生日不算同一条', sameArchivePerson(A, B) === false, 'A/B');
+      t('v0.153.2 A02:姓名性别生日全同算同一条', sameArchivePerson(A, Object.assign({}, A)) === true, 'A/A');
+      t('v0.153.2 A03:性别不同不算同一条', sameArchivePerson(A, Object.assign({}, A, { gender: '女' })) === false, 'gender');
+      t('v0.153.2 A04:姓名不同不算同一条', sameArchivePerson(A, Object.assign({}, A, { name: '绿珠' })) === false, 'name');
+      t('v0.153.2 A05:生日差一天不算同一条', sameArchivePerson(A, Object.assign({}, A, { day: 15 })) === false, 'day');
+      t('v0.153.2 A06:任一方无生日退回姓名+性别', sameArchivePerson({ name: '乙', gender: '男' }, { name: '乙', gender: '男', year: 2000, month: 1, day: 1 }) === true, 'nobirth');
+      var LU = { name: '丙', gender: '女', year: 1982, month: 9, day: 2, calendarType: 'lunar' };
+      t('v0.153.2 A07:农历同日仍算同一条', sameArchivePerson(LU, Object.assign({}, LU)) === true, 'lunar');
+      t('v0.153.2 A08:农历与公历同日不算同一条', sameArchivePerson(LU, Object.assign({}, LU, { calendarType: 'solar' })) === false, 'lunar/solar');
+    }
+    var runAllTests = function() { runV032Tests(); runV0137Tests(); runV033Tests(); runV034Tests(); runV043Tests(); runV086Tests(); runV1532Tests(); };
     if (document.readyState === 'complete') runAllTests();
     else window.addEventListener('load', runAllTests);
   }
