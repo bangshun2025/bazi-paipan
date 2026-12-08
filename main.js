@@ -574,7 +574,7 @@ function parseNaturalInput(text) {
   if (genderM) { result.gender = genderM[0]; t = t.replace(genderM[0], ' '); }
 
   // 2. 提取日期 — 中文格式（"日/号"后缀可省略，如"1986年7月26（农历）"）
-  const dateCN = t.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
+  const dateCN = t.match(/(\d{1,4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
   if (dateCN) {
     result.year = parseInt(dateCN[1]);
     result.month = parseInt(dateCN[2]);
@@ -583,7 +583,7 @@ function parseNaturalInput(text) {
   }
   // v0.77.0 中文农历日期：1990年农历五月初五 / 1986年腊月廿三（中式写法默认按农历）
   if (!result.year) {
-    const dateLunar = t.match(/(\d{4})\s*年\s*(?:农历|阴历|旧历|老历)?\s*(正|冬|腊|十一|十二|[一二三四五六七八九十])月\s*(初[一二三四五六七八九]|初十|十[一二三四五六七八九]|二十[一二三四五六七八九]?|廿[一二三四五六七八九]?|卅[一二三四五六七八九]?|三十[一二三四五六七八九]?)(?:日|号)?/);
+    const dateLunar = t.match(/(\d{1,4})\s*年\s*(?:农历|阴历|旧历|老历)?\s*(正|冬|腊|十一|十二|[一二三四五六七八九十])月\s*(初[一二三四五六七八九]|初十|十[一二三四五六七八九]|二十[一二三四五六七八九]?|廿[一二三四五六七八九]?|卅[一二三四五六七八九]?|三十[一二三四五六七八九]?)(?:日|号)?/);
     if (dateLunar) {
       result.year = parseInt(dateLunar[1]);
       result.month = LUNAR_MONTH_CN[dateLunar[2]];
@@ -596,7 +596,7 @@ function parseNaturalInput(text) {
   if (/农历|阴历|旧历|老历/.test(text)) result.calendarType = 'lunar';
   // 数字格式 1982-10-18 / 1982.10.18 / 1982/10/18
   if (!result.year) {
-    const dateNum = t.match(/(\d{4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/);
+    const dateNum = t.match(/(\d{1,4})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/);
     if (dateNum) {
       result.year = parseInt(dateNum[1]);
       result.month = parseInt(dateNum[2]);
@@ -9837,6 +9837,14 @@ function captureScreenshot() {
     tests.push(eq('YL5: 农历 259 年七月九日→公历', back259 ? (back259.y + '-' + back259.m + '-' + back259.d) : 'null', '259-8-14'));
     var sc259 = ALGO.paipan('考据', '男', 259, 8, 14, 8, 0);
     tests.push(eq('YL6: 1400 年前恢复排大运（起运年/步数）', (sc259.qiYun ? sc259.qiYun.jyYear : 0) + '/' + (sc259.daYun ? sc259.daYun.length : 0), '261/10'));
+
+    // ===== v0.153.1 AI 排盘支持 1–3 位年份（此前正则为 \d{4}，公元 259 年无法识别） =====
+    var ai1 = parseNaturalInput('石崇，男公历 259年8月14日 08:00');
+    tests.push(eq('YL7: AI 排盘识别 3 位年份公历', [ai1.year, ai1.month, ai1.day, ai1.gender].join('/'), '259/8/14/男'));
+    var ai2 = parseNaturalInput('1982年10月18日 早上5点 广西河池');
+    tests.push(eq('YL8: AI 排盘 4 位年份不回归', [ai2.year, ai2.month, ai2.day, ai2.hour].join('/'), '1982/10/18/5'));
+    var ai3 = parseNaturalInput('259年七月初九 辰时');
+    tests.push(eq('YL9: AI 排盘识别 3 位年份农历+时辰', [ai3.year, ai3.month, ai3.day, ai3.hour, ai3.calendarType].join('/'), '259/7/9/8/lunar'));
 
     var y0 = document.getElementById('inYear').value;
     var d0 = document.getElementById('inDay').value;
