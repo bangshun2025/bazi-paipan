@@ -752,7 +752,7 @@ function saveEdit() {
     alert('姓名包含非法字符（< > & "）');
     valid = false;
   }
-  if (!edited.year || edited.year < 1000 || edited.year > 2100) {
+  if (!edited.year || edited.year < 1 || edited.year > 2100) {
     document.getElementById('editYear').classList.add('edit-error');
     valid = false;
   }

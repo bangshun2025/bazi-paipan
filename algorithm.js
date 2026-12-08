@@ -18,6 +18,9 @@
   var ZHI_TWIN_MAIN = CONST.ZHI_TWIN_MAIN;
   var ZHI_TWIN_CANG = CONST.ZHI_TWIN_CANG;
   var twinPillars = CONST.twinPillars;
+  // v0.153.0 年份下限 1000 -> 1：节气表 / 农历表已前推到公元 1 年，索引基准随之下移
+  var SOLAR_TERMS_START_YEAR = 1;
+  var LUNAR_START_YEAR = 1;
   var CS12_MAP = CONST.CS12_MAP;
   var CS12_N = CONST.CS12_N;
   var NAYIN_WX_YANG = CONST.NAYIN_WX_YANG;
@@ -59,9 +62,10 @@ function normalizeDate(y, m, d) {
 
 // 农历转公历（查表法）
 function lunarToSolar(ly, lm, ld, isLeap) {
-  var idx = ly - 1000;
+  var idx = ly - LUNAR_START_YEAR;
   if (idx < 0 || idx >= LUNAR_INFO.length) return null;
   var info = LUNAR_INFO[idx];
+  if (!info) return null; // 该年农历数据不可用（sxtwl 无法回推的远古年份）
   var leapMonth = info & 0xF;
   var ny = LUNAR_NEW_YEAR[idx];
   var solarY = ly, solarM = ny[0], solarD = ny[1];
@@ -79,7 +83,7 @@ function lunarToSolar(ly, lm, ld, isLeap) {
 
 // 公历转农历（查表法）
 function solarToLunar(gy, gm, gd) {
-  var idx = gy - 1000;
+  var idx = gy - LUNAR_START_YEAR;
   if (idx < 0 || idx >= LUNAR_INFO.length) return null;
   var ny = LUNAR_NEW_YEAR[idx];
   var ord = Math.floor(Date.UTC(gy, gm - 1, gd) / 86400000);
@@ -88,8 +92,9 @@ function solarToLunar(gy, gm, gd) {
     if (idx < 0) return null;
     ny = LUNAR_NEW_YEAR[idx];
   }
-  var ly = 1000 + idx;
+  var ly = LUNAR_START_YEAR + idx;
   var info = LUNAR_INFO[idx];
+  if (!info) return null; // 该年农历数据不可用
   var leapMonth = info & 0xF;
   var rest = ord - Math.floor(Date.UTC(ly, ny[0] - 1, ny[1]) / 86400000);
   for (var m = 1; m <= 12; m++) {
@@ -204,7 +209,7 @@ function trueSolarTime(y, m, d, h, mi, lng) {
 function getSolarTerm(y, n) {
   // n: 0=小寒 ... 23=冬至
   // 查表返回"BJT as UTC"——与qiYunDays的Date.UTC对齐
-  const idx = (y - 1000) * 24 + n;
+  const idx = (y - SOLAR_TERMS_START_YEAR) * 24 + n;
   const packed = SOLAR_TERMS[idx];
   if (packed === undefined) return null; // 表外年份越界（如 999 年大雪 / 2101 年小寒）
   let days = Math.trunc(packed / 86400);
@@ -676,8 +681,8 @@ function addYMDH(date, y, mo, d, h) {
 }
 
 function computeDaYun(gender, nianGan, yueGan, yueZhi, birth) {
-  // v0.22.0: 1000-1399 年不排大运（节气时刻精度不足以保证起运准确性）
-  if (birth.getFullYear() < 1400) {
+  // v0.153.0: 节气表已扩展到公元 1 年且秒级校准，取消 1400 年前不排大运的旧限制
+  if (birth.getFullYear() < 1) {
     return { daYun: [], qiYun: null, shun: null };
   }
 
@@ -905,11 +910,11 @@ function buildShunLabel(shun, gender, nianGan) {
     function extOf(full, anchors) {
       anchors = anchors || {};
       var lyYear = parseInt(anchors.year, 10);
-      if (!(lyYear >= 1000)) {
+      if (!(lyYear >= 1)) {
         var age = parseInt(anchors.age, 10);
         if (age >= 1) lyYear = full.y + age - 1;
       }
-      if (!(lyYear >= 1000)) lyYear = new Date().getFullYear();
+      if (!(lyYear >= 1)) lyYear = new Date().getFullYear();
       var gz = liuNianJZ(lyYear);
       var ext = { ly: { year: lyYear, gan: gz.charAt(0), zhi: gz.charAt(1) },
                   dy: null, dyWhy: '' };

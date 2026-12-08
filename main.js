@@ -8422,7 +8422,7 @@ function captureScreenshot() {
       dateInput.dispatchEvent(new Event('change', { bubbles: true }));
       tests.push(eq('新历定位：立春后属于新流年', flowRoot._flowState.year, 2026));
       tests.push(eq('新历定位：立春后定位寅月', flowRoot._flowState.month, 0));
-      dateInput.value = '0999-01-01';
+      dateInput.value = '2101-01-01';
       dateInput.dispatchEvent(new Event('change', { bubbles: true }));
       tests.push(eq('新历定位：节气范围外提示', flowRoot.querySelector('.flow-date-status').textContent, '所选日期超出节气数据范围'));
 
@@ -9825,7 +9825,18 @@ function captureScreenshot() {
     tests.push(eq('CF3: 公历 2026-10-23 → 九月十四', f(ALGO.solarToLunar(2026, 10, 23)), '2026-9-14'));
     var s = ALGO.lunarToSolar(2023, 2, 1, true);
     tests.push(eq('CF4: 闰二月往返回公历', s ? (s.y + '-' + s.m + '-' + s.d) : 'null', '2023-3-22'));
-    tests.push(eq('CF5: 越界年份返回 null', String(ALGO.solarToLunar(999, 1, 1)), 'null'));
+    tests.push(eq('CF5: 越界年份返回 null', String(ALGO.solarToLunar(2101, 1, 1)), 'null'));
+
+    // ===== v0.153.0 历法表扩展至公元 1 年（古代命例可排） =====
+    var gz4 = function(p) { return [p.nian, p.yue, p.ri, p.shi].map(function(c) { return c.gan + c.zhi; }).join(' '); };
+    tests.push(eq('YL1: 节气表下界公元 1 年可用', !!ALGO.getSolarTerm(1, 2), true));
+    tests.push(eq('YL2: 石崇命造（三命通会 259-08-14）四柱', gz4(ALGO.paipan('考据', '男', 259, 8, 14, 8, 0)), '己卯 壬申 丙申 壬辰'));
+    tests.push(eq('YL3: 石崇命造（相也考辨 249-08-04）四柱', gz4(ALGO.paipan('考据', '男', 249, 8, 4, 8, 0)), '己巳 辛未 甲午 戊辰'));
+    tests.push(eq('YL4: 公元 259 年公历→农历', f(ALGO.solarToLunar(259, 8, 14)), '259-7-9'));
+    var back259 = ALGO.lunarToSolar(259, 7, 9, false);
+    tests.push(eq('YL5: 农历 259 年七月九日→公历', back259 ? (back259.y + '-' + back259.m + '-' + back259.d) : 'null', '259-8-14'));
+    var sc259 = ALGO.paipan('考据', '男', 259, 8, 14, 8, 0);
+    tests.push(eq('YL6: 1400 年前恢复排大运（起运年/步数）', (sc259.qiYun ? sc259.qiYun.jyYear : 0) + '/' + (sc259.daYun ? sc259.daYun.length : 0), '261/10'));
 
     var y0 = document.getElementById('inYear').value;
     var d0 = document.getElementById('inDay').value;
