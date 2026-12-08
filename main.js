@@ -11312,7 +11312,10 @@ function captureScreenshot() {
 })();
 
 // v0.152.2 ZL08：cz=1 预览嵌入态右上角热区禁自动唤出、普通态可唤出（异步：热区唤出经 150ms 定时器；延后启动避开 TP 套件定时器窗口）
+// v0.152.3 修复：ZL08 此前无门控，在 cz=1 真实预览页每次加载都会于 ~1.7s 执行尾部 bzCangLu(false)，
+// 把 init 自动藏录解除（自败修复）。现与断言 runner 同口径：仅 ?test=1 运行（test=1 无 cz 参数，isCz 走 __bzCzOverride 模拟）。
 (function(){
+  if (!/[\?&]test=1(&|$)/.test(location.search)) return;
   var body = document.body;
   var fire = function(x, y){ document.dispatchEvent(new MouseEvent('mousemove', {clientX: x, clientY: y, bubbles: true})); };
   var corner = function(){ fire(window.innerWidth - 20, 10); };
