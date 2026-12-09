@@ -1,3 +1,28 @@
+## 档案勾选不再整表重绘：「全部」标签下勾选提速约 6.7 倍（v0.154.0，2026-12-09）
+
+**问题（邦顺实测）**：在档案「全部」标签下点复选框要顿一下才勾上，切到「专业班」却几乎无感。根因不是 checkbox 本身，而是勾选后的重绘量随行数线性膨胀：档案库 219 条时「全部」= 219 行、「专业班」= 7 行，差 30 倍。
+
+**根因（archive.js）**：
+1. `cmpPick()` 每次勾选都调 `renderArchiveModal()`，整段 `innerHTML` 重建列表（219 行 / 约 4500 个 DOM 节点），实测占单次耗时 10ms 中的大头。
+2. `renderArchiveModal()` 末尾无条件 `sortArchives(); saveArchives(archives)`——每次重绘都全表 merge + `JSON.stringify` + 写 localStorage（316KB）+ `syncTouch`，即使顺序没变。
+3. `renderTagBar()` 内部又读一次全表（`getArchives()` 再 parse 一次 316KB）。
+4. `COMPARE.isPicked` 每次实时读 `bz_cmp_state`，无内存缓存。
+5. `selectAllVisible()` 逐条走 `cmpPick()`，N 条即 N 次整表写盘 + N 次全量重绘。
+
+**修复**：
+- `cmpPick()` 改为增量更新：写 `bz_cmp_state`（一次）→ 写标签（`writeCmpTag`）→ 仅当标签真变化时刷标签栏 + `patchRowTags(id)` 回填该行标签框（用户正在输入时跳过，不吞字）→ **只在筛选结果会变时**才重绘列表（判据：勾选且当前在「未分类」、或取消且当前在「盘面对比」）。
+- 新增 `writeCmpTag(id, on)`：只写库并返回「标签是否变化」，渲染交调用方。
+- 新增 `patchRowTags(id)`：按 `data-id` 定位行，只更新该行 `.archive-row-tags` 的 value 与勾选态。
+- `renderArchiveModal()`：先记 `archiveOrderKey(list)`（id 用 `\u0001` 拼接），sort 后比对，**顺序未变则不写盘**。
+- `renderTagBar(archives)`：新增可选入参，复用已读数组，省一次全表 parse。
+- `selectAllVisible()`：批量——一次收集命中 → 一次写 `bz_cmp_state` → 一次补标签，末尾统一刷标签栏 + 列表 + `COMPARE.refresh()`。
+
+**量化（219 行，「全部」视图，一勾一消，Chromium 实测）**：旧 28.9ms → 新 4.3ms（约 6.7 倍）；切换标签不再触发整表写盘（`bz_archives_rev` 保持不变）。真机 WebKit 上 DOM 重建更贵，差距更大。
+
+**断言**：保持 **2792** 条（本轮为性能与增量路径修复，未新增常驻断言），真实 Chrome 回归 2792 条全绿，与 v0.153.2 基线一致；另跑 17 条临时行为断言（不重建 / 行数不变 / 复选框即时 / cmp_state 落盘 / 标签框即时出现与摘除 / 未分类下移出 / 盘面对比下移出 / 顺序未变不写盘 / 全选 40 行全 checked）全过。发版门禁 8/8（含 181 盘基准对照、24 个换月边界真值）。
+
+**行为不变**：勾选语义、标签规则、`COMPARE.refresh()` 时机、删除与排序路径均未改；`syncCmpTag()` 保留为包装（返回值语义不变），`render.js` 的 `cmpPickToggle` / `removeEntry` 调用方无需改动。
+
 ## 档案按「姓名+性别+生日」判重：两套石崇命盘可共存（v0.153.2，2026-12-09）
 
 **问题（邦顺实测追问）**：录完《三命通会》石崇（259-08-14 辰时）再录《相也考辨》石崇（249-08-04 辰时），第二条会把第一条覆盖。根因：入档时「是不是同一个人」只看 `name + gender`——`autoSaveArchive`（排盘后自动同步，**静默合并**）与 `saveArchive`（手动存，弹确认）都以 `a.name === d.name && a.gender === d.gender` 找落点，命中即合并改写生日与四柱。档案本身的身份一直是编号（`id`：弹窗内改名、改性别、改生日都不换档案），但**入档口不认编号**。邦顺原话：「原来在同一份档案中，改名改性格都不影响，就是因为这是同一个编号的档案」——这句对，缺口在于表单→档案这一步。

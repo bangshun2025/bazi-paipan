@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.153.2 | 2026-12-09 -->
+<!-- 八字排盘 ·  从真版 v0.154.0 | 2026-12-09 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -10024,11 +10024,11 @@ function collectTags(archives) {
   return { tags: list, counts: counts, untagged: untagged, total: archives.length };
 }
 
-function renderTagBar() {
+function renderTagBar(archives) {
   var bar = document.getElementById('archive-tag-bar');
   if (!bar) return;
   var hasUntagged = false;
-  var info = collectTags(getArchives());
+  var info = collectTags(archives || getArchives());
   var def = getDefaultTag();
   var html = '<span class="archive-tag-label">标签</span>'
     + '<button class="archive-tag-chip' + (_activeTag === '' ? ' active' : '') + '" data-tag="">全部<span class="n">' + info.total + '</span></button>';
@@ -10286,7 +10286,14 @@ function cmpPick(id, checked) {
   if (checked && found < 0) entries.push({ type: 'arch', id: id });
   if (!checked && found >= 0) entries.splice(found, 1);
   localStorage.setItem('bz_cmp_state', JSON.stringify(entries));
-  syncCmpTag(id, checked);
+
+  // 勾选只动这一行：重建整表在「全部」标签下要重排 200+ 行，体感是勾不上
+  var tagsChanged = writeCmpTag(id, checked);
+  if (tagsChanged) { renderTagBar(); patchRowTags(id); }
+  renderSortBar();
+  if (tagsChanged && ((checked && _activeTag === TAG_UNTAGGED) || (!checked && _activeTag === CMP_PICK_TAG))) {
+    renderArchiveModal();
+  }
   if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
 }
 
@@ -10298,21 +10305,49 @@ function clearCmpPicks() {
 }
 
 // v0.130.4 全选当前筛选下所有档案（标签 + 搜索词 + AI 过滤口径与列表渲染一致）
+// v0.154.0：一次写盘一次重绘，不再逐条走 cmpPick（旧实现每条都整表写 + 全量重绘）
 function selectAllVisible() {
   var aiOn = !!(window.RENDER_AI && RENDER_AI.aiActive && RENDER_AI.aiActive());
   var k = aiOn ? '' : _searchKeyword.trim().toLowerCase();
   var list = sortArchives(getArchives());
-  var n = 0;
+  var hits = [], n = 0;
   for (var i = 0; i < list.length; i++) {
     var a = list[i];
     if (!a) continue;
     if (!matchTagFilter(a, _activeTag)) continue;
     if (aiOn && !RENDER_AI.aiMatch(a)) continue;
     if (k && !archiveMatchesKeyword(a, k)) continue;
-    cmpPick(a.id, true);
+    hits.push(a);
     n++;
   }
+  if (n) {
+    var entries;
+    try { entries = JSON.parse(localStorage.getItem('bz_cmp_state')); } catch(e) { entries = null; }
+    if (!Array.isArray(entries)) entries = [];
+    var seen = {};
+    for (var e = 0; e < entries.length; e++) {
+      if (entries[e] && entries[e].type === 'arch') seen[String(entries[e].id)] = 1;
+    }
+    for (var h = 0; h < hits.length; h++) {
+      var hid = String(hits[h].id);
+      if (!seen[hid]) { entries.push({ type: 'arch', id: hits[h].id }); seen[hid] = 1; }
+    }
+    try { localStorage.setItem('bz_cmp_state', JSON.stringify(entries)); } catch(e2) {}
+
+    var archives = getArchives(), dirty = false;
+    for (var j = 0; j < archives.length; j++) {
+      if (!archives[j] || !seen[String(archives[j].id)]) continue;
+      var tags = getArchiveTags(archives[j]);
+      if (tags.indexOf(CMP_PICK_TAG) >= 0) continue;
+      tags.push(CMP_PICK_TAG);
+      archives[j].tags = tags;
+      dirty = true;
+    }
+    if (dirty) saveArchives(archives);
+  }
+  renderTagBar();
   renderArchiveModal();
+  if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
   return n;
 }
 
@@ -10347,7 +10382,8 @@ function openSelectedTabs() {
 }
 
 // v0.40.0 选盘状态与「盘面对比」标签互为镜像：勾上补标、取消摘标（手动标签不受影响）
-function syncCmpTag(id, on) {
+// 只写库并返回是否变化，渲染交给调用方（对比页要全量刷新，档案行只要局部更新）
+function writeCmpTag(id, on) {
   var archives = getArchives();
   for (var i = 0; i < archives.length; i++) {
     if (String(archives[i].id) !== String(id)) continue;
@@ -10355,19 +10391,45 @@ function syncCmpTag(id, on) {
     var at = tags.indexOf(CMP_PICK_TAG);
     if (on && at < 0) {
       tags.push(CMP_PICK_TAG);
-      archives[i].tags = tags;
-      saveArchives(archives);
-      renderTagBar();
-      refreshArchiveModalIfOpen();
     } else if (!on && at >= 0) {
       tags.splice(at, 1);
-      archives[i].tags = tags;
-      saveArchives(archives);
-      renderTagBar();
-      refreshArchiveModalIfOpen();
+    } else {
+      return false;
     }
-    break;
+    archives[i].tags = tags;
+    saveArchives(archives);
+    return true;
   }
+  return false;
+}
+
+function syncCmpTag(id, on) {
+  var changed = writeCmpTag(id, on);
+  if (changed) {
+    renderTagBar();
+    refreshArchiveModalIfOpen();
+  }
+  return changed;
+}
+
+// 勾选后只回填该行的标签输入框，避免整表重建（输入中的框不动，免得吞掉用户正在打的字）
+function patchRowTags(id) {
+  var cb = document.querySelector('#archive-modal-list .archive-row-cmp[data-id="' + String(id).replace(/"/g, '') + '"]');
+  if (!cb || !cb.parentNode) return;
+  var input = cb.parentNode.querySelector('.archive-row-tags');
+  if (!input || document.activeElement === input) return;
+  var archives = getArchives();
+  for (var i = 0; i < archives.length; i++) {
+    if (String(archives[i].id) !== String(id)) continue;
+    input.value = getArchiveTags(archives[i]).join(' ');
+    return;
+  }
+}
+
+function archiveOrderKey(list) {
+  var out = [];
+  for (var i = 0; i < list.length; i++) out.push(String(list[i] && list[i].id));
+  return out.join('\u0001');
 }
 
 function renderArchiveModal() {
@@ -10375,11 +10437,13 @@ function renderArchiveModal() {
   if (!listEl) return;
   var archives = getArchives();
 
-  // 落盘顺序 = 显示顺序：行内 ✏️修改/🗑️删除/排盘 都按数组索引定位，两者必须一致
+  // 落盘顺序 = 显示顺序：行内 ✏️修改/🗑️删除/排盘 都按数组索引定位，两者必须一致。
+  // 但顺序没变就不必写盘——否则切换标签/搜一个字都要整表 merge + 序列化 + 写 localStorage。
+  var orderBefore = archiveOrderKey(archives);
   sortArchives(archives);
-  saveArchives(archives);
+  if (archiveOrderKey(archives) !== orderBefore) saveArchives(archives);
 
-  renderTagBar();
+  renderTagBar(archives);
   renderSortBar();
   renderArchiveBackupWarn();
 
