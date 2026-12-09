@@ -37276,17 +37276,12 @@ window.__testAppend = function(t) {
 
   // ---------- ① Storage 层双闸：读走注入值、写关键键静默丢弃 ----------
   var rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem;
-  var guardAt = 0;
   Storage.prototype.getItem = function (k) {
     if (Object.prototype.hasOwnProperty.call(injected, k)) return injected[k];
     return rawGet.apply(this, arguments);
   };
   Storage.prototype.setItem = function (k, v) {
-    if (RO_KEYS.indexOf(k) >= 0) {
-      var t = Date.now();
-      if (t - guardAt > 1500) { guardAt = t; post({ type: 'paipan-write-guard' }); }
-      return; // 嵌入预览只读：档案写回只认 Mac 版
-    }
+    if (RO_KEYS.indexOf(k) >= 0) return; // 嵌入预览只读：档案写回只认 Mac 版。这里静默丢弃（UI 上的写入口已全隐藏，能走到这说明只是排盘自身在补默认字段）
     return rawSet.apply(this, arguments);
   };
 
@@ -37295,10 +37290,23 @@ window.__testAppend = function(t) {
   roStyle.id = 'paipan-ro-style';
   roStyle.textContent = [
     '#archiveBackupBar', '#archiveBackupWarn', '.archive-row-tags',
-    '.archive-row-edit', '.archive-row-del',
-    '[onclick*="showTrash"]', '[onclick*="saveArchive"]'
-  ].join(',') + '{display:none!important}';
+    '.archive-row-edit', '.archive-row-del', '.archive-row-note', '.archive-row-cmp',
+    '#btnDefaultTag', '[onclick*="showTrash"]', '[onclick*="saveArchive"]'
+  ].join(',') + '{display:none!important}'
+    // 档案行整行 onclick 会进编辑面板，只留右侧「排盘」载入按钮
+    + '#archiveOverlay .archive-row-info{pointer-events:none!important}'
+    // 录入栏看得见、点不动；「档案」入口单独放行，否则档案面板进不去
+    + '.input-row.main-row{pointer-events:none!important;opacity:.62}'
+    + '.input-row.main-row [onclick*="openArchivePanel"]{pointer-events:auto!important;opacity:1}';
   (document.head || document.documentElement).appendChild(roStyle);
+
+  // 上面是 UI 层遮挡，这里断掉写函数的入口：键盘/脚本/漏掉的按钮都写不进去
+  // 静默拦截即可——真正的写档案场景由 Storage 层弹提示，这里再弹只是噪音
+  ['openEditPanel', 'saveArchive', 'moveToTrash', 'saveRowTags', 'openNotePanel']
+    .forEach(function (k) {
+      if (typeof A[k] !== 'function') return;
+      A[k] = function () {};
+    });
 
   // ---------- ②③ 档案列表 / 当前客户 ----------
   function archList() { try { return A.getArchives() || []; } catch (e) { return []; } }
