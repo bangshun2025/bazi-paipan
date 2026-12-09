@@ -6627,7 +6627,8 @@ window.addEventListener('DOMContentLoaded', function() {
   migrateFromV1();
   initPresetArchives();
   refreshArchiveModalIfOpen();
-  if (_app && typeof _app.setupTwinTypeChange === 'function') _app.setupTwinTypeChange();
+  // v0.107.0 标签页重构后 _app 已不在本作用域，未声明会让整个初始化中断：doPaipan 不执行、盘面停在静态占位
+  if (window.APP && typeof APP.setupTwinTypeChange === 'function') APP.setupTwinTypeChange();
   var restoredLast = false;
   try { restoredLast = restoreLastChart(); } catch (e) { restoredLast = false; }
   doPaipan();
@@ -6840,9 +6841,12 @@ function _cmpCurrentForm() {
 function _cmpEntryMeta(e) {
   if (e.type === 'current') {
     var f = _cmpCurrentForm();
+    // 与档案卡同口径：隐私开启时「当前盘」也要脱敏，不能漏真名
+    var curName = (f && window.ARCHIVE && ARCHIVE.getDisplayName) ? ARCHIVE.getDisplayName(f) : '';
+    if (!curName) curName = (f && (f.nickname || f.name)) || '当前盘';
     var mCur = {
       key: 'current',
-      name: (f && (f.nickname || f.name)) || '当前盘',
+      name: curName,
       gender: (f && f.gender) || '男',
       year: (f && f.year) || '', month: (f && f.month) || '', day: (f && f.day) || '',
       hour: (f && f.hour) || 0, min: (f && f.min) || 0
@@ -6901,6 +6905,9 @@ function _cmpCoveredByArchive() {
 function renderCmpTrack() {
   var track = document.getElementById('cmpTrack');
   if (!track) return;
+  // 对比页没打开时 #cmpTrack 仍常驻在文档里，照渲染等于把每张卡都白算一遍
+  // （219 张卡实测 24.6 秒）——只记脏，等 cmpOpen / cmpFlush 再渲染
+  if (!cmpIsOpen()) { _cmpDirty = true; return; }
   _cmpDirty = false;
   var entries = _cmpEntries();
   var alive = [], metas = [];
@@ -6942,6 +6949,26 @@ function renderCmpTrack() {
 function cmpMarkDirty() {
   if (_cmpCoveredByArchive()) { _cmpDirty = true; return; }
   renderCmpTrack();
+}
+
+// 隐私开关只改卡头名字：重建整卡要每卡一次 paipan + renderChart，纯浪费
+function cmpRefreshNames() {
+  if (!cmpIsOpen()) return;
+  var track = document.getElementById('cmpTrack');
+  if (!track) return;
+  var cards = track.querySelectorAll('.cmp-card');
+  if (!cards.length) return;
+  var entries = _cmpEntries(), alive = [];
+  for (var i = 0; i < entries.length; i++) {
+    if (_cmpEntryMeta(entries[i])) alive.push(entries[i]);
+  }
+  for (var c = 0; c < cards.length && c < alive.length; c++) {
+    var m = _cmpEntryMeta(alive[c]);
+    if (!m) continue;
+    cards[c].setAttribute('data-name', m.name);
+    var nameEl = cards[c].querySelector('.cmp-card-name');
+    if (nameEl) nameEl.textContent = m.name;
+  }
 }
 
 function cmpFlush() {
@@ -7335,8 +7362,13 @@ function cmpMove(from, to) {
 
 function cmpClear() {
   var entries = _cmpEntries();
+  var ids = [];
   for (var i = 0; i < entries.length; i++) {
-    if (entries[i].type === 'arch' && window.ARCHIVE && typeof ARCHIVE.syncCmpTag === 'function') ARCHIVE.syncCmpTag(entries[i].id, false);
+    if (entries[i].type === 'arch') ids.push(entries[i].id);
+  }
+  // 批量移除「对比」标签：逐条走 syncCmpTag 会每条都 getArchives+saveArchives（219 条 ≈ 500ms）
+  if (ids.length && window.ARCHIVE && typeof ARCHIVE.syncCmpTagBatch === 'function') {
+    ARCHIVE.syncCmpTagBatch(ids, false);
   }
   _cmpSave([]);
   if (_cmpCoveredByArchive()) _cmpDirty = true;
@@ -8041,6 +8073,7 @@ function cmpSetState(entries) {
     close: cmpClose,
     isOpen: cmpIsOpen,
     refresh: renderCmpTrack,
+    refreshNames: cmpRefreshNames,
     markDirty: cmpMarkDirty,
     flush: cmpFlush,
     togglePicker: cmpTogglePicker,

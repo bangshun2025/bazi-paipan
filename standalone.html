@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.154.1 | 2026-12-09 -->
+<!-- 八字排盘 ·  从真版 v0.154.2 | 2026-12-09 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -8992,11 +8992,10 @@ function togglePrivacy() {
   refreshArchiveModalIfOpen();
   // 输入框遮罩随开关刷新（v0.106.0）
   if (window.APP && typeof APP.applyInputPrivacy === 'function') APP.applyInputPrivacy();
-  // 重排当前标题（若 output 有数据）
-  if (window.APP && document.getElementById('output') && document.getElementById('output').innerHTML.indexOf('person-info') >= 0) {
-    // P0-01 修复：统一走守卫入口（原直连 RENDER.doPaipan 可绕过未登录拦截）
-    window.APP.doPaipan();
-  }
+  // 对比卡卡头名字随开关刷新。此处曾调 APP.doPaipan() 重排整张盘面（实测 47ms），
+  // 但盘面 header v0.106.0 起固定走 getChartDisplayName（艺名/匿名，不随开关变化），
+  // 这次重排纯属浪费，已删。
+  if (window.COMPARE && typeof COMPARE.refreshNames === 'function') COMPARE.refreshNames();
 }
 
 // 档案保存后刷新弹窗列表（如果弹窗当前可见）
@@ -9164,7 +9163,6 @@ function autoSaveArchive() {
     recordUsage(nid);
   }
   saveArchives(archives);
-  refreshArchiveModalIfOpen();
   refreshArchiveModalIfOpen();
 }
 
@@ -10413,6 +10411,33 @@ function syncCmpTag(id, on) {
   return changed;
 }
 
+// 批量版：一次读一次写一次重绘。清空勾选 219 条若逐条走 syncCmpTag，
+// 每条都要 getArchives（parse 260KB）+ saveArchives（merge+stringify）≈ 500ms
+function syncCmpTagBatch(ids, on) {
+  if (!ids || !ids.length) return 0;
+  var want = {};
+  for (var i = 0; i < ids.length; i++) want[String(ids[i])] = 1;
+  var archives = getArchives();
+  var changed = 0;
+  for (var j = 0; j < archives.length; j++) {
+    var a = archives[j];
+    if (!a || !want[String(a.id)]) continue;
+    var tags = getArchiveTags(a);
+    var at = tags.indexOf(CMP_PICK_TAG);
+    if (on && at < 0) { tags.push(CMP_PICK_TAG); }
+    else if (!on && at >= 0) { tags.splice(at, 1); }
+    else { continue; }
+    a.tags = tags;
+    changed++;
+  }
+  if (changed) {
+    saveArchives(archives);
+    renderTagBar();
+    refreshArchiveModalIfOpen();
+  }
+  return changed;
+}
+
 // 勾选后只回填该行的标签输入框，避免整表重建（输入中的框不动，免得吞掉用户正在打的字）
 function patchRowTags(id) {
   var cb = document.querySelector('#archive-modal-list .archive-row-cmp[data-id="' + String(id).replace(/"/g, '') + '"]');
@@ -11493,6 +11518,7 @@ function openChartMd() {
     pickedArchiveIds: pickedArchiveIds,
     openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,
+    syncCmpTagBatch: syncCmpTagBatch,
     onArchiveSearch: onArchiveSearch,
     filterArchives: filterArchives,
     // v0.32.0 标签
@@ -21556,7 +21582,8 @@ window.addEventListener('DOMContentLoaded', function() {
   migrateFromV1();
   initPresetArchives();
   refreshArchiveModalIfOpen();
-  if (_app && typeof _app.setupTwinTypeChange === 'function') _app.setupTwinTypeChange();
+  // v0.107.0 标签页重构后 _app 已不在本作用域，未声明会让整个初始化中断：doPaipan 不执行、盘面停在静态占位
+  if (window.APP && typeof APP.setupTwinTypeChange === 'function') APP.setupTwinTypeChange();
   var restoredLast = false;
   try { restoredLast = restoreLastChart(); } catch (e) { restoredLast = false; }
   doPaipan();
@@ -21769,9 +21796,12 @@ function _cmpCurrentForm() {
 function _cmpEntryMeta(e) {
   if (e.type === 'current') {
     var f = _cmpCurrentForm();
+    // 与档案卡同口径：隐私开启时「当前盘」也要脱敏，不能漏真名
+    var curName = (f && window.ARCHIVE && ARCHIVE.getDisplayName) ? ARCHIVE.getDisplayName(f) : '';
+    if (!curName) curName = (f && (f.nickname || f.name)) || '当前盘';
     var mCur = {
       key: 'current',
-      name: (f && (f.nickname || f.name)) || '当前盘',
+      name: curName,
       gender: (f && f.gender) || '男',
       year: (f && f.year) || '', month: (f && f.month) || '', day: (f && f.day) || '',
       hour: (f && f.hour) || 0, min: (f && f.min) || 0
@@ -21830,6 +21860,9 @@ function _cmpCoveredByArchive() {
 function renderCmpTrack() {
   var track = document.getElementById('cmpTrack');
   if (!track) return;
+  // 对比页没打开时 #cmpTrack 仍常驻在文档里，照渲染等于把每张卡都白算一遍
+  // （219 张卡实测 24.6 秒）——只记脏，等 cmpOpen / cmpFlush 再渲染
+  if (!cmpIsOpen()) { _cmpDirty = true; return; }
   _cmpDirty = false;
   var entries = _cmpEntries();
   var alive = [], metas = [];
@@ -21871,6 +21904,26 @@ function renderCmpTrack() {
 function cmpMarkDirty() {
   if (_cmpCoveredByArchive()) { _cmpDirty = true; return; }
   renderCmpTrack();
+}
+
+// 隐私开关只改卡头名字：重建整卡要每卡一次 paipan + renderChart，纯浪费
+function cmpRefreshNames() {
+  if (!cmpIsOpen()) return;
+  var track = document.getElementById('cmpTrack');
+  if (!track) return;
+  var cards = track.querySelectorAll('.cmp-card');
+  if (!cards.length) return;
+  var entries = _cmpEntries(), alive = [];
+  for (var i = 0; i < entries.length; i++) {
+    if (_cmpEntryMeta(entries[i])) alive.push(entries[i]);
+  }
+  for (var c = 0; c < cards.length && c < alive.length; c++) {
+    var m = _cmpEntryMeta(alive[c]);
+    if (!m) continue;
+    cards[c].setAttribute('data-name', m.name);
+    var nameEl = cards[c].querySelector('.cmp-card-name');
+    if (nameEl) nameEl.textContent = m.name;
+  }
 }
 
 function cmpFlush() {
@@ -22264,8 +22317,13 @@ function cmpMove(from, to) {
 
 function cmpClear() {
   var entries = _cmpEntries();
+  var ids = [];
   for (var i = 0; i < entries.length; i++) {
-    if (entries[i].type === 'arch' && window.ARCHIVE && typeof ARCHIVE.syncCmpTag === 'function') ARCHIVE.syncCmpTag(entries[i].id, false);
+    if (entries[i].type === 'arch') ids.push(entries[i].id);
+  }
+  // 批量移除「对比」标签：逐条走 syncCmpTag 会每条都 getArchives+saveArchives（219 条 ≈ 500ms）
+  if (ids.length && window.ARCHIVE && typeof ARCHIVE.syncCmpTagBatch === 'function') {
+    ARCHIVE.syncCmpTagBatch(ids, false);
   }
   _cmpSave([]);
   if (_cmpCoveredByArchive()) _cmpDirty = true;
@@ -22970,6 +23028,7 @@ function cmpSetState(entries) {
     close: cmpClose,
     isOpen: cmpIsOpen,
     refresh: renderCmpTrack,
+    refreshNames: cmpRefreshNames,
     markDirty: cmpMarkDirty,
     flush: cmpFlush,
     togglePicker: cmpTogglePicker,
@@ -37194,6 +37253,188 @@ window.__testAppend = function(t) {
     buildScreenshotFilename: buildScreenshotFilename,
   };
 })();
+
+/* ============================================================
+   画布嵌入预览桥（cz=1）— 无限画布「排盘卡」预览专用
+   宿主：无限画布 iframe（同源 127.0.0.1:<port>/…?cz=1）
+   职责：①档案只读（拦 Storage 写入并回报）②宿主注入档案列表（219 条，读盘不写盘）
+        ③翻客户（arch-query / arch-current / arch-load）④长图存档回传（html2canvas）
+   协议对端：无限画布 src/f_ui.js 的 window message 监听
+   ============================================================ */
+(function () {
+  if (!/[?&]cz=1/.test(location.search)) return;
+  var W = window, A = W.ARCHIVE, C = W.CONST || {};
+  if (!A) return;
+
+  var KEY_ARCH = C.ARCH_KEY || 'bz_archives_v2';
+  var RO_KEYS = [C.ARCH_KEY, C.ARCH_KEY_OLD, C.TRASH_KEY, C.TRASH_KEY_OLD, 'bz_archives_rev', 'bz_archives_v1', 'bz_trash']
+    .filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+  var injected = {};   // key → 宿主注入的原始 JSON 串（覆盖 Storage 读取）
+  var lastIdx = -1;    // 最近一次 arch-load 的索引：翻页语义以它为准
+
+  function post(msg) { try { parent.postMessage(msg, '*'); } catch (e) {} }
+
+  // ---------- ① Storage 层双闸：读走注入值、写关键键静默丢弃 ----------
+  var rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem;
+  var guardAt = 0;
+  Storage.prototype.getItem = function (k) {
+    if (Object.prototype.hasOwnProperty.call(injected, k)) return injected[k];
+    return rawGet.apply(this, arguments);
+  };
+  Storage.prototype.setItem = function (k, v) {
+    if (RO_KEYS.indexOf(k) >= 0) {
+      var t = Date.now();
+      if (t - guardAt > 1500) { guardAt = t; post({ type: 'paipan-write-guard' }); }
+      return; // 嵌入预览只读：档案写回只认 Mac 版
+    }
+    return rawSet.apply(this, arguments);
+  };
+
+  // ---------- 只读态：档案的写入口在排盘卡内一律不出现 ----------
+  var roStyle = document.createElement('style');
+  roStyle.id = 'paipan-ro-style';
+  roStyle.textContent = [
+    '#archiveBackupBar', '#archiveBackupWarn', '.archive-row-tags',
+    '.archive-row-edit', '.archive-row-del',
+    '[onclick*="showTrash"]', '[onclick*="saveArchive"]'
+  ].join(',') + '{display:none!important}';
+  (document.head || document.documentElement).appendChild(roStyle);
+
+  // ---------- ②③ 档案列表 / 当前客户 ----------
+  function archList() { try { return A.getArchives() || []; } catch (e) { return []; } }
+  function display(a) { try { return A.getDisplayName(a); } catch (e) { return (a && (a.name || '')) || ''; } }
+  function curIndex() {
+    var arr = archList();
+    if (lastIdx >= 0 && arr[lastIdx]) return lastIdx;
+    var f;
+    try { f = A.getFormData(); } catch (e) { return -1; }
+    for (var i = 0; i < arr.length; i++) {
+      var a = arr[i];
+      if (String(a.name) !== String(f.name)) continue;
+      if (Number(a.year) !== Number(f.year) || Number(a.month) !== Number(f.month) ||
+          Number(a.day) !== Number(f.day) || Number(a.hour) !== Number(f.hour)) continue;
+      return i;
+    }
+    return -1;
+  }
+  function postInfo() {
+    var arr = archList();
+    post({
+      type: 'paipan-arch-info',
+      count: arr.length,
+      list: arr.map(function (a, i) { return { idx: i, id: a.id, name: display(a) }; })
+    });
+  }
+  function postCur() {
+    var arr = archList(), idx = curIndex();
+    var a = idx >= 0 ? arr[idx] : null;
+    post({ type: 'paipan-arch-cur', idx: idx, id: a ? a.id : '', name: a ? display(a) : '' });
+  }
+
+  // ---------- ④ 长图存档：克隆 #output → html2canvas → dataURL 回传 ----------
+  var SHOT_SRC = [
+    'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js'
+  ];
+  var engineBusy = false, engineWait = [];
+  function withEngine(cb) {
+    if (typeof W.html2canvas === 'function') { cb(true); return; }
+    engineWait.push(cb);
+    if (engineBusy) return;
+    engineBusy = true;
+    var i = 0;
+    (function next() {
+      var all = function (ok) { engineBusy = false; var q = engineWait; engineWait = []; for (var n = 0; n < q.length; n++) q[n](ok); };
+      if (i >= SHOT_SRC.length) { all(false); return; }
+      var s = document.createElement('script'), done = false;
+      var timer = setTimeout(function () { if (done) return; done = true; if (s.parentNode) s.parentNode.removeChild(s); next(); }, 9000);
+      s.onload = function () {
+        if (done) return; done = true; clearTimeout(timer);
+        if (typeof W.html2canvas === 'function') all(true);
+        else { if (s.parentNode) s.parentNode.removeChild(s); next(); }
+      };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); if (s.parentNode) s.parentNode.removeChild(s); next(); };
+      s.src = SHOT_SRC[i++];
+      document.head.appendChild(s);
+    })();
+  }
+  function shot() {
+    var output = document.getElementById('output');
+    if (!output || output.innerHTML.indexOf('person-info') < 0) { post({ type: 'paipan-arch-shot-err', msg: 'no-person' }); return; }
+    withEngine(function (ok) {
+      if (!ok) { post({ type: 'paipan-arch-shot-err', msg: 'engine' }); return; }
+      var holder = null, canvas = null;
+      var clean = function () {
+        if (holder && holder.parentNode) holder.parentNode.removeChild(holder);
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+      };
+      try {
+        var PAD = 36; // 与软件「📷 截图」同一留白：内容不贴边
+        holder = document.createElement('div');
+        holder.id = 'czShotHolder';
+        holder.style.cssText = 'position:absolute;left:-9999px;top:0;z-index:-1;pointer-events:none;width:' +
+          ((output.offsetWidth || 1300) + PAD * 2) + 'px;background:var(--c-paper);';
+        var clone = output.cloneNode(true);
+        clone.style.padding = '0 ' + PAD + 'px';
+        holder.appendChild(clone);
+        document.body.appendChild(holder);
+        var scale = Math.min(W.devicePixelRatio || 1, 2);
+        var width = holder.offsetWidth || output.offsetWidth || 1300;
+        var height = holder.scrollHeight || output.scrollHeight || 800;
+        var maxPx = 32000000;
+        if ((width * scale) * (height * scale) > maxPx) {
+          if ((width * 1.5) * (height * 1.5) <= maxPx) scale = 1.5;
+          else if (width * height <= maxPx) scale = 1;
+          else scale = Math.sqrt(maxPx / (width * height));
+        }
+        W.html2canvas(holder, {
+          scale: scale, useCORS: true, logging: false, backgroundColor: null,
+          windowWidth: width, windowHeight: height
+        }).then(function (c) {
+          canvas = c;
+          var cw = c.width, ch = c.height; // 先取值：clean() 会把 canvas 归零
+          var url;
+          try { url = c.toDataURL('image/png'); } catch (e) { clean(); post({ type: 'paipan-arch-shot-err', msg: 'encode' }); return; }
+          if (!url || url.indexOf('data:image') !== 0) { clean(); post({ type: 'paipan-arch-shot-err', msg: 'encode' }); return; }
+          clean();
+          post({ type: 'paipan-arch-shot-data', dataUrl: url, w: cw, h: ch });
+        })['catch'](function () { clean(); post({ type: 'paipan-arch-shot-err', msg: 'canvas' }); });
+      } catch (e) {
+        clean();
+        post({ type: 'paipan-arch-shot-err', msg: 'canvas' });
+      }
+    });
+  }
+
+  // ---------- 消息路由 ----------
+  W.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type === 'paipan-arch-set') {
+      injected[KEY_ARCH] = typeof d.list === 'string' ? d.list : JSON.stringify(d.list || []);
+      lastIdx = -1;
+      try { A.refreshArchiveModalIfOpen(); } catch (e2) {}
+      postInfo();
+      postCur();
+      return;
+    }
+    if (d.type === 'paipan-arch-query') { postInfo(); return; }
+    if (d.type === 'paipan-arch-current') { postCur(); return; }
+    if (d.type === 'paipan-arch-load') {
+      var arr = archList(), idx = typeof d.idx === 'number' ? d.idx : -1;
+      if (idx < 0 && d.id != null && d.id !== '') {
+        for (var i = 0; i < arr.length; i++) { if (String(arr[i].id) === String(d.id)) { idx = i; break; } }
+      }
+      if (idx < 0 || !arr[idx]) { post({ type: 'paipan-arch-loaded', ok: false, idx: idx }); return; }
+      try { A.loadArchive(idx); } catch (e3) { post({ type: 'paipan-arch-loaded', ok: false, idx: idx }); return; }
+      lastIdx = idx;
+      post({ type: 'paipan-arch-loaded', ok: true, idx: idx });
+      setTimeout(postCur, 300);
+      return;
+    }
+    if (d.type === 'paipan-arch-shot') { shot(); return; }
+  });
+})();
 </script></script></script></script>
 <script>
   // v0.19.0 初始化隐私开关按钮状态（默认开启：🔒 + 高亮）
@@ -37380,7 +37621,8 @@ window.SUPABASE_CONFIG = {
 
   // 回归测试模式（?test=1）：跳过登录守卫，保证算法回归可跑（AC22 兼容）
   function isTestMode() {
-    return /[\?&]test=1(&|$)/.test(location.search);
+    // cz=1 = 无限画布「排盘卡」嵌入预览：只读看盘，与回归测试走同一条免登录放行
+    return /[\?&](test=1|cz=1)(&|$)/.test(location.search);
   }
 
   // ===== 登录/注册 =====

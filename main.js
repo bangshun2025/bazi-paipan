@@ -11854,3 +11854,185 @@ window.__testAppend = function(t) {
     buildScreenshotFilename: buildScreenshotFilename,
   };
 })();
+
+/* ============================================================
+   画布嵌入预览桥（cz=1）— 无限画布「排盘卡」预览专用
+   宿主：无限画布 iframe（同源 127.0.0.1:<port>/…?cz=1）
+   职责：①档案只读（拦 Storage 写入并回报）②宿主注入档案列表（219 条，读盘不写盘）
+        ③翻客户（arch-query / arch-current / arch-load）④长图存档回传（html2canvas）
+   协议对端：无限画布 src/f_ui.js 的 window message 监听
+   ============================================================ */
+(function () {
+  if (!/[?&]cz=1/.test(location.search)) return;
+  var W = window, A = W.ARCHIVE, C = W.CONST || {};
+  if (!A) return;
+
+  var KEY_ARCH = C.ARCH_KEY || 'bz_archives_v2';
+  var RO_KEYS = [C.ARCH_KEY, C.ARCH_KEY_OLD, C.TRASH_KEY, C.TRASH_KEY_OLD, 'bz_archives_rev', 'bz_archives_v1', 'bz_trash']
+    .filter(function (k, i, a) { return k && a.indexOf(k) === i; });
+  var injected = {};   // key → 宿主注入的原始 JSON 串（覆盖 Storage 读取）
+  var lastIdx = -1;    // 最近一次 arch-load 的索引：翻页语义以它为准
+
+  function post(msg) { try { parent.postMessage(msg, '*'); } catch (e) {} }
+
+  // ---------- ① Storage 层双闸：读走注入值、写关键键静默丢弃 ----------
+  var rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem;
+  var guardAt = 0;
+  Storage.prototype.getItem = function (k) {
+    if (Object.prototype.hasOwnProperty.call(injected, k)) return injected[k];
+    return rawGet.apply(this, arguments);
+  };
+  Storage.prototype.setItem = function (k, v) {
+    if (RO_KEYS.indexOf(k) >= 0) {
+      var t = Date.now();
+      if (t - guardAt > 1500) { guardAt = t; post({ type: 'paipan-write-guard' }); }
+      return; // 嵌入预览只读：档案写回只认 Mac 版
+    }
+    return rawSet.apply(this, arguments);
+  };
+
+  // ---------- 只读态：档案的写入口在排盘卡内一律不出现 ----------
+  var roStyle = document.createElement('style');
+  roStyle.id = 'paipan-ro-style';
+  roStyle.textContent = [
+    '#archiveBackupBar', '#archiveBackupWarn', '.archive-row-tags',
+    '.archive-row-edit', '.archive-row-del',
+    '[onclick*="showTrash"]', '[onclick*="saveArchive"]'
+  ].join(',') + '{display:none!important}';
+  (document.head || document.documentElement).appendChild(roStyle);
+
+  // ---------- ②③ 档案列表 / 当前客户 ----------
+  function archList() { try { return A.getArchives() || []; } catch (e) { return []; } }
+  function display(a) { try { return A.getDisplayName(a); } catch (e) { return (a && (a.name || '')) || ''; } }
+  function curIndex() {
+    var arr = archList();
+    if (lastIdx >= 0 && arr[lastIdx]) return lastIdx;
+    var f;
+    try { f = A.getFormData(); } catch (e) { return -1; }
+    for (var i = 0; i < arr.length; i++) {
+      var a = arr[i];
+      if (String(a.name) !== String(f.name)) continue;
+      if (Number(a.year) !== Number(f.year) || Number(a.month) !== Number(f.month) ||
+          Number(a.day) !== Number(f.day) || Number(a.hour) !== Number(f.hour)) continue;
+      return i;
+    }
+    return -1;
+  }
+  function postInfo() {
+    var arr = archList();
+    post({
+      type: 'paipan-arch-info',
+      count: arr.length,
+      list: arr.map(function (a, i) { return { idx: i, id: a.id, name: display(a) }; })
+    });
+  }
+  function postCur() {
+    var arr = archList(), idx = curIndex();
+    var a = idx >= 0 ? arr[idx] : null;
+    post({ type: 'paipan-arch-cur', idx: idx, id: a ? a.id : '', name: a ? display(a) : '' });
+  }
+
+  // ---------- ④ 长图存档：克隆 #output → html2canvas → dataURL 回传 ----------
+  var SHOT_SRC = [
+    'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js'
+  ];
+  var engineBusy = false, engineWait = [];
+  function withEngine(cb) {
+    if (typeof W.html2canvas === 'function') { cb(true); return; }
+    engineWait.push(cb);
+    if (engineBusy) return;
+    engineBusy = true;
+    var i = 0;
+    (function next() {
+      var all = function (ok) { engineBusy = false; var q = engineWait; engineWait = []; for (var n = 0; n < q.length; n++) q[n](ok); };
+      if (i >= SHOT_SRC.length) { all(false); return; }
+      var s = document.createElement('script'), done = false;
+      var timer = setTimeout(function () { if (done) return; done = true; if (s.parentNode) s.parentNode.removeChild(s); next(); }, 9000);
+      s.onload = function () {
+        if (done) return; done = true; clearTimeout(timer);
+        if (typeof W.html2canvas === 'function') all(true);
+        else { if (s.parentNode) s.parentNode.removeChild(s); next(); }
+      };
+      s.onerror = function () { if (done) return; done = true; clearTimeout(timer); if (s.parentNode) s.parentNode.removeChild(s); next(); };
+      s.src = SHOT_SRC[i++];
+      document.head.appendChild(s);
+    })();
+  }
+  function shot() {
+    var output = document.getElementById('output');
+    if (!output || output.innerHTML.indexOf('person-info') < 0) { post({ type: 'paipan-arch-shot-err', msg: 'no-person' }); return; }
+    withEngine(function (ok) {
+      if (!ok) { post({ type: 'paipan-arch-shot-err', msg: 'engine' }); return; }
+      var holder = null, canvas = null;
+      var clean = function () {
+        if (holder && holder.parentNode) holder.parentNode.removeChild(holder);
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+      };
+      try {
+        var PAD = 36; // 与软件「📷 截图」同一留白：内容不贴边
+        holder = document.createElement('div');
+        holder.id = 'czShotHolder';
+        holder.style.cssText = 'position:absolute;left:-9999px;top:0;z-index:-1;pointer-events:none;width:' +
+          ((output.offsetWidth || 1300) + PAD * 2) + 'px;background:var(--c-paper);';
+        var clone = output.cloneNode(true);
+        clone.style.padding = '0 ' + PAD + 'px';
+        holder.appendChild(clone);
+        document.body.appendChild(holder);
+        var scale = Math.min(W.devicePixelRatio || 1, 2);
+        var width = holder.offsetWidth || output.offsetWidth || 1300;
+        var height = holder.scrollHeight || output.scrollHeight || 800;
+        var maxPx = 32000000;
+        if ((width * scale) * (height * scale) > maxPx) {
+          if ((width * 1.5) * (height * 1.5) <= maxPx) scale = 1.5;
+          else if (width * height <= maxPx) scale = 1;
+          else scale = Math.sqrt(maxPx / (width * height));
+        }
+        W.html2canvas(holder, {
+          scale: scale, useCORS: true, logging: false, backgroundColor: null,
+          windowWidth: width, windowHeight: height
+        }).then(function (c) {
+          canvas = c;
+          var cw = c.width, ch = c.height; // 先取值：clean() 会把 canvas 归零
+          var url;
+          try { url = c.toDataURL('image/png'); } catch (e) { clean(); post({ type: 'paipan-arch-shot-err', msg: 'encode' }); return; }
+          if (!url || url.indexOf('data:image') !== 0) { clean(); post({ type: 'paipan-arch-shot-err', msg: 'encode' }); return; }
+          clean();
+          post({ type: 'paipan-arch-shot-data', dataUrl: url, w: cw, h: ch });
+        })['catch'](function () { clean(); post({ type: 'paipan-arch-shot-err', msg: 'canvas' }); });
+      } catch (e) {
+        clean();
+        post({ type: 'paipan-arch-shot-err', msg: 'canvas' });
+      }
+    });
+  }
+
+  // ---------- 消息路由 ----------
+  W.addEventListener('message', function (e) {
+    var d = e.data || {};
+    if (d.type === 'paipan-arch-set') {
+      injected[KEY_ARCH] = typeof d.list === 'string' ? d.list : JSON.stringify(d.list || []);
+      lastIdx = -1;
+      try { A.refreshArchiveModalIfOpen(); } catch (e2) {}
+      postInfo();
+      postCur();
+      return;
+    }
+    if (d.type === 'paipan-arch-query') { postInfo(); return; }
+    if (d.type === 'paipan-arch-current') { postCur(); return; }
+    if (d.type === 'paipan-arch-load') {
+      var arr = archList(), idx = typeof d.idx === 'number' ? d.idx : -1;
+      if (idx < 0 && d.id != null && d.id !== '') {
+        for (var i = 0; i < arr.length; i++) { if (String(arr[i].id) === String(d.id)) { idx = i; break; } }
+      }
+      if (idx < 0 || !arr[idx]) { post({ type: 'paipan-arch-loaded', ok: false, idx: idx }); return; }
+      try { A.loadArchive(idx); } catch (e3) { post({ type: 'paipan-arch-loaded', ok: false, idx: idx }); return; }
+      lastIdx = idx;
+      post({ type: 'paipan-arch-loaded', ok: true, idx: idx });
+      setTimeout(postCur, 300);
+      return;
+    }
+    if (d.type === 'paipan-arch-shot') { shot(); return; }
+  });
+})();

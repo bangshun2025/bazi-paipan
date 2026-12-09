@@ -133,7 +133,8 @@
 
   // 回归测试模式（?test=1）：跳过登录守卫，保证算法回归可跑（AC22 兼容）
   function isTestMode() {
-    return /[\?&]test=1(&|$)/.test(location.search);
+    // cz=1 = 无限画布「排盘卡」嵌入预览：只读看盘，与回归测试走同一条免登录放行
+    return /[\?&](test=1|cz=1)(&|$)/.test(location.search);
   }
 
   // ===== 登录/注册 =====

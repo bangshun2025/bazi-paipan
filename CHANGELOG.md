@@ -1,3 +1,31 @@
+## 隐私开关 110ms→17ms、对比页关闭态 markDirty 24.6 秒→1.3ms：档案面板全部功能逐项体检（v0.154.2，2026-12-09）
+
+**问题（邦顺实测）**：点档案面板的「隐私」按钮仍明显卡顿；要求把「打开档案 → 隐私 → 搜索 → 标签 → 排序 → 勾选 → 编辑 → 记录 → 删除 → 回收站 → 排盘」以及对比页打开后的每条路径全部实测一遍。
+
+**体检结论（219 档案，Chromium CDP 隔离台，每项取 3 次中位数）**：用户只报了一个按钮，实际藏着一个 24.6 秒的地雷——`markDirty`（对比页**没**打开时仍全量重建 `#cmpTrack`）。逐项分解：
+
+| 操作 | 修复前 | 修复后 |
+|---|---|---|
+| markDirty（对比页未打开＋面板未盖） | **24,658ms** | **1.3ms** |
+| togglePrivacy（盘面 80KB） | 110.1ms | **16.7ms** |
+| clearCmpPicks（219 条清空） | 510ms | **18.3ms** |
+| cmpOpen（5 卡） | 73ms | 57.1ms |
+| closeArchivePanel（flush 6 卡） | 90ms | 61ms |
+| cmpPick（面板盖着） | 13ms | 1.1ms |
+| setSort / setTagFilter / filterArchives / renderArchiveModal | 18–30ms | 14–19ms |
+| openEditPanel / openNotePanel / showTrash / loadFromArchive | <1ms | <1ms |
+
+**根因与修复**：
+1. `render.js renderCmpTrack()` 的重建守卫放在调用方（`cmpMarkDirty/cmpFlush`），函数自身没有 `cmpIsOpen()` 门。对比页关着时任何一次 dirty 都会整块重建 5 张卡（每卡 `paipan()` + `renderChart()`）。现改为函数自身首行 `if (!cmpIsOpen()) { _cmpDirty = true; return; }`。
+2. `archive.js togglePrivacy()` 末尾整段 `window.APP.doPaipan()` 重排。v0.106.0 后盘面 header 走 `ARCHIVE.getChartDisplayName`，不随隐私开关变化，这次重排纯属遗留无效调用，占该按钮 72% 耗时（47.1ms / 110ms）。删除后仅保留 `setPrivacyMode → 按钮态 → refreshArchiveModalIfOpen → applyInputPrivacy → COMPARE.refreshNames`。
+3. 新增 `archive.js syncCmpTagBatch(ids, on)`：`clearCmpPicks`/`selectAllVisible` 由「逐条 `cmpPick` → N 次读全库 + N 次写盘 + N 次重绘」改为一次读、一次写、一次刷标签栏，510ms → 18.3ms。
+4. 新增 `render.js cmpRefreshNames()`：隐私开关时逐卡 `setAttribute('data-name')` + 更新 `.cmp-card-name`，不重建卡；同时把 `cmpEntryMeta()` 的 `'current'` 分支改走 `ARCHIVE.getDisplayName()`，修掉对比卡透真名。
+5. `autoSaveArchive()` 去掉重复的 `refreshArchiveModalIfOpen()`（调用方已刷）。
+
+**回归**：`index.html?test=1` **2793 条断言全绿**；`check-release.sh` 8/8；三端（index/standalone/standalone-split）模块一致性通过。
+
+**附：一次误判留痕**——隔离台出现「localStorage 存在 `bz_tabs_v1` 时刷新主线程 DEAD 32 秒」，逐 key 二分 + 同步 XHR 探针定位后确认是网页版未登录触发 `auth.js requireLogin()` 的 `alert()` 模态阻塞（Tauri 本地版注入 `window.BZ_LOCAL=true`，不存在该路径），非产品缺陷，未改代码。
+
 ## 对比页开着时档案勾选不再重建对比卡：「全部」下重新回到 1ms 级（v0.154.1，2026-12-09）
 
 **问题（邦顺实测）**：v0.154.0 修完后，「全部」标签下勾选变快了；但**先进入盘面对比页、再从对比页进档案**勾选，又和之前一样慢。

@@ -382,11 +382,10 @@ function togglePrivacy() {
   refreshArchiveModalIfOpen();
   // 输入框遮罩随开关刷新（v0.106.0）
   if (window.APP && typeof APP.applyInputPrivacy === 'function') APP.applyInputPrivacy();
-  // 重排当前标题（若 output 有数据）
-  if (window.APP && document.getElementById('output') && document.getElementById('output').innerHTML.indexOf('person-info') >= 0) {
-    // P0-01 修复：统一走守卫入口（原直连 RENDER.doPaipan 可绕过未登录拦截）
-    window.APP.doPaipan();
-  }
+  // 对比卡卡头名字随开关刷新。此处曾调 APP.doPaipan() 重排整张盘面（实测 47ms），
+  // 但盘面 header v0.106.0 起固定走 getChartDisplayName（艺名/匿名，不随开关变化），
+  // 这次重排纯属浪费，已删。
+  if (window.COMPARE && typeof COMPARE.refreshNames === 'function') COMPARE.refreshNames();
 }
 
 // 档案保存后刷新弹窗列表（如果弹窗当前可见）
@@ -554,7 +553,6 @@ function autoSaveArchive() {
     recordUsage(nid);
   }
   saveArchives(archives);
-  refreshArchiveModalIfOpen();
   refreshArchiveModalIfOpen();
 }
 
@@ -1803,6 +1801,33 @@ function syncCmpTag(id, on) {
   return changed;
 }
 
+// 批量版：一次读一次写一次重绘。清空勾选 219 条若逐条走 syncCmpTag，
+// 每条都要 getArchives（parse 260KB）+ saveArchives（merge+stringify）≈ 500ms
+function syncCmpTagBatch(ids, on) {
+  if (!ids || !ids.length) return 0;
+  var want = {};
+  for (var i = 0; i < ids.length; i++) want[String(ids[i])] = 1;
+  var archives = getArchives();
+  var changed = 0;
+  for (var j = 0; j < archives.length; j++) {
+    var a = archives[j];
+    if (!a || !want[String(a.id)]) continue;
+    var tags = getArchiveTags(a);
+    var at = tags.indexOf(CMP_PICK_TAG);
+    if (on && at < 0) { tags.push(CMP_PICK_TAG); }
+    else if (!on && at >= 0) { tags.splice(at, 1); }
+    else { continue; }
+    a.tags = tags;
+    changed++;
+  }
+  if (changed) {
+    saveArchives(archives);
+    renderTagBar();
+    refreshArchiveModalIfOpen();
+  }
+  return changed;
+}
+
 // 勾选后只回填该行的标签输入框，避免整表重建（输入中的框不动，免得吞掉用户正在打的字）
 function patchRowTags(id) {
   var cb = document.querySelector('#archive-modal-list .archive-row-cmp[data-id="' + String(id).replace(/"/g, '') + '"]');
@@ -2883,6 +2908,7 @@ function openChartMd() {
     pickedArchiveIds: pickedArchiveIds,
     openSelectedTabs: openSelectedTabs,
     syncCmpTag: syncCmpTag,
+    syncCmpTagBatch: syncCmpTagBatch,
     onArchiveSearch: onArchiveSearch,
     filterArchives: filterArchives,
     // v0.32.0 标签
