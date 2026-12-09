@@ -1861,8 +1861,73 @@ function recKeyParts(key) {
 function recNoteGet(key) {
   try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
 }
+// v0.154.3 记录防丢镜像：主键挂档案编号（#id），同时镜像一份姓名指纹键（不含编号）。
+// 档案被重建/重新导入后编号会变，编号键随即失联（12-02 导入 19 条档案，邦顺的记录就是这样空的）；
+// 指纹键不含编号，recNoteCandidates 的指纹链可直接兜底读到。
+// 只在「当前盘面正是该编号本人」时镜像，避免面板停在 A 盘时把内容写到 B 盘指纹上。
+function recNoteMirrorKey(key) {
+  var p = recKeyParts(key);
+  if (!p || p.mountId == null) return null;
+  var d = window._paipanData;
+  if (!d || !d.name) return null;
+  var m = (window.ARCHIVE && ARCHIVE.mountSegOf) ? ARCHIVE.mountSegOf(d) : null;
+  if (m !== '#' + p.mountId) return null;
+  return LS_REC_NOTES + p.prefix + dimSegOf(p.dim)
+    + [d.name, d.gender || '', d.y, d.m, d.d, d.h, d.mi].join('|');
+}
 function recNoteSet(key, val) {
-  try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+  try {
+    localStorage.setItem(key, val);
+    var mk = recNoteMirrorKey(key);
+    if (mk && mk !== key) {
+      if (String(val == null ? '' : val).trim()) localStorage.setItem(mk, val);
+      else localStorage.removeItem(mk);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+// v0.154.3 每次启动轻量同步：给既有编号键补写姓名指纹镜像，护住「档案重建换编号」后的记录。
+// 不用一次性标记位——旧迁移函数搬完会删指纹键，标记位一置就再也补不回来。
+// 只在指纹键为空时写入，不覆盖也不删除任何既有内容（用户删光内容由 recNoteSet 同步清镜像）。
+function recNoteMirrorBackfill() {
+  var n = 0;
+  try {
+    var A = window.ARCHIVE;
+    if (!A || typeof A.getArchives !== 'function') return 0;
+    var archives = A.getArchives() || [];
+    var fpById = {};
+    for (var i = 0; i < archives.length; i++) {
+      var a = archives[i];
+      if (!a || a.id == null || !a.name) continue;
+      var sd = (typeof A.archiveSolarYmd === 'function') ? A.archiveSolarYmd(a) : null;
+      if (!sd) sd = { y: a.year, m: a.month, d: a.day };
+      fpById[a.id] = [a.name, a.gender || '', sd.y, sd.m, sd.d, +a.hour || 0, +a.min || 0].join('|');
+    }
+    // 扫全部记录键而非遍历维度表：用户删过的维度、历史遗留维度同样要护住
+    var keys = [];
+    try {
+      for (var j = 0; j < localStorage.length; j++) {
+        var k = localStorage.key(j);
+        if (k && k.indexOf(LS_REC_NOTES) === 0) keys.push(k);
+      }
+    } catch (e) { return 0; }
+    for (var m = 0; m < keys.length; m++) {
+      var key = keys[m], p = recKeyParts(key);
+      if (!p || p.mountId == null) continue;
+      var fp = fpById[p.mountId];
+      if (!fp) continue;
+      var v = null;
+      try { v = localStorage.getItem(key); } catch (e) { continue; }
+      if (v == null || !String(v).trim()) continue;
+      var fpk = LS_REC_NOTES + p.prefix + dimSegOf(p.dim) + fp;
+      if (fpk === key) continue;
+      var cur = null;
+      try { cur = localStorage.getItem(fpk); } catch (e) {}
+      if (cur != null && cur !== '') continue;
+      try { localStorage.setItem(fpk, v); n++; } catch (e) {}
+    }
+  } catch (e) {}
+  return n;
 }
 function recNoteCandidates(suffix, dim, pd) {
   dim = (dim && dim !== DIM_MAIN) ? dim : ''; // 主维度键段为空串，须归一化后再过滤
@@ -7583,6 +7648,9 @@ function cmpSetState(entries) {
     recSaveNow: recSaveNow,
     recNotesKey: recNotesKey,
     recNoteCandidates: recNoteCandidates,
+    recNoteSet: recNoteSet,
+    recNoteMirrorKey: recNoteMirrorKey,
+    recNoteMirrorBackfill: recNoteMirrorBackfill,
     recKeyParts: recKeyParts,
     loadRecAlt: loadRecAlt,
     dimList: dimList,
@@ -7746,7 +7814,11 @@ function cmpSetState(entries) {
   };
 
   // v0.121.0 流年记录必备维度：启动即补（测试模式跳过，护 DIM 段默认表断言现场）
-  if (!/[\?&]test=1(&|$)/.test(location.search)) dimEnsureLn();
+  if (!/[\?&]test=1(&|$)/.test(location.search)) {
+    dimEnsureLn();
+    // v0.154.3 记录镜像补齐：延后执行，不占启动首帧
+    try { setTimeout(function () { try { recNoteMirrorBackfill(); } catch (e) {} }, 1200); } catch (e) {}
+  }
 
   // ===== v0.41.0 对比页关系高亮：点击柱名/天干/地支 → 上方功能条 → 跨盘标亮，其余变暗 =====
   var CMP_HL_PKS = ['nian','yue','ri','shi','taiNian','tai','ming','shen'];

@@ -10750,6 +10750,68 @@ function captureScreenshot() {
     }
   })();
 
+  // ============ v0.154.3 记录键指纹镜像断言（MIR01-MIR09） ============
+  // 守护「档案重建换编号 → 分析记录静默读不到」这类缺陷：主键挂编号，同时镜像姓名指纹键。
+  (function () {
+    tests.push({ section: '记录键指纹镜像(v0.154.3)' });
+    var sec = 'MIR';
+    var R = window.RENDER;
+    if (!R || typeof R.recNoteMirrorKey !== 'function' || typeof R.recNoteMirrorBackfill !== 'function'
+        || typeof R.recNotesKey !== 'function' || typeof R.recNoteCandidates !== 'function'
+        || typeof R.recNoteSet !== 'function') {
+      tests.push(fail(sec + ' 00: 前置 RENDER 镜像接口已挂载', '缺失'));
+      return;
+    }
+    var ARCH_KEY = window.CONST.ARCH_KEY;
+    var savedArch = localStorage.getItem(ARCH_KEY);
+    var savedPd = window._paipanData;
+    var NAME = '镜像测试甲', G = '男';
+    var FP = 'bz_rec_notes_§日柱分析|' + NAME + '|' + G + '|1980|1|2|3|4';
+    var K1 = 'bz_rec_notes_§日柱分析|#902011';
+    var K2 = 'bz_rec_notes_§日柱分析|#902012';
+    var touched = [FP, K1, K2], saved = {};
+    touched.forEach(function (k) { saved[k] = localStorage.getItem(k); });
+    try {
+      function mk(id) {
+        return { id: id, name: NAME, gender: G, year: 1980, month: 1, day: 2, hour: 3, min: 4,
+                 calendarType: 'solar', createdAt: id, updatedAt: id };
+      }
+      function pdOf() { return { name: NAME, gender: G, y: 1980, m: 1, d: 2, h: 3, mi: 4 }; }
+      window.ARCHIVE.saveArchives([mk(902011)]);
+      window._paipanData = pdOf();
+      var k1 = R.recNotesKey('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 01: 主键挂档案编号', k1, K1));
+      tests.push(eq(sec + ' 02: 镜像键去编号取姓名指纹', R.recNoteMirrorKey(k1), FP));
+      R.recNoteSet(k1, '内容A');
+      tests.push(eq(sec + ' 03: 写入主键', localStorage.getItem(K1), '内容A'));
+      tests.push(eq(sec + ' 04: 同步写入镜像', localStorage.getItem(FP), '内容A'));
+      // 模拟档案重建：同名同盘、编号换了，旧编号键还留在库里成孤儿
+      window.ARCHIVE.saveArchivesRaw([mk(902012)]);
+      tests.push(eq(sec + ' 05: 重建后档案表只剩新编号', window.ARCHIVE.getArchives().length, 1));
+      window._paipanData = pdOf();
+      var k2 = R.recNotesKey('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 06: 换编号后主键跟着换', k2, K2));
+      var cand = R.recNoteCandidates('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 07: 换编号后记录仍读得到（指纹兜底）', cand.text, '内容A'));
+      localStorage.removeItem(FP);
+      localStorage.setItem(K2, '内容B');
+      R.recNoteMirrorBackfill();
+      tests.push(eq(sec + ' 08: 启动 backfill 补齐缺失镜像', localStorage.getItem(FP), '内容B'));
+      R.recNoteSet(k2, '');
+      tests.push(eq(sec + ' 09: 删空内容时镜像一并清掉', localStorage.getItem(FP), null));
+      localStorage.setItem(FP, '旧值');
+      localStorage.setItem(K2, '新值');
+      R.recNoteMirrorBackfill();
+      tests.push(eq(sec + ' 10: backfill 不覆盖已有镜像', localStorage.getItem(FP), '旧值'));
+    } catch (e) {
+      tests.push(fail(sec + ' 异常', e && e.message ? e.message : String(e)));
+    } finally {
+      if (savedArch === null) localStorage.removeItem(ARCH_KEY); else localStorage.setItem(ARCH_KEY, savedArch);
+      window._paipanData = savedPd;
+      touched.forEach(function (k) { if (saved[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); });
+    }
+  })();
+
   // 渲染结果（增强版：顶部横幅 + 详情折叠）
   var results = document.getElementById('test-results');
   var summary = document.getElementById('test-summary');

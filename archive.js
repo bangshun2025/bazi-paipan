@@ -961,7 +961,8 @@ function moveFreeKeyToArchive(key, p, a) {
   var ov = null, nv = null;
   try { ov = localStorage.getItem(key); nv = localStorage.getItem(nk); } catch (e) {}
   if (ov == null || ov === '') { try { localStorage.removeItem(key); } catch (e) {} return; }
-  var merged = (nv != null && nv !== '') ? ov + '\n\n' + nv : ov;
+  // v0.154.3 镜像键与原键同值时不再拼接，否则重复迁移会让内容翻倍
+  var merged = (nv != null && nv !== '') ? (ov === nv ? nv : ov + '\n\n' + nv) : ov;
   try { backupNoteValue(merged, p.parts[0] + '编号迁移'); } catch (e) {}
   try { localStorage.setItem(nk, merged); localStorage.removeItem(key); } catch (e) {}
 }
@@ -2884,6 +2885,7 @@ function openChartMd() {
     migrateFreeNotesToArchive: migrateFreeNotesToArchive,
     findArchiveByNameGender: findArchiveByNameGender,
     mountSegOf: mountSegOf,
+    archiveSolarYmd: archiveSolarYmd,
     parseRecNotesKey: parseRecNotesKey,
     recNotesKeyFor: recNotesKeyFor,
     editCalChange: editCalChange,

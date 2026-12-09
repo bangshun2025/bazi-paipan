@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.154.2 | 2026-12-09 -->
+<!-- 八字排盘 ·  从真版 v0.154.3 | 2026-12-09 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -9571,7 +9571,8 @@ function moveFreeKeyToArchive(key, p, a) {
   var ov = null, nv = null;
   try { ov = localStorage.getItem(key); nv = localStorage.getItem(nk); } catch (e) {}
   if (ov == null || ov === '') { try { localStorage.removeItem(key); } catch (e) {} return; }
-  var merged = (nv != null && nv !== '') ? ov + '\n\n' + nv : ov;
+  // v0.154.3 镜像键与原键同值时不再拼接，否则重复迁移会让内容翻倍
+  var merged = (nv != null && nv !== '') ? (ov === nv ? nv : ov + '\n\n' + nv) : ov;
   try { backupNoteValue(merged, p.parts[0] + '编号迁移'); } catch (e) {}
   try { localStorage.setItem(nk, merged); localStorage.removeItem(key); } catch (e) {}
 }
@@ -11494,6 +11495,7 @@ function openChartMd() {
     migrateFreeNotesToArchive: migrateFreeNotesToArchive,
     findArchiveByNameGender: findArchiveByNameGender,
     mountSegOf: mountSegOf,
+    archiveSolarYmd: archiveSolarYmd,
     parseRecNotesKey: parseRecNotesKey,
     recNotesKeyFor: recNotesKeyFor,
     editCalChange: editCalChange,
@@ -16816,8 +16818,73 @@ function recKeyParts(key) {
 function recNoteGet(key) {
   try { return localStorage.getItem(key) || ''; } catch (e) { return ''; }
 }
+// v0.154.3 记录防丢镜像：主键挂档案编号（#id），同时镜像一份姓名指纹键（不含编号）。
+// 档案被重建/重新导入后编号会变，编号键随即失联（12-02 导入 19 条档案，邦顺的记录就是这样空的）；
+// 指纹键不含编号，recNoteCandidates 的指纹链可直接兜底读到。
+// 只在「当前盘面正是该编号本人」时镜像，避免面板停在 A 盘时把内容写到 B 盘指纹上。
+function recNoteMirrorKey(key) {
+  var p = recKeyParts(key);
+  if (!p || p.mountId == null) return null;
+  var d = window._paipanData;
+  if (!d || !d.name) return null;
+  var m = (window.ARCHIVE && ARCHIVE.mountSegOf) ? ARCHIVE.mountSegOf(d) : null;
+  if (m !== '#' + p.mountId) return null;
+  return LS_REC_NOTES + p.prefix + dimSegOf(p.dim)
+    + [d.name, d.gender || '', d.y, d.m, d.d, d.h, d.mi].join('|');
+}
 function recNoteSet(key, val) {
-  try { localStorage.setItem(key, val); return true; } catch (e) { return false; }
+  try {
+    localStorage.setItem(key, val);
+    var mk = recNoteMirrorKey(key);
+    if (mk && mk !== key) {
+      if (String(val == null ? '' : val).trim()) localStorage.setItem(mk, val);
+      else localStorage.removeItem(mk);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+// v0.154.3 每次启动轻量同步：给既有编号键补写姓名指纹镜像，护住「档案重建换编号」后的记录。
+// 不用一次性标记位——旧迁移函数搬完会删指纹键，标记位一置就再也补不回来。
+// 只在指纹键为空时写入，不覆盖也不删除任何既有内容（用户删光内容由 recNoteSet 同步清镜像）。
+function recNoteMirrorBackfill() {
+  var n = 0;
+  try {
+    var A = window.ARCHIVE;
+    if (!A || typeof A.getArchives !== 'function') return 0;
+    var archives = A.getArchives() || [];
+    var fpById = {};
+    for (var i = 0; i < archives.length; i++) {
+      var a = archives[i];
+      if (!a || a.id == null || !a.name) continue;
+      var sd = (typeof A.archiveSolarYmd === 'function') ? A.archiveSolarYmd(a) : null;
+      if (!sd) sd = { y: a.year, m: a.month, d: a.day };
+      fpById[a.id] = [a.name, a.gender || '', sd.y, sd.m, sd.d, +a.hour || 0, +a.min || 0].join('|');
+    }
+    // 扫全部记录键而非遍历维度表：用户删过的维度、历史遗留维度同样要护住
+    var keys = [];
+    try {
+      for (var j = 0; j < localStorage.length; j++) {
+        var k = localStorage.key(j);
+        if (k && k.indexOf(LS_REC_NOTES) === 0) keys.push(k);
+      }
+    } catch (e) { return 0; }
+    for (var m = 0; m < keys.length; m++) {
+      var key = keys[m], p = recKeyParts(key);
+      if (!p || p.mountId == null) continue;
+      var fp = fpById[p.mountId];
+      if (!fp) continue;
+      var v = null;
+      try { v = localStorage.getItem(key); } catch (e) { continue; }
+      if (v == null || !String(v).trim()) continue;
+      var fpk = LS_REC_NOTES + p.prefix + dimSegOf(p.dim) + fp;
+      if (fpk === key) continue;
+      var cur = null;
+      try { cur = localStorage.getItem(fpk); } catch (e) {}
+      if (cur != null && cur !== '') continue;
+      try { localStorage.setItem(fpk, v); n++; } catch (e) {}
+    }
+  } catch (e) {}
+  return n;
 }
 function recNoteCandidates(suffix, dim, pd) {
   dim = (dim && dim !== DIM_MAIN) ? dim : ''; // 主维度键段为空串，须归一化后再过滤
@@ -22538,6 +22605,9 @@ function cmpSetState(entries) {
     recSaveNow: recSaveNow,
     recNotesKey: recNotesKey,
     recNoteCandidates: recNoteCandidates,
+    recNoteSet: recNoteSet,
+    recNoteMirrorKey: recNoteMirrorKey,
+    recNoteMirrorBackfill: recNoteMirrorBackfill,
     recKeyParts: recKeyParts,
     loadRecAlt: loadRecAlt,
     dimList: dimList,
@@ -22701,7 +22771,11 @@ function cmpSetState(entries) {
   };
 
   // v0.121.0 流年记录必备维度：启动即补（测试模式跳过，护 DIM 段默认表断言现场）
-  if (!/[\?&]test=1(&|$)/.test(location.search)) dimEnsureLn();
+  if (!/[\?&]test=1(&|$)/.test(location.search)) {
+    dimEnsureLn();
+    // v0.154.3 记录镜像补齐：延后执行，不占启动首帧
+    try { setTimeout(function () { try { recNoteMirrorBackfill(); } catch (e) {} }, 1200); } catch (e) {}
+  }
 
   // ===== v0.41.0 对比页关系高亮：点击柱名/天干/地支 → 上方功能条 → 跨盘标亮，其余变暗 =====
   var CMP_HL_PKS = ['nian','yue','ri','shi','taiNian','tai','ming','shen'];
@@ -36146,6 +36220,68 @@ function captureScreenshot() {
       if (savedMount === null) localStorage.removeItem('bz_mount_v1'); else localStorage.setItem('bz_mount_v1', savedMount);
       if (savedMountAudio === null) localStorage.removeItem('bz_mount_v1_audio'); else localStorage.setItem('bz_mount_v1_audio', savedMountAudio);
       probeKeys.forEach(function(k) { if (savedProbe[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, savedProbe[k]); });
+    }
+  })();
+
+  // ============ v0.154.3 记录键指纹镜像断言（MIR01-MIR09） ============
+  // 守护「档案重建换编号 → 分析记录静默读不到」这类缺陷：主键挂编号，同时镜像姓名指纹键。
+  (function () {
+    tests.push({ section: '记录键指纹镜像(v0.154.3)' });
+    var sec = 'MIR';
+    var R = window.RENDER;
+    if (!R || typeof R.recNoteMirrorKey !== 'function' || typeof R.recNoteMirrorBackfill !== 'function'
+        || typeof R.recNotesKey !== 'function' || typeof R.recNoteCandidates !== 'function'
+        || typeof R.recNoteSet !== 'function') {
+      tests.push(fail(sec + ' 00: 前置 RENDER 镜像接口已挂载', '缺失'));
+      return;
+    }
+    var ARCH_KEY = window.CONST.ARCH_KEY;
+    var savedArch = localStorage.getItem(ARCH_KEY);
+    var savedPd = window._paipanData;
+    var NAME = '镜像测试甲', G = '男';
+    var FP = 'bz_rec_notes_§日柱分析|' + NAME + '|' + G + '|1980|1|2|3|4';
+    var K1 = 'bz_rec_notes_§日柱分析|#902011';
+    var K2 = 'bz_rec_notes_§日柱分析|#902012';
+    var touched = [FP, K1, K2], saved = {};
+    touched.forEach(function (k) { saved[k] = localStorage.getItem(k); });
+    try {
+      function mk(id) {
+        return { id: id, name: NAME, gender: G, year: 1980, month: 1, day: 2, hour: 3, min: 4,
+                 calendarType: 'solar', createdAt: id, updatedAt: id };
+      }
+      function pdOf() { return { name: NAME, gender: G, y: 1980, m: 1, d: 2, h: 3, mi: 4 }; }
+      window.ARCHIVE.saveArchives([mk(902011)]);
+      window._paipanData = pdOf();
+      var k1 = R.recNotesKey('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 01: 主键挂档案编号', k1, K1));
+      tests.push(eq(sec + ' 02: 镜像键去编号取姓名指纹', R.recNoteMirrorKey(k1), FP));
+      R.recNoteSet(k1, '内容A');
+      tests.push(eq(sec + ' 03: 写入主键', localStorage.getItem(K1), '内容A'));
+      tests.push(eq(sec + ' 04: 同步写入镜像', localStorage.getItem(FP), '内容A'));
+      // 模拟档案重建：同名同盘、编号换了，旧编号键还留在库里成孤儿
+      window.ARCHIVE.saveArchivesRaw([mk(902012)]);
+      tests.push(eq(sec + ' 05: 重建后档案表只剩新编号', window.ARCHIVE.getArchives().length, 1));
+      window._paipanData = pdOf();
+      var k2 = R.recNotesKey('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 06: 换编号后主键跟着换', k2, K2));
+      var cand = R.recNoteCandidates('', '日柱分析', window._paipanData);
+      tests.push(eq(sec + ' 07: 换编号后记录仍读得到（指纹兜底）', cand.text, '内容A'));
+      localStorage.removeItem(FP);
+      localStorage.setItem(K2, '内容B');
+      R.recNoteMirrorBackfill();
+      tests.push(eq(sec + ' 08: 启动 backfill 补齐缺失镜像', localStorage.getItem(FP), '内容B'));
+      R.recNoteSet(k2, '');
+      tests.push(eq(sec + ' 09: 删空内容时镜像一并清掉', localStorage.getItem(FP), null));
+      localStorage.setItem(FP, '旧值');
+      localStorage.setItem(K2, '新值');
+      R.recNoteMirrorBackfill();
+      tests.push(eq(sec + ' 10: backfill 不覆盖已有镜像', localStorage.getItem(FP), '旧值'));
+    } catch (e) {
+      tests.push(fail(sec + ' 异常', e && e.message ? e.message : String(e)));
+    } finally {
+      if (savedArch === null) localStorage.removeItem(ARCH_KEY); else localStorage.setItem(ARCH_KEY, savedArch);
+      window._paipanData = savedPd;
+      touched.forEach(function (k) { if (saved[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, saved[k]); });
     }
   })();
 
