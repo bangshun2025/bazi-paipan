@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.154.0 | 2026-12-09 -->
+<!-- 八字排盘 ·  从真版 v0.154.1 | 2026-12-09 -->
 <!-- v0.152.3: 热修 —— ZL08 断言 IIFE 漏 test=1 门控：cz=1 真实预览页每次加载在 ~1.7s 被 ZL08 尾部 bzCangLu(false) 解除 init 自动藏录（v0.152.2 自败修复）。现仅 ?test=1 运行；test=1 回归口径不变（2775-2776 全绿，ZL08 仍计）。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
@@ -9939,6 +9939,7 @@ function openArchivePanel() {
 function closeArchivePanel() {
   hideDefaultTagPicker();
   document.getElementById('archiveOverlay').classList.remove('show');
+  if (window.COMPARE && COMPARE.flush) COMPARE.flush();
 }
 
 // ============================================================
@@ -10295,7 +10296,7 @@ function cmpPick(id, checked) {
   if (tagsChanged && ((checked && _activeTag === TAG_UNTAGGED) || (!checked && _activeTag === CMP_PICK_TAG))) {
     renderArchiveModal();
   }
-  if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
+  if (window.COMPARE && COMPARE.markDirty) COMPARE.markDirty();
 }
 
 // v0.88.2 一键清空档案行勾选（= 清空盘面对比的选择；含「当前盘」条目一并清掉）
@@ -10348,7 +10349,7 @@ function selectAllVisible() {
   }
   renderTagBar();
   renderArchiveModal();
-  if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
+  if (window.COMPARE && COMPARE.markDirty) COMPARE.markDirty();
   return n;
 }
 
@@ -21819,9 +21820,18 @@ function _cmpCardHtml(meta, idx) {
     + '</div>';
 }
 
+// 对比卡重建成本高（每卡一次 paipan + renderChart），档案面板盖在上面时只记脏、关面板再渲染
+var _cmpDirty = false;
+
+function _cmpCoveredByArchive() {
+  var ov = document.getElementById('archiveOverlay');
+  return !!(ov && ov.classList.contains('show'));
+}
+
 function renderCmpTrack() {
   var track = document.getElementById('cmpTrack');
   if (!track) return;
+  _cmpDirty = false;
   var entries = _cmpEntries();
   var alive = [], metas = [];
   for (var i = 0; i < entries.length; i++) {
@@ -21857,6 +21867,17 @@ function renderCmpTrack() {
   _cmpApplyZoom();
   renderCmpBar();
   if (_hl) _cmpHlApply();
+}
+
+function cmpMarkDirty() {
+  if (_cmpCoveredByArchive()) { _cmpDirty = true; return; }
+  renderCmpTrack();
+}
+
+function cmpFlush() {
+  if (!_cmpDirty) return;
+  if (cmpIsOpen()) renderCmpTrack();
+  else _cmpDirty = false;
 }
 
 // v0.112.0 对比卡工作台：展开/收起卡内分析记录+录音（记录区模板本就在卡内，只差开关）；或整盘转到主标签
@@ -22110,6 +22131,7 @@ function _cmpApplyFocus() {
 function cmpOpen() {
   var ov = document.getElementById('cmpOverlay');
   if (!ov) return;
+  _cmpDirty = false;
   ov.classList.add('show');
   if (window.ARCHIVE && typeof ARCHIVE.closeArchivePanel === 'function') ARCHIVE.closeArchivePanel();
   cmpClosePicker();
@@ -22247,7 +22269,8 @@ function cmpClear() {
     if (entries[i].type === 'arch' && window.ARCHIVE && typeof ARCHIVE.syncCmpTag === 'function') ARCHIVE.syncCmpTag(entries[i].id, false);
   }
   _cmpSave([]);
-  renderCmpTrack();
+  if (_cmpCoveredByArchive()) _cmpDirty = true;
+  else renderCmpTrack();
   if (cmpIsOpen()) renderCmpPicker();
 }
 
@@ -22948,6 +22971,8 @@ function cmpSetState(entries) {
     close: cmpClose,
     isOpen: cmpIsOpen,
     refresh: renderCmpTrack,
+    markDirty: cmpMarkDirty,
+    flush: cmpFlush,
     togglePicker: cmpTogglePicker,
     closePicker: cmpClosePicker,
     pickToggle: cmpPickToggle,

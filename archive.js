@@ -1328,6 +1328,7 @@ function openArchivePanel() {
 function closeArchivePanel() {
   hideDefaultTagPicker();
   document.getElementById('archiveOverlay').classList.remove('show');
+  if (window.COMPARE && COMPARE.flush) COMPARE.flush();
 }
 
 // ============================================================
@@ -1684,7 +1685,7 @@ function cmpPick(id, checked) {
   if (tagsChanged && ((checked && _activeTag === TAG_UNTAGGED) || (!checked && _activeTag === CMP_PICK_TAG))) {
     renderArchiveModal();
   }
-  if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
+  if (window.COMPARE && COMPARE.markDirty) COMPARE.markDirty();
 }
 
 // v0.88.2 一键清空档案行勾选（= 清空盘面对比的选择；含「当前盘」条目一并清掉）
@@ -1737,7 +1738,7 @@ function selectAllVisible() {
   }
   renderTagBar();
   renderArchiveModal();
-  if (window.COMPARE && COMPARE.isOpen && COMPARE.isOpen()) COMPARE.refresh();
+  if (window.COMPARE && COMPARE.markDirty) COMPARE.markDirty();
   return n;
 }
 

@@ -6890,9 +6890,18 @@ function _cmpCardHtml(meta, idx) {
     + '</div>';
 }
 
+// 对比卡重建成本高（每卡一次 paipan + renderChart），档案面板盖在上面时只记脏、关面板再渲染
+var _cmpDirty = false;
+
+function _cmpCoveredByArchive() {
+  var ov = document.getElementById('archiveOverlay');
+  return !!(ov && ov.classList.contains('show'));
+}
+
 function renderCmpTrack() {
   var track = document.getElementById('cmpTrack');
   if (!track) return;
+  _cmpDirty = false;
   var entries = _cmpEntries();
   var alive = [], metas = [];
   for (var i = 0; i < entries.length; i++) {
@@ -6928,6 +6937,17 @@ function renderCmpTrack() {
   _cmpApplyZoom();
   renderCmpBar();
   if (_hl) _cmpHlApply();
+}
+
+function cmpMarkDirty() {
+  if (_cmpCoveredByArchive()) { _cmpDirty = true; return; }
+  renderCmpTrack();
+}
+
+function cmpFlush() {
+  if (!_cmpDirty) return;
+  if (cmpIsOpen()) renderCmpTrack();
+  else _cmpDirty = false;
 }
 
 // v0.112.0 对比卡工作台：展开/收起卡内分析记录+录音（记录区模板本就在卡内，只差开关）；或整盘转到主标签
@@ -7181,6 +7201,7 @@ function _cmpApplyFocus() {
 function cmpOpen() {
   var ov = document.getElementById('cmpOverlay');
   if (!ov) return;
+  _cmpDirty = false;
   ov.classList.add('show');
   if (window.ARCHIVE && typeof ARCHIVE.closeArchivePanel === 'function') ARCHIVE.closeArchivePanel();
   cmpClosePicker();
@@ -7318,7 +7339,8 @@ function cmpClear() {
     if (entries[i].type === 'arch' && window.ARCHIVE && typeof ARCHIVE.syncCmpTag === 'function') ARCHIVE.syncCmpTag(entries[i].id, false);
   }
   _cmpSave([]);
-  renderCmpTrack();
+  if (_cmpCoveredByArchive()) _cmpDirty = true;
+  else renderCmpTrack();
   if (cmpIsOpen()) renderCmpPicker();
 }
 
@@ -8019,6 +8041,8 @@ function cmpSetState(entries) {
     close: cmpClose,
     isOpen: cmpIsOpen,
     refresh: renderCmpTrack,
+    markDirty: cmpMarkDirty,
+    flush: cmpFlush,
     togglePicker: cmpTogglePicker,
     closePicker: cmpClosePicker,
     pickToggle: cmpPickToggle,
