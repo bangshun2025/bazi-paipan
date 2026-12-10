@@ -1569,11 +1569,14 @@ function captureScreenshot() {
     if (!bar) return;
     if (!tabs.length) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
     bar.style.display = 'flex';
-    var h = '', seen = {};
+    var h = '', counts = {};
+    for (var c = 0; c < tabs.length; c++) counts[tabs[c].title] = (counts[tabs[c].title] || 0) + 1;
     for (var i = 0; i < tabs.length; i++) {
       var t = tabs[i].title, disp = t;
-      seen[t] = (seen[t] || 0) + 1;
-      if (seen[t] > 1) disp = t + ' ·' + seen[t];
+      if (counts[t] > 1) {
+        var nf = tabs[i].form || {}, nm = String(nf.name || '').trim();
+        disp = t + ' · ' + (nm && nm !== t ? nm : '档案' + String(tabs[i].bh != null ? tabs[i].bh : i + 1).slice(-4));
+      }
       h += '<div class="bz-tab' + (i === active ? ' on' : '') + '" title="' + esc(t) + '" onclick="BZ_TABS.activate(' + i + ')">'
         + '<span class="bz-tab-t">' + esc(disp) + '</span>'
         + '<span class="bz-tab-x" onclick="event.stopPropagation();BZ_TABS.close(' + i + ')">×</span>'
@@ -1782,6 +1785,7 @@ function captureScreenshot() {
   }
 
   function persist() {
+    renderBar();
     try {
       var data = [];
       for (var i = 0; i < tabs.length; i++) if (!tabs[i].kind) data.push({ title: tabs[i].title, form: tabs[i].form || null, bh: tabs[i].bh != null ? tabs[i].bh : null });
@@ -10987,6 +10991,24 @@ function captureScreenshot() {
       document.getElementById('inNickname').value = '又改回';
       TB.openFromArchive(tbPick());
       tests.push(eq('标签:TB30 改后重开仍是新值', !!(tbPick() && tbPick().nickname === '又改回'), true));
+      // ===== v0.154.6 同名标签必须可区分（TB31） =====
+      (function () {
+        var tb31c0 = TB.info().count;
+        var f1 = { name: '同题甲', gender: '男', year: 2013, month: 3, day: 3, hour: 3, min: 3, calendarType: 'solar', useSolar: false, nickname: '', yiming: '同题名' };
+        var f2 = { name: '同题乙', gender: '男', year: 2013, month: 3, day: 3, hour: 3, min: 3, calendarType: 'solar', useSolar: false, nickname: '', yiming: '同题名' };
+        ARCHIVE.saveArchives([Object.assign({ id: 900311 }, f1), Object.assign({ id: 900312 }, f2)]);
+        var tb31p = function (id) {
+          return ARCHIVE.getArchives().filter(function (x) { return x.id === id; })[0];
+        };
+        TB.openFromArchive(tb31p(900311));
+        TB.openFromArchive(tb31p(900312));
+        var sp = document.querySelectorAll('#bzTabBar .bz-tab-t'), ts = [];
+        for (var si = 0; si < sp.length; si++) ts.push(sp[si].textContent);
+        var bare = ts.filter(function (x) { return x === '同题名'; }).length;
+        var marked = ts.filter(function (x) { return x.indexOf('同题名 · ') === 0; }).length;
+        tests.push(eq('标签:TB31 同名标题用姓名区分', bare === 0 && marked >= 2, true));
+        while (TB.info().count > tb31c0) TB.close(TB.info().count - 1);
+      })();
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
       var tdOrder0 = '';
