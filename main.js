@@ -705,8 +705,15 @@ function doAiParse() {
 
   document.getElementById('aiPreview').textContent = '✅ 识别：' + preview;
 
+  // v0.154.4 AI 录入是全新盘：先清空上一盘的全部身份字段，只落本次识别到的值。
+  // 旧写法只在识别到姓名/地址时才赋值，没识别到的会静默继承上一个盘的姓名、小名、艺名与选地。
+  document.getElementById('inName').value = '';
+  document.getElementById('inNickname').value = '';
+  document.getElementById('inYiming').value = '';
+  document.getElementById('inLeap').checked = false;
+  document.getElementById('useJulian').checked = false;
   // 填表
-  if (r.name) document.getElementById('inName').value = r.name;
+  document.getElementById('inName').value = r.name || '';
   document.getElementById('inGender').value = r.gender;
   // v0.23.3 农历模式兼容：先切日历（会重建月控件），再填月份
   var needLunar = (r.calendarType === 'lunar');
@@ -718,29 +725,25 @@ function doAiParse() {
     document.getElementById('inMonth').value = r.month;
   }
   document.getElementById('inDay').value = r.day;
-  if (r.hour !== null) document.getElementById('inHour').value = r.hour;
-  document.getElementById('inMin').value = r.min;
-  
-  // 地址
-  if (r.prov) {
-    document.getElementById('useSolar').checked = true;
-    toggleSolar();
-    document.getElementById('inProv').value = r.prov;
-    onProvChange();
-    // v0.130.5 同步建 option 已有保证（v0.34），不再走 setTimeout 链：
-    // 异步窗口内切标签会把半填表单 snapshot 进旧标签（串盘）
-    if (r.city) { document.getElementById('inCity').value = r.city; onCityChange(); }
-    if (r.dist) document.getElementById('inDist').value = r.dist;
-    hideAiInput();
-    // P0-01 修复：统一走守卫入口，禁止绕过未登录拦截
-    window.APP.doPaipan();
-  } else {
-    document.getElementById('useSolar').checked = false;
-    toggleSolar();
-    hideAiInput();
-    // P0-01 修复：统一走守卫入口，禁止绕过未登录拦截
-    window.APP.doPaipan();
-  }
+  document.getElementById('inHour').value = (r.hour === null ? 0 : r.hour);
+  document.getElementById('inMin').value = r.min || 0;
+
+  // 地址：无条件按识别结果重写，没识别到就回到「不选地」，不继承上一盘的真太阳时选地
+  var hasLoc = !!r.prov;
+  document.getElementById('useSolar').checked = hasLoc;
+  toggleSolar();
+  document.getElementById('inProv').value = r.prov || '';
+  onProvChange();
+  // v0.130.5 同步建 option 已有保证（v0.34），不再走 setTimeout 链：
+  // 异步窗口内切标签会把半填表单 snapshot 进旧标签（串盘）
+  if (hasLoc && r.city) document.getElementById('inCity').value = r.city;
+  if (hasLoc) onCityChange();
+  if (hasLoc && r.dist) document.getElementById('inDist').value = r.dist;
+  hideAiInput();
+  // P0-01 修复：统一走守卫入口，禁止绕过未登录拦截
+  // v0.154.4 先由标签系统定归属（同盘聚焦 / 异盘开新标签），再执行守卫排盘
+  if (window.BZ_TABS && typeof BZ_TABS.routePaipan === 'function') BZ_TABS.routePaipan(function () { window.APP.doPaipan(); });
+  else window.APP.doPaipan();
 }
 
 // 点击遮罩关闭
@@ -1547,6 +1550,14 @@ function captureScreenshot() {
     }
     return -1;
   }
+  // v0.154.4 判重以「盘」为单位：同名同性别同生辰同选地就是一张盘，只留一个标签。
+  // 旧口径先认编号，同一人被重复建档（两个编号、同一组参数）时会各开一个标签。
+  // 盘一致优先命中；盘不一致再按编号跟人走（档案改名/改生日后仍是同一个标签）。
+  function findTabFor(form, archId) {
+    var hit = findTabByFp(fpOf(form));
+    if (hit < 0 && archId != null) hit = findTabByBh(archId);
+    return hit;
+  }
   function hasChart() {
     var out = el('output');
     return !!(out && out.innerHTML.indexOf('person-info') >= 0);
@@ -1634,6 +1645,16 @@ function captureScreenshot() {
     persist();
   }
 
+  // 按「姓名+性别+公历生日」认领档案编号；同名同性别但生日不同的档案绝不互相认领
+  function claimedBhOf(form) {
+    if (!form || !window.ARCHIVE || typeof ARCHIVE.getArchives !== 'function') return null;
+    var list = ARCHIVE.getArchives() || [];
+    for (var i = 0; i < list.length; i++) {
+      if (ARCHIVE.sameArchivePerson ? ARCHIVE.sameArchivePerson(list[i], form) : false) return list[i].id;
+    }
+    return null;
+  }
+
   // v0.130.5 修复标签串盘：原地排盘（主按钮/AI识别/控件重排）不经过标签系统，
   // output 与 active 标签脱钩后，每次 activate 的 snapshot 会把别人的盘复制进切走的标签
   function snapshotActive() {
@@ -1694,13 +1715,13 @@ function captureScreenshot() {
   // 主表单「排 盘」按钮：同参数已有标签则聚焦/原地排；参数不同才开新标签（v0.131.0 同盘判重）
   // 用 RENDER.doPaipan 而非 APP：运行期两者同为 auth 守卫版（auth 段包 RENDER.doPaipan），
   // 但 window.APP 挂载在 main 尾部，回归测试同步段执行期不可用
-  function paipanClick() {
+  // 排盘总入口：先定标签归属（同盘聚焦旧标签 / 异盘开新标签），再执行调用方给的排盘动作。
+  // v0.154.4 AI 录入也走这里——旧实现在当前标签原地排，人 A 的标签被改成 B、再开一次就成两份。
+  function routePaipan(run) {
     if (active < 0) newTab('新标签');
     var form = ARCHIVE.getFormData();
-    var arch = ARCHIVE.findArchiveByNameGender ? ARCHIVE.findArchiveByNameGender(form.name, form.gender) : null;
-    var hasId = arch && arch.id != null;
-    var hit = hasId ? findTabByBh(arch.id) : findTabByFp(fpOf(form));
-    if (hit < 0 && hasId) hit = findUnclaimedByFp(fpOf(form));
+    var archId = claimedBhOf(form);
+    var hit = findTabFor(form, archId);
     if (hit >= 0) {
       if (hit !== active) {
         snapshotHtml();
@@ -1708,14 +1729,14 @@ function captureScreenshot() {
         // activate 的 showTab 会用标签旧 form 覆盖表单：参数漂移时须还原用户参数再排
         if (fpOf(form) !== fpOf(tabs[hit].form)) {
           ARCHIVE.setFormData(form);
-          RENDER.doPaipan();
+          run();
         }
-        if (hasId) tabs[hit].bh = arch.id;
+        if (archId != null) tabs[hit].bh = archId;
         snapshot(); persist();
         return;
       }
-      if (hasChart()) { RENDER.doPaipan(); snapshot(); }
-      if (hasId) tabs[hit].bh = arch.id;
+      if (hasChart()) { run(); snapshot(); }
+      if (archId != null) tabs[hit].bh = archId;
       persist();
       return;
     }
@@ -1723,16 +1744,19 @@ function captureScreenshot() {
       snapshotHtml();
       newTab(titleOf(form));
     }
-    if (hasId) tabs[active].bh = arch.id;
-    RENDER.doPaipan();
+    if (archId != null) tabs[active].bh = archId;
+    run();
     snapshot();
     persist();
   }
 
-  // 档案行「排盘」：同一盘已有标签则聚焦，不再重复开（v0.131.0）
+  function paipanClick() {
+    routePaipan(function () { RENDER.doPaipan(); });
+  }
+
+  // 档案行「排盘」：同一张盘已有标签则聚焦，不再重复开（v0.154.4 盘优先，重复建档也只留一个）
   function openFromArchive(a) {
-    var hit = (a && a.id != null) ? findTabByBh(a.id) : findTabByFp(fpOf(a));
-    if (hit < 0 && a && a.id != null) hit = findUnclaimedByFp(fpOf(a));
+    var hit = findTabFor(a, (a && a.id != null) ? a.id : null);
     if (hit >= 0) {
       if (hit !== active) activate(hit);
       // 编号命中但档案内容变了（改生日/改选地）：标签跟人走，原地刷成档案最新内容
@@ -1741,7 +1765,7 @@ function captureScreenshot() {
         RENDER.doPaipan();
         tabs[hit].bh = (a && a.id != null) ? a.id : tabs[hit].bh;
         snapshot(); persist();
-      } else if (a && a.id != null) {
+      } else if (a && a.id != null && tabs[hit].bh == null) {
         tabs[hit].bh = a.id;
       }
       return;
@@ -1943,7 +1967,7 @@ function captureScreenshot() {
     for (var i = 0; i < tabs.length; i++) { titles.push(tabs[i].title); ids.push(tabs[i].id); }
     return { count: tabs.length, active: active, titles: titles, ids: ids };
   }
-  window.BZ_TABS = { paipanClick: paipanClick, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive };
+  window.BZ_TABS = { paipanClick: paipanClick, routePaipan: routePaipan, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive };
 })();
 
 // ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；v0.119.1 工具栏不动，缩放以 transform:scale 涂顶栏以下子元素，width/负margin 补偿占位；一屏 fit 只算顶栏以下内容）=====
@@ -4217,13 +4241,13 @@ function captureScreenshot() {
     var c4 = BZ_TABS.info().count;
     BZ_TABS.openFromArchive(archD1);
     BZ_TABS.openFromArchive(archD2);
-    tests.push(eq('TF09 同参数不同编号各自开标签', BZ_TABS.info().count, c4 + 2));
+    tests.push(eq('TF09 同参数不同编号视为同一盘只开一个', BZ_TABS.info().count, c4 + 1));
     archD1.year = 1976;
     BZ_TABS.openFromArchive(archD1);
-    tests.push(eq('TF10 档案改生日后编号命中不新增标签', BZ_TABS.info().count, c4 + 2));
+    tests.push(eq('TF10 档案改生日后编号命中不新增标签', BZ_TABS.info().count, c4 + 1));
     tests.push(eq('TF11 编号命中后原地刷成档案最新生日', document.getElementById('inYear').value, '1976'));
     BZ_TABS.openFromArchive({ id: null, name: '测试丁判重', gender: '男', year: 1976, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false });
-    tests.push(eq('TF12 无编号自由盘退回参数匹配聚焦不新增', BZ_TABS.info().count, c4 + 2));
+    tests.push(eq('TF12 无编号自由盘退回参数匹配聚焦不新增', BZ_TABS.info().count, c4 + 1));
     while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
     if (preTab === null) localStorage.removeItem(TAB_KEY); else localStorage.setItem(TAB_KEY, preTab);
     document.getElementById('output').innerHTML = preHtml;
@@ -4231,6 +4255,7 @@ function captureScreenshot() {
       tests.push(eq('TF00 测试异常', false, String(eTf)));
     }
   })();
+
 
   // ===== 藏录·顺畅唤出(v0.152.2) =====
   tests.push({ section:'藏录·顺畅唤出(v0.130.6)' });

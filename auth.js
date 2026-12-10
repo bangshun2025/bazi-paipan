@@ -414,5 +414,50 @@
       aiInput.value = origVal;
       t('v0.24 T05:doAiParse走守卫入口', called > 0, '守卫入口被调=' + called);
     })();
+
+    // ===== AI 录入全新盘（v0.154.4）：不得继承上一盘的身份字段 =====
+    (function() {
+      if (!window.APP || typeof window.APP.doAiParse !== 'function') {
+        t('AI00 前置：APP.doAiParse 可用', false, 'APP未挂载');
+        return;
+      }
+      var preTab = localStorage.getItem('bz_tabs_v1');
+      var preForm = ARCHIVE.getFormData();
+      var preHtml = document.getElementById('output').innerHTML;
+      try {
+        while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1);
+        ARCHIVE.setFormData({ name: '测试旧盘', nickname: '小旧', yiming: '艺旧', gender: '男', year: 1980, month: 1, day: 1, hour: 8, min: 0, calendarType: 'solar', useSolar: true, prov: '广西壮族自治区', city: '南宁市', dist: '' });
+        BZ_TABS.paipanClick();
+        var c0 = BZ_TABS.info().count;
+        document.getElementById('aiInput').value = '1992年6月15日 14:30 女';
+        window.APP.doAiParse();
+        var f1 = ARCHIVE.getFormData();
+        t('AI01 AI录入不继承姓名', f1.name === '未命名', 'name=' + f1.name);
+        t('AI02 AI录入不继承小名艺名', (f1.nickname || '') === '' && (f1.yiming || '') === '', 'nick=' + f1.nickname + ' yi=' + f1.yiming);
+        t('AI03 AI录入不继承真太阳时选地', f1.useSolar === false && !f1.prov && !f1.city, 'useSolar=' + f1.useSolar + ' prov=' + f1.prov);
+        t('AI04 AI录入新人开新标签', BZ_TABS.info().count === c0 + 1, 'count=' + BZ_TABS.info().count + ' 期望=' + (c0 + 1));
+        BZ_TABS.activate(0);
+        t('AI05 旧标签原盘未被覆盖', document.getElementById('inName').value === '测试旧盘', 'inName=' + document.getElementById('inName').value);
+        BZ_TABS.activate(BZ_TABS.info().count - 1);
+        document.getElementById('aiInput').value = '1992年6月15日 14:30 女';
+        window.APP.doAiParse();
+        t('AI06 同一盘再录不新增标签', BZ_TABS.info().count === c0 + 1, 'count=' + BZ_TABS.info().count);
+        ARCHIVE.setFormData({ name: '测试时辰', gender: '男', year: 2000, month: 2, day: 2, hour: 8, min: 0, calendarType: 'solar', useSolar: false });
+        BZ_TABS.paipanClick();
+        document.getElementById('aiInput').value = '1995年3月3日 女';
+        window.APP.doAiParse();
+        t('AI07 未给时辰归0不继承旧8点', ARCHIVE.getFormData().hour === 0, 'hour=' + ARCHIVE.getFormData().hour);
+      } catch (eAi) {
+        t('AI00 AI录入段异常', false, String(eAi));
+      } finally {
+        try { while (BZ_TABS.info().count > 0) BZ_TABS.close(BZ_TABS.info().count - 1); } catch (eC) {}
+        try {
+          ARCHIVE.setFormData(preForm);
+          window.RENDER.doPaipan();
+          if (preTab === null) localStorage.removeItem('bz_tabs_v1'); else localStorage.setItem('bz_tabs_v1', preTab);
+          document.getElementById('output').innerHTML = preHtml;
+        } catch (eR) {}
+      }
+    })();
   })();
 })();

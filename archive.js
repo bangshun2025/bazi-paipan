@@ -2884,6 +2884,7 @@ function openChartMd() {
     migrateRecAudioKeys: migrateRecAudioKeys,
     migrateFreeNotesToArchive: migrateFreeNotesToArchive,
     findArchiveByNameGender: findArchiveByNameGender,
+    sameArchivePerson: sameArchivePerson,
     mountSegOf: mountSegOf,
     archiveSolarYmd: archiveSolarYmd,
     parseRecNotesKey: parseRecNotesKey,
