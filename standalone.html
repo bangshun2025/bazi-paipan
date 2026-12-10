@@ -36681,6 +36681,20 @@ function captureScreenshot() {
           return hit.name === '测试改后' ? true : ('姓名未更新:' + hit.name);
         })(), true));
 
+        tests.push(eq('标签:TB37 重复打开同一档案跳到已有标签', (function () {
+          var mk2 = function (id, name) { return { id: id, name: name, gender: '女', year: 1998, month: 3, day: 3, hour: 3, min: 3, calendarType: 'solar', useSolar: false, nickname: '', yiming: '' }; };
+          ARCHIVE.saveArchives([mk2(900351, '测试跳转甲'), mk2(900352, '测试跳转乙')]);
+          var pk2 = function (id) { return ARCHIVE.getArchives().filter(function (x) { return String(x.id) === String(id); })[0]; };
+          TB.openFromArchive(pk2(900351));
+          var idxA = TB.info().active, c1 = TB.info().count;
+          TB.openFromArchive(pk2(900352));
+          TB.openFromArchive(pk2(900351));
+          var inf2 = TB.info();
+          if (inf2.count !== c1 + 1) return '标签数:' + inf2.count + '/' + (c1 + 1);
+          if (inf2.active !== idxA) return '未跳回原标签:' + inf2.active + '/' + idxA;
+          return true;
+        })(), true));
+
         while (TB.info().count > tb32c0) TB.close(TB.info().count - 1);
         ARCHIVE.saveArchivesRaw(ARCHIVE.getArchives().filter(function (x) { return String(x.id).indexOf('9003') !== 0; }));
       })();
