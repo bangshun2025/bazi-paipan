@@ -396,6 +396,10 @@ function refreshArchiveModalIfOpen() {
   }
 }
 
+// v0.154.5 显示名基线：表单值偏离基线 = 用户手改过（含清空），此时以表单为准；
+// 未偏离则按「防被动空表单抹档」还原档案旧值（v0.133.0 的原始诉求）
+var _idBase = { nickname: null, yiming: null };
+
 function getFormData() {
   // window.APP 挂载在 main.js 尾部，排盘回归测试同步段执行期尚未挂载，须安全回退
   var _app = window.APP || {};
@@ -464,6 +468,8 @@ function setFormData(d) {
     var dSel = document.getElementById('inDist');
     if (d.dist && hasOption(dSel, d.dist)) dSel.value = d.dist;
   }
+  _idBase.nickname = d.nickname || '';
+  _idBase.yiming = d.yiming || '';
 }
 
 // ============================================================
@@ -525,6 +531,19 @@ function hasOption(sel, val) {
   return false;
 }
 
+// v0.154.5 落档可见反馈：排盘自动写档案后给一条短提示，避免「改了小名不知道存没存」
+function bzSavedToast(msg) {
+  var old = document.getElementById('bzSavedToast');
+  if (old) old.remove();
+  var t = document.createElement('div');
+  t.id = 'bzSavedToast';
+  t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99995;background:#1f7a3f;color:#fff;'
+    + 'padding:9px 14px;border-radius:9px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.22);max-width:320px;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function() { if (t.parentNode) t.remove(); }, 2800);
+}
+
 function autoSaveArchive() {
   var d = getFormData();
   if (!d.name) return;
@@ -537,22 +556,32 @@ function autoSaveArchive() {
   d.extras = baziData.extras;
   d.gongWeiType = baziData.gongWeiType;
   var existIdx = archives.findIndex(function(a) { return sameArchivePerson(a, d); });
+  var savedToast = '';
   if (existIdx >= 0) {
-    // v0.133.0 身份字段防清空：排盘表单没填艺名/昵称时，不得抹掉档案里已存的值
-    //（邦顺 2026-12-04 实锤：档案弹窗改好的艺名被空表单的自动同步覆盖回空）
+    // v0.133.0 身份字段防清空，v0.154.5 收窄：只有表单值仍等于回填基线（用户没动过该字段）
+    // 才还原档案旧值；用户手改/手清空则以表单为准，否则清空小名永远不生效
     var prev = archives[existIdx];
     var merged = Object.assign({}, prev, d, {updatedAt: ts});
     ['yiming', 'nickname'].forEach(function(k) {
+      var edited = _idBase[k] !== null && String(d[k] || '') !== String(_idBase[k]);
+      if (edited) return;
       if (!String(d[k] || '').trim() && String(prev[k] || '').trim()) merged[k] = prev[k];
     });
+    if (String(merged.nickname || '') !== String(prev.nickname || '')
+      || String(merged.yiming || '') !== String(prev.yiming || '')) {
+      savedToast = '档案已更新：' + getDisplayName(merged);
+    }
     archives[existIdx] = merged;
     recordUsage(archives[existIdx].id);
   } else {
     var nid = Date.now();
-    archives.push(Object.assign({}, d, {id: nid, createdAt: ts, updatedAt: ts, isPreset: false}));
+    var created = Object.assign({}, d, {id: nid, createdAt: ts, updatedAt: ts, isPreset: false});
+    archives.push(created);
     recordUsage(nid);
+    savedToast = '新建档案：' + getDisplayName(created);
   }
   saveArchives(archives);
+  if (savedToast) bzSavedToast(savedToast);
   refreshArchiveModalIfOpen();
 }
 

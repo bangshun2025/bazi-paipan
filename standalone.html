@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.154.4 | 2026-12-09 -->
+<!-- 八字排盘 ·  从真版 v0.154.5 | 2026-12-10 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -1405,7 +1405,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         <select id="inDist" style="width:96px;"><option value="">区县</option></select>
         <span id="liveSolar" style="font-size:11px;color:var(--c-gray);margin:0 6px;white-space:nowrap;font-family:var(--font-display);"></span>
       </span>
-      <button class="btn btn-paipan" onclick="APP.doPaipan()">排 盘</button>
+      <button class="btn btn-paipan" onclick="window.BZ_TABS ? BZ_TABS.paipanClick() : APP.doPaipan()">排 盘</button>
       <button class="btn" onclick="ARCHIVE.openArchivePanel()">档案</button>
       <span class="row-spacer"></span>
       <button class="btn btn-privacy" id="btnHideInput" title="藏起录入栏，鼠标移到右上角或点「⌄ 录入」把手显示">藏录</button>
@@ -9006,6 +9006,10 @@ function refreshArchiveModalIfOpen() {
   }
 }
 
+// v0.154.5 显示名基线：表单值偏离基线 = 用户手改过（含清空），此时以表单为准；
+// 未偏离则按「防被动空表单抹档」还原档案旧值（v0.133.0 的原始诉求）
+var _idBase = { nickname: null, yiming: null };
+
 function getFormData() {
   // window.APP 挂载在 main.js 尾部，排盘回归测试同步段执行期尚未挂载，须安全回退
   var _app = window.APP || {};
@@ -9074,6 +9078,8 @@ function setFormData(d) {
     var dSel = document.getElementById('inDist');
     if (d.dist && hasOption(dSel, d.dist)) dSel.value = d.dist;
   }
+  _idBase.nickname = d.nickname || '';
+  _idBase.yiming = d.yiming || '';
 }
 
 // ============================================================
@@ -9135,6 +9141,19 @@ function hasOption(sel, val) {
   return false;
 }
 
+// v0.154.5 落档可见反馈：排盘自动写档案后给一条短提示，避免「改了小名不知道存没存」
+function bzSavedToast(msg) {
+  var old = document.getElementById('bzSavedToast');
+  if (old) old.remove();
+  var t = document.createElement('div');
+  t.id = 'bzSavedToast';
+  t.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:99995;background:#1f7a3f;color:#fff;'
+    + 'padding:9px 14px;border-radius:9px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.22);max-width:320px;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function() { if (t.parentNode) t.remove(); }, 2800);
+}
+
 function autoSaveArchive() {
   var d = getFormData();
   if (!d.name) return;
@@ -9147,22 +9166,32 @@ function autoSaveArchive() {
   d.extras = baziData.extras;
   d.gongWeiType = baziData.gongWeiType;
   var existIdx = archives.findIndex(function(a) { return sameArchivePerson(a, d); });
+  var savedToast = '';
   if (existIdx >= 0) {
-    // v0.133.0 身份字段防清空：排盘表单没填艺名/昵称时，不得抹掉档案里已存的值
-    //（邦顺 2026-12-04 实锤：档案弹窗改好的艺名被空表单的自动同步覆盖回空）
+    // v0.133.0 身份字段防清空，v0.154.5 收窄：只有表单值仍等于回填基线（用户没动过该字段）
+    // 才还原档案旧值；用户手改/手清空则以表单为准，否则清空小名永远不生效
     var prev = archives[existIdx];
     var merged = Object.assign({}, prev, d, {updatedAt: ts});
     ['yiming', 'nickname'].forEach(function(k) {
+      var edited = _idBase[k] !== null && String(d[k] || '') !== String(_idBase[k]);
+      if (edited) return;
       if (!String(d[k] || '').trim() && String(prev[k] || '').trim()) merged[k] = prev[k];
     });
+    if (String(merged.nickname || '') !== String(prev.nickname || '')
+      || String(merged.yiming || '') !== String(prev.yiming || '')) {
+      savedToast = '档案已更新：' + getDisplayName(merged);
+    }
     archives[existIdx] = merged;
     recordUsage(archives[existIdx].id);
   } else {
     var nid = Date.now();
-    archives.push(Object.assign({}, d, {id: nid, createdAt: ts, updatedAt: ts, isPreset: false}));
+    var created = Object.assign({}, d, {id: nid, createdAt: ts, updatedAt: ts, isPreset: false});
+    archives.push(created);
     recordUsage(nid);
+    savedToast = '新建档案：' + getDisplayName(created);
   }
   saveArchives(archives);
+  if (savedToast) bzSavedToast(savedToast);
   refreshArchiveModalIfOpen();
 }
 
@@ -27200,18 +27229,12 @@ function captureScreenshot() {
       if (hit !== active) {
         snapshotHtml();
         activate(hit);
-        // activate 的 showTab 会用标签旧 form 覆盖表单：参数漂移时须还原用户参数再排
-        if (fpOf(form) !== fpOf(tabs[hit].form)) {
-          ARCHIVE.setFormData(form);
-          run();
-        }
-        if (archId != null) tabs[hit].bh = archId;
-        snapshot(); persist();
-        return;
+        // 仅跨标签激活会覆盖表单，需把用户当前参数写回；同标签表单本就是用户输入，不回填（否则清空显示名的基线被重置）
+        ARCHIVE.setFormData(form);
       }
-      if (hasChart()) { run(); snapshot(); }
       if (archId != null) tabs[hit].bh = archId;
-      persist();
+      run();
+      snapshot(); persist();
       return;
     }
     if (hasChart()) {
@@ -27232,16 +27255,24 @@ function captureScreenshot() {
   function openFromArchive(a) {
     var hit = findTabFor(a, (a && a.id != null) ? a.id : null);
     if (hit >= 0) {
-      if (hit !== active) activate(hit);
-      // 编号命中但档案内容变了（改生日/改选地）：标签跟人走，原地刷成档案最新内容
-      if (fpOf(a) !== fpOf(tabs[hit].form)) {
+      // v0.154.5 档案行「排盘」也必须重排落档：此前 fp 相同直接 return，
+      // 用户在表单里改的小名/艺名被静默丢弃，档案 updatedAt 不动
+      var mine = ARCHIVE.getFormData();
+      // 只有「同人且显示名与档案不同」才算用户编辑过（保留他的输入，含清空）；否则以档案为准回填
+      var keepMine = !!(a && ARCHIVE.sameArchivePerson(a, mine)
+        && (String(mine.nickname || '') !== String(a.nickname || '')
+          || String(mine.yiming || '') !== String(a.yiming || '')));
+      if (hit !== active) {
+        snapshotHtml();
+        activate(hit);
+        ARCHIVE.setFormData(keepMine ? mine : a);
+      } else if (!keepMine) {
         ARCHIVE.setFormData(a);
-        RENDER.doPaipan();
-        tabs[hit].bh = (a && a.id != null) ? a.id : tabs[hit].bh;
-        snapshot(); persist();
-      } else if (a && a.id != null && tabs[hit].bh == null) {
-        tabs[hit].bh = a.id;
       }
+      // 编号绑定只在首次生效：重复档案（同人不同 id）不得抢走标签归属，否则原编号再打开就判成新盘
+      if (a && a.id != null && tabs[hit].bh == null) tabs[hit].bh = a.id;
+      RENDER.doPaipan();
+      snapshot(); persist();
       return;
     }
     snapshotHtml();
@@ -36439,6 +36470,26 @@ function captureScreenshot() {
       tInfo = TB.info();
       tests.push(eq('标签:TB26 换人排盘开新标签且多选清空', tInfo.count === cntTB + 1 && tInfo.active === cntTB && RENDER.multiDLState().on === false && RENDER.multiDLState().lns.length === 0, true));
       RENDER.setMultiDLState(savedMdlTB);
+      // ===== v0.154.5 显示名落档：改小名/清空小名必须进档案（TB27-TB30） =====
+      var tbMainBtn = document.querySelector('.btn-paipan');
+      tests.push(eq('标签:TB27 主按钮真实绑定 paipanClick', !!(tbMainBtn && /paipanClick/.test(tbMainBtn.getAttribute('onclick') || '')), true));
+      var tbNameForm = { name: '改小名甲', gender: '女', year: 2012, month: 5, day: 31, hour: 1, min: 57, calendarType: 'solar', useSolar: false, nickname: '旧小名', yiming: '' };
+      var tbPick = function () {
+        return ARCHIVE.getArchives().filter(function (x) { return x.name === '改小名甲'; })[0];
+      };
+      ARCHIVE.saveArchives([Object.assign({ id: 900301 }, tbNameForm)]);
+      ARCHIVE.setFormData(tbNameForm);
+      TB.paipanClick();
+      document.getElementById('inNickname').value = '新小名';
+      TB.openFromArchive(tbPick());
+      tests.push(eq('标签:TB28 档案行排盘保留新小名并落档', !!(tbPick() && tbPick().nickname === '新小名'), true));
+      document.getElementById('inNickname').value = '';
+      TB.paipanClick();
+      tests.push(eq('标签:TB29 主动清空小名可落档', !!(tbPick() && tbPick().nickname === ''), true));
+      ARCHIVE.setFormData(tbNameForm);
+      document.getElementById('inNickname').value = '又改回';
+      TB.openFromArchive(tbPick());
+      tests.push(eq('标签:TB30 改后重开仍是新值', !!(tbPick() && tbPick().nickname === '又改回'), true));
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
       var tdOrder0 = '';

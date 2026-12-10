@@ -1726,18 +1726,12 @@ function captureScreenshot() {
       if (hit !== active) {
         snapshotHtml();
         activate(hit);
-        // activate 的 showTab 会用标签旧 form 覆盖表单：参数漂移时须还原用户参数再排
-        if (fpOf(form) !== fpOf(tabs[hit].form)) {
-          ARCHIVE.setFormData(form);
-          run();
-        }
-        if (archId != null) tabs[hit].bh = archId;
-        snapshot(); persist();
-        return;
+        // 仅跨标签激活会覆盖表单，需把用户当前参数写回；同标签表单本就是用户输入，不回填（否则清空显示名的基线被重置）
+        ARCHIVE.setFormData(form);
       }
-      if (hasChart()) { run(); snapshot(); }
       if (archId != null) tabs[hit].bh = archId;
-      persist();
+      run();
+      snapshot(); persist();
       return;
     }
     if (hasChart()) {
@@ -1758,16 +1752,24 @@ function captureScreenshot() {
   function openFromArchive(a) {
     var hit = findTabFor(a, (a && a.id != null) ? a.id : null);
     if (hit >= 0) {
-      if (hit !== active) activate(hit);
-      // 编号命中但档案内容变了（改生日/改选地）：标签跟人走，原地刷成档案最新内容
-      if (fpOf(a) !== fpOf(tabs[hit].form)) {
+      // v0.154.5 档案行「排盘」也必须重排落档：此前 fp 相同直接 return，
+      // 用户在表单里改的小名/艺名被静默丢弃，档案 updatedAt 不动
+      var mine = ARCHIVE.getFormData();
+      // 只有「同人且显示名与档案不同」才算用户编辑过（保留他的输入，含清空）；否则以档案为准回填
+      var keepMine = !!(a && ARCHIVE.sameArchivePerson(a, mine)
+        && (String(mine.nickname || '') !== String(a.nickname || '')
+          || String(mine.yiming || '') !== String(a.yiming || '')));
+      if (hit !== active) {
+        snapshotHtml();
+        activate(hit);
+        ARCHIVE.setFormData(keepMine ? mine : a);
+      } else if (!keepMine) {
         ARCHIVE.setFormData(a);
-        RENDER.doPaipan();
-        tabs[hit].bh = (a && a.id != null) ? a.id : tabs[hit].bh;
-        snapshot(); persist();
-      } else if (a && a.id != null && tabs[hit].bh == null) {
-        tabs[hit].bh = a.id;
       }
+      // 编号绑定只在首次生效：重复档案（同人不同 id）不得抢走标签归属，否则原编号再打开就判成新盘
+      if (a && a.id != null && tabs[hit].bh == null) tabs[hit].bh = a.id;
+      RENDER.doPaipan();
+      snapshot(); persist();
       return;
     }
     snapshotHtml();
@@ -10965,6 +10967,26 @@ function captureScreenshot() {
       tInfo = TB.info();
       tests.push(eq('标签:TB26 换人排盘开新标签且多选清空', tInfo.count === cntTB + 1 && tInfo.active === cntTB && RENDER.multiDLState().on === false && RENDER.multiDLState().lns.length === 0, true));
       RENDER.setMultiDLState(savedMdlTB);
+      // ===== v0.154.5 显示名落档：改小名/清空小名必须进档案（TB27-TB30） =====
+      var tbMainBtn = document.querySelector('.btn-paipan');
+      tests.push(eq('标签:TB27 主按钮真实绑定 paipanClick', !!(tbMainBtn && /paipanClick/.test(tbMainBtn.getAttribute('onclick') || '')), true));
+      var tbNameForm = { name: '改小名甲', gender: '女', year: 2012, month: 5, day: 31, hour: 1, min: 57, calendarType: 'solar', useSolar: false, nickname: '旧小名', yiming: '' };
+      var tbPick = function () {
+        return ARCHIVE.getArchives().filter(function (x) { return x.name === '改小名甲'; })[0];
+      };
+      ARCHIVE.saveArchives([Object.assign({ id: 900301 }, tbNameForm)]);
+      ARCHIVE.setFormData(tbNameForm);
+      TB.paipanClick();
+      document.getElementById('inNickname').value = '新小名';
+      TB.openFromArchive(tbPick());
+      tests.push(eq('标签:TB28 档案行排盘保留新小名并落档', !!(tbPick() && tbPick().nickname === '新小名'), true));
+      document.getElementById('inNickname').value = '';
+      TB.paipanClick();
+      tests.push(eq('标签:TB29 主动清空小名可落档', !!(tbPick() && tbPick().nickname === ''), true));
+      ARCHIVE.setFormData(tbNameForm);
+      document.getElementById('inNickname').value = '又改回';
+      TB.openFromArchive(tbPick());
+      tests.push(eq('标签:TB30 改后重开仍是新值', !!(tbPick() && tbPick().nickname === '又改回'), true));
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
       var tdOrder0 = '';
