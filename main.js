@@ -1551,12 +1551,88 @@ function captureScreenshot() {
     return -1;
   }
   // v0.154.4 判重以「盘」为单位：同名同性别同生辰同选地就是一张盘，只留一个标签。
-  // 旧口径先认编号，同一人被重复建档（两个编号、同一组参数）时会各开一个标签。
-  // 盘一致优先命中；盘不一致再按编号跟人走（档案改名/改生日后仍是同一个标签）。
+  // v0.154.7 改为编号优先：同一条档案永远只占一个标签（盘面参数被改过也不新开）；
+  // 没有编号的自由盘才按盘面认领「未认领」标签，绝不跨人抢已认领标签（双胞胎同盘不同人）。
   function findTabFor(form, archId) {
-    var hit = findTabByFp(fpOf(form));
-    if (hit < 0 && archId != null) hit = findTabByBh(archId);
+    var hit = findTabByBh(archId);
+    if (hit < 0) hit = findTabByFp(fpOf(form));
     return hit;
+  }
+  // 血缘仅在同一人（性别+生辰未变）时有效：改了生日就是另一个人，不得劫持原标签/原档案
+  function lineageFor(form) {
+    var id = (window.ARCHIVE && typeof ARCHIVE.getArchiveLineage === 'function') ? ARCHIVE.getArchiveLineage() : null;
+    if (id == null || !window.ARCHIVE || typeof ARCHIVE.getArchives !== 'function') return null;
+    var all = ARCHIVE.getArchives() || [];
+    for (var i = 0; i < all.length; i++) {
+      if (String(all[i].id) !== String(id)) continue;
+      return (typeof ARCHIVE.sameBirthMoment === 'function' && ARCHIVE.sameBirthMoment(all[i], form)) ? id : null;
+    }
+    return null;
+  }
+  // v0.154.7 同一人被重复建档（「不上学」/「不上学 2」这种加后缀的同名档）：
+  // 盘面相同 + 姓名同族 = 同一个人的档案，共用一格标签，不再并排堆叠。
+  // 姓名不同族（彭子旭/彭子阳这种同八字双胞胎）仍各占一格，绝不合并。
+  function nameCore(n) {
+    return String(n == null ? '' : n)
+      .replace(/[（(【\[].*?[）)】\]]/g, '')
+      .replace(/[\s·・\-—_]+/g, '')
+      .replace(/[0-9]+$/, '');
+  }
+  // 只认「去掉括号备注/空格/尾部编号后完全同名」：陆俊仁（苓）≡陆俊仁、不上学 2≡不上学；
+  // 彭子旭 vs 彭子阳 这种同八字双胞胎名字不同核，绝不合并。
+  function nameFamily(x, y) {
+    var a = nameCore(x), b = nameCore(y);
+    return !!a && a === b;
+  }
+  function dupFamily(a, b) {
+    if (!a || !b) return false;
+    if (!window.ARCHIVE || typeof ARCHIVE.sameBirthMoment !== 'function') return false;
+    return ARCHIVE.sameBirthMoment(a, b) && nameFamily(a.name, b.name);
+  }
+  function findDupFamilyTab(a) {
+    if (!a || a.id == null) return -1;
+    var all = (window.ARCHIVE && typeof ARCHIVE.getArchives === 'function') ? (ARCHIVE.getArchives() || []) : [];
+    for (var i = 0; i < tabs.length; i++) {
+      if (tabs[i].kind) continue;
+      var other = null;
+      if (tabs[i].bh != null) {
+        for (var k = 0; k < all.length; k++) {
+          if (String(all[k].id) === String(tabs[i].bh)) { other = all[k]; break; }
+        }
+      }
+      // 未入库/测试档案按标签自身表单比对（标签表单带姓名与生辰）
+      if (!other) other = tabs[i].form;
+      if (other && dupFamily(other, a)) return i;
+    }
+    return -1;
+  }
+  // 启动恢复后收敛：历史遗留的重复档标签合并到最早的一格，只留一个
+  function collapseDupTabs() {
+    if (tabs.length < 2 || !window.ARCHIVE || typeof ARCHIVE.getArchives !== 'function') return;
+    var all = ARCHIVE.getArchives() || [];
+    var byId = {};
+    for (var m = 0; m < all.length; m++) byId[String(all[m].id)] = all[m];
+    var keep = [], changed = false;
+    for (var i = 0; i < tabs.length; i++) {
+      var t = tabs[i], dup = false;
+      if (!t.kind && t.bh != null && byId[String(t.bh)]) {
+        for (var j = 0; j < keep.length; j++) {
+          var kt = tabs[keep[j]], other = (!kt.kind && kt.bh != null) ? byId[String(kt.bh)] : null;
+          if (other && dupFamily(other, byId[String(t.bh)])) { dup = true; break; }
+        }
+      }
+      if (dup) { changed = true; continue; }
+      keep.push(i);
+    }
+    if (!changed) return;
+    var act = active >= 0 ? tabs[active] : null;
+    var next = [];
+    for (var n = 0; n < keep.length; n++) next.push(tabs[keep[n]]);
+    tabs.length = 0;
+    for (var p = 0; p < next.length; p++) tabs.push(next[p]);
+    active = act ? tabs.indexOf(act) : -1;
+    if (active < 0) active = tabs.length - 1;
+    persist();
   }
   function hasChart() {
     var out = el('output');
@@ -1599,6 +1675,10 @@ function captureScreenshot() {
   function showTab(i) {
     var t = tabs[i];
     if (!t) return;
+    // v0.154.7 血缘跟着标签走：切到哪一格，排盘落档就写那一格挂的档案
+    if (window.ARCHIVE && typeof ARCHIVE.setArchiveLineage === 'function') {
+      ARCHIVE.setArchiveLineage(t.kind ? null : (t.bh != null ? t.bh : null));
+    }
     if (t.kind === 'compare') {
       if (window.COMPARE && typeof COMPARE.open === 'function' && !COMPARE.isOpen()) COMPARE.open();
       return;
@@ -1606,7 +1686,7 @@ function captureScreenshot() {
     if (t.form) {
       // v0.131.0 显示设定（简分/宫位/十神/十干组等）是全局的：恢复一律重排，
       // 快照里烘死的旧行内样式/旧行结构不再回放；多选大运流年现场仍按标签回填
-      ARCHIVE.setFormData(t.form);
+      ARCHIVE.setFormData(t.form, true);
       el('output').innerHTML = '';
       RENDER.doPaipan();
       // v0.131.1 多选回填必须在 doPaipan 之后：真太阳时修正盘的 data 指纹（修正后时间）
@@ -1723,14 +1803,16 @@ function captureScreenshot() {
   function routePaipan(run) {
     if (active < 0) newTab('新标签');
     var form = ARCHIVE.getFormData();
-    var archId = claimedBhOf(form);
+    // v0.154.7 血缘优先：从档案回填后改了姓名再排盘，仍属于原档案，就地更新不新开标签
+    var lineage = lineageFor(form);
+    var archId = (lineage != null) ? lineage : claimedBhOf(form);
     var hit = findTabFor(form, archId);
     if (hit >= 0) {
       if (hit !== active) {
         snapshotHtml();
         activate(hit);
         // 仅跨标签激活会覆盖表单，需把用户当前参数写回；同标签表单本就是用户输入，不回填（否则清空显示名的基线被重置）
-        ARCHIVE.setFormData(form);
+        ARCHIVE.setFormData(form, true);
       }
       if (archId != null) tabs[hit].bh = archId;
       run();
@@ -1751,15 +1833,17 @@ function captureScreenshot() {
     routePaipan(function () { RENDER.doPaipan(); });
   }
 
-  // 档案行「排盘」：同一张盘已有标签则聚焦，不再重复开（v0.154.4 盘优先，重复建档也只留一个）
+  // 档案行「排盘」：同一条档案只占一格标签（v0.154.7 编号优先；重复建档的同族档共用一格）
   function openFromArchive(a) {
     var hit = findTabFor(a, (a && a.id != null) ? a.id : null);
+    var takeover = false;
+    if (hit < 0) { hit = findDupFamilyTab(a); takeover = hit >= 0; }
     if (hit >= 0) {
       // v0.154.5 档案行「排盘」也必须重排落档：此前 fp 相同直接 return，
       // 用户在表单里改的小名/艺名被静默丢弃，档案 updatedAt 不动
       var mine = ARCHIVE.getFormData();
       // 只有「同人且显示名与档案不同」才算用户编辑过（保留他的输入，含清空）；否则以档案为准回填
-      var keepMine = !!(a && ARCHIVE.sameArchivePerson(a, mine)
+      var keepMine = !takeover && !!(a && ARCHIVE.sameArchivePerson(a, mine)
         && (String(mine.nickname || '') !== String(a.nickname || '')
           || String(mine.yiming || '') !== String(a.yiming || '')));
       if (hit !== active) {
@@ -1769,8 +1853,11 @@ function captureScreenshot() {
       } else if (!keepMine) {
         ARCHIVE.setFormData(a);
       }
+      // 同族重复档接管：标签归属切到刚点开的这条，两个编号轮流用同一格
+      if (takeover) tabs[hit].bh = a.id;
       // 编号绑定只在首次生效：重复档案（同人不同 id）不得抢走标签归属，否则原编号再打开就判成新盘
-      if (a && a.id != null && tabs[hit].bh == null) tabs[hit].bh = a.id;
+      else if (a && a.id != null && tabs[hit].bh == null) tabs[hit].bh = a.id;
+      if (window.ARCHIVE && typeof ARCHIVE.setArchiveLineage === 'function') ARCHIVE.setArchiveLineage(tabs[hit].bh);
       RENDER.doPaipan();
       snapshot(); persist();
       return;
@@ -1798,8 +1885,10 @@ function captureScreenshot() {
     } catch (e) {}
   }
 
-  function restore() {
-    if (/[\?&]test=1(&|$)/.test(location.search)) return;
+  function restore(force) {
+    if (!force && /[\?&]test=1(&|$)/.test(location.search)) return;
+    tabs.length = 0;
+    active = -1;
     var raw = null;
     try { raw = JSON.parse(localStorage.getItem(TAB_KEY)); } catch (e) {}
     if (raw && raw.tabs && raw.tabs.length) {
@@ -1807,9 +1896,10 @@ function captureScreenshot() {
         tabs.push({ id: ++seq, title: raw.tabs[i].title || '新标签', form: raw.tabs[i].form || null, bh: raw.tabs[i].bh != null ? raw.tabs[i].bh : null, html: null });
       }
       active = (typeof raw.active === 'number' && raw.active >= 0 && raw.active < tabs.length) ? raw.active : tabs.length - 1;
+      collapseDupTabs();
       var t = tabs[active];
       if (t.form) {
-        ARCHIVE.setFormData(t.form);
+        ARCHIVE.setFormData(t.form, true);
         el('output').innerHTML = '';
         RENDER.doPaipan();
         snapshot();
@@ -1844,6 +1934,8 @@ function captureScreenshot() {
     snapshotHtml();
     newTab('新标签');
     el('output').innerHTML = blankHtml();
+    // 全新空白盘与任何档案无关，血缘必须断开，否则排盘会误改上一条档案
+    if (window.ARCHIVE && typeof ARCHIVE.setArchiveLineage === 'function') ARCHIVE.setArchiveLineage(null);
     persist();
   }
 
@@ -1973,7 +2065,7 @@ function captureScreenshot() {
     for (var i = 0; i < tabs.length; i++) { titles.push(tabs[i].title); ids.push(tabs[i].id); }
     return { count: tabs.length, active: active, titles: titles, ids: ids };
   }
-  window.BZ_TABS = { paipanClick: paipanClick, routePaipan: routePaipan, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive };
+  window.BZ_TABS = { paipanClick: paipanClick, routePaipan: routePaipan, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive, nameFamily: nameFamily, collapseDupTabs: collapseDupTabs };
 })();
 
 // ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；v0.119.1 工具栏不动，缩放以 transform:scale 涂顶栏以下子元素，width/负margin 补偿占位；一屏 fit 只算顶栏以下内容）=====
@@ -11009,6 +11101,60 @@ function captureScreenshot() {
         tests.push(eq('标签:TB31 同名标题用姓名区分', bare === 0 && marked >= 2, true));
         while (TB.info().count > tb31c0) TB.close(TB.info().count - 1);
       })();
+      // ===== v0.154.7 同一档案只占一格标签（TB32-TB35） =====
+      (function () {
+        var mk = function (id, name, y) {
+          return { id: id, name: name, gender: '男', year: y, month: 7, day: 7, hour: 7, min: 7, calendarType: 'solar', useSolar: false, nickname: '', yiming: '' };
+        };
+        ARCHIVE.saveArchives([mk(900321, '测试同族', 2014), mk(900322, '测试同族 2', 2014),
+          mk(900331, '测试胞乙', 2005), mk(900332, '测试胞丙', 2005),
+          mk(900341, '测试改前', 1999)]);
+        var pick = function (id) { return ARCHIVE.getArchives().filter(function (x) { return String(x.id) === String(id); })[0]; };
+        var tabsNow = function () { try { return (JSON.parse(localStorage.getItem('bz_tabs_v1') || '{}').tabs) || []; } catch (e) { return []; } };
+
+        var tb32c0 = TB.info().count;
+        TB.openFromArchive(pick(900321));
+        TB.openFromArchive(pick(900322));
+        var tb32 = tabsNow();
+        tests.push(eq('标签:TB32 同族重复档共用一格标签', tb32.length === tb32c0 + 1 && String(tb32[tb32c0].bh) === '900322', true));
+        tests.push(eq('标签:TB33 同族标签可来回切换归属', (function () {
+          TB.openFromArchive(pick(900321));
+          var t = tabsNow();
+          return t.length === tb32c0 + 1 && String(t[tb32c0].bh) === '900321';
+        })(), true));
+
+        var tb34c0 = TB.info().count;
+        TB.openFromArchive(pick(900331));
+        TB.openFromArchive(pick(900332));
+        tests.push(eq('标签:TB34 同八字不同名双胞胎各占一格', TB.info().count === tb34c0 + 2, true));
+
+        tests.push(eq('标签:TB35 改姓名排盘只更新原档案不新建', (function () {
+          var n0 = ARCHIVE.getArchives().length;
+          TB.openFromArchive(pick(900341));
+          ARCHIVE.setFormData(Object.assign({}, pick(900341), { name: '测试改后' }));
+          document.getElementById('inName').value = '测试改后';
+          var err = '';
+          try { ARCHIVE.autoSaveArchive(); } catch (e) { err = String(e && e.message || e); }
+          var after = ARCHIVE.getArchives();
+          var hit = after.filter(function (x) { return String(x.id) === '900341'; })[0];
+          if (err) return 'ERR:' + err;
+          if (after.length !== n0) return '档案数变了 ' + n0 + '->' + after.length;
+          if (!hit) return '原档案丢失';
+          return hit.name === '测试改后' ? true : ('姓名未更新:' + hit.name);
+        })(), true));
+
+        while (TB.info().count > tb32c0) TB.close(TB.info().count - 1);
+        ARCHIVE.saveArchivesRaw(ARCHIVE.getArchives().filter(function (x) { return String(x.id).indexOf('9003') !== 0; }));
+      })();
+      // v0.154.7 姓名同族口径：只认去备注后同名，双胞胎不合并
+      tests.push(eq('标签:TB36 姓名同族口径', (function () {
+        var nf = TB.nameFamily;
+        var yes = [['不上学', '不上学 2'], ['陆俊仁（苓菲）', '陆俊仁（苓）'], ['丁佩（李小龙）', '丁佩'], ['涵语（鸣芯）', '涵语']];
+        var no = [['彭子旭', '彭子阳'], ['吴不言', '吴成溪'], ['', ''], ['石崇', '石崇2号']];
+        for (var i = 0; i < yes.length; i++) if (!nf(yes[i][0], yes[i][1])) return 'should-merge:' + yes[i].join('/');
+        for (var j = 0; j < no.length; j++) if (nf(no[j][0], no[j][1])) return 'should-split:' + no[j].join('/');
+        return true;
+      })(), true));
       // ===== v0.113.0 标签拖动重排 TD01-TD06 =====
       tests.push(eq('标签:TD01 moveTab 已导出', typeof TB.moveTab === 'function', true));
       var tdOrder0 = '';

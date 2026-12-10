@@ -398,7 +398,14 @@ function refreshArchiveModalIfOpen() {
 
 // v0.154.5 显示名基线：表单值偏离基线 = 用户手改过（含清空），此时以表单为准；
 // 未偏离则按「防被动空表单抹档」还原档案旧值（v0.133.0 的原始诉求）
-var _idBase = { nickname: null, yiming: null };
+var _idBase = { id: null, nickname: null, yiming: null };
+
+// v0.154.7 档案血缘：表单当前对应的档案编号。改名/改艺名仍属同一条档案，
+// 排盘时按编号更新原档，不再因为「姓名+生日」匹配不上而新建重复档案。
+function setArchiveLineage(id) {
+  _idBase.id = (id == null || id === '') ? null : id;
+}
+function getArchiveLineage() { return _idBase.id; }
 
 function getFormData() {
   // window.APP 挂载在 main.js 尾部，排盘回归测试同步段执行期尚未挂载，须安全回退
@@ -429,7 +436,7 @@ function getFormData() {
   };
 }
 
-function setFormData(d) {
+function setFormData(d, keepLineage) {
   var _app = window.APP || {};
   // v0.8.0 先切换历法模式（会重建月控件），再回填值
   var calType = d.calendarType || 'solar';
@@ -470,6 +477,10 @@ function setFormData(d) {
   }
   _idBase.nickname = d.nickname || '';
   _idBase.yiming = d.yiming || '';
+  // 表单被整体替换即视为换了一份来源：无 id 就断开血缘（避免改动误写进上一条档案）。
+  // keepLineage 供标签切回/同标签回填使用——那两种场景血缘由标签的 bh 决定。
+  if (!keepLineage) _idBase.id = (d && d.id != null) ? d.id : null;
+  else if (d && d.id != null) _idBase.id = d.id;
 }
 
 // ============================================================
@@ -556,6 +567,15 @@ function autoSaveArchive() {
   d.extras = baziData.extras;
   d.gongWeiType = baziData.gongWeiType;
   var existIdx = archives.findIndex(function(a) { return sameArchivePerson(a, d); });
+  // v0.154.7 血缘优先：表单是从某条档案回填来的、且生辰未变时，改姓名/艺名只是在编辑那条档案，
+  // 排盘按原编号更新。此前只按「姓名+性别+生日」匹配，改名匹配不上就新建一条，
+  // 同一个孩子于是变成两条档案、两个标签（v0.154.4~v0.154.6 反复修的「重复打开」）。
+  var lineageIdx = -1;
+  if (_idBase.id != null) {
+    lineageIdx = archives.findIndex(function(a) { return String(a.id) === String(_idBase.id); });
+    if (lineageIdx >= 0 && !sameBirthMoment(archives[lineageIdx], d)) lineageIdx = -1;
+  }
+  if (existIdx < 0 && lineageIdx >= 0) existIdx = lineageIdx;
   var savedToast = '';
   if (existIdx >= 0) {
     // v0.133.0 身份字段防清空，v0.154.5 收窄：只有表单值仍等于回填基线（用户没动过该字段）
@@ -602,10 +622,12 @@ function saveArchive() {
     if (!confirm('「' + getDisplayName(d) + '」已存在，覆盖更新？')) return;
     archives[existIdx] = Object.assign({}, archives[existIdx], d, {updatedAt: ts});
     recordUsage(archives[existIdx].id);
+    _idBase.id = archives[existIdx].id;
   } else {
     var nid2 = Date.now();
     archives.push(Object.assign({}, d, {id: nid2, createdAt: ts, updatedAt: ts, isPreset: false}));
     recordUsage(nid2);
+    _idBase.id = nid2;
   }
   saveArchives(archives);
   refreshArchiveModalIfOpen();
@@ -881,6 +903,16 @@ function sameArchivePerson(a, b) {
 }
 // v0.103.0 编号挂载：档案/记录/录音改挂档案编号（#id），改名改生日不再迁移键。
 // 未建档的无名盘保持原指纹段，建档（autoSaveArchive）时由 migrateFreeNotesToArchive 绑定编号。
+// v0.154.7 同一人判定：性别 + 公历化生日 + 时刻。血缘档案据此判断「这还是在改同一个人」。
+function sameBirthMoment(a, b) {
+  if (!a || !b) return false;
+  if ((a.gender || '') !== (b.gender || '')) return false;
+  if (Number(a.hour) !== Number(b.hour)) return false;
+  if ((Number(a.min) || 0) !== (Number(b.min) || 0)) return false;
+  var sa = archiveSolarYmd(a), sb = archiveSolarYmd(b);
+  if (!sa || !sb) return false;
+  return sa.y === sb.y && sa.m === sb.m && sa.d === sb.d;
+}
 function findArchiveByNameGender(name, gender) {
   var archives = getArchives();
   for (var i = 0; i < archives.length; i++) {
@@ -2914,6 +2946,9 @@ function openChartMd() {
     migrateFreeNotesToArchive: migrateFreeNotesToArchive,
     findArchiveByNameGender: findArchiveByNameGender,
     sameArchivePerson: sameArchivePerson,
+    sameBirthMoment: sameBirthMoment,
+    setArchiveLineage: setArchiveLineage,
+    getArchiveLineage: getArchiveLineage,
     mountSegOf: mountSegOf,
     archiveSolarYmd: archiveSolarYmd,
     parseRecNotesKey: parseRecNotesKey,
