@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.154.7 | 2026-12-10 -->
+<!-- 八字排盘 ·  从真版 v0.154.8 | 2026-12-11 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
 <!-- v0.100.2: ✦ Agent 对话 —— 主盘顶栏「✦ Agent」一点即开右侧抽屉（430px docked 不遮盘面，Esc/✕ 关）。三源资料自动进上下文：①盘面+分析记录+近年流年（今年-1~+5）②IndexedDB 录音稿（单条截 6000 字）③档案卡片库逐份摘要（上限 40）。流式回复 rAF 节流+光标动画+贴底自动滚，发送中按钮变「停止」（AbortController），Markdown 行内渲染先转义防 XSS，会话按盘指纹存 bz_agent_conv_<fp>（上限 80 条）清空即删，未配 Key 引导设置，失败气泡可重试。附带修复：dataNow() 双源取盘（开档/恢复路径只挂 #output._paipanData，单源误判无盘）；streamTick 非 busy 跳过重绘（流结束 rAF 补刀会把光标画回去） -->
@@ -168,8 +168,8 @@
   body.bz-input-hide:not(.bz-input-peek) .input-section { max-height:0; padding-top:0; padding-bottom:0; margin-bottom:0; border-bottom:0; opacity:0; overflow:hidden; pointer-events:none; }
   body.bz-input-hide .input-section { max-height:520px; }
   #bzInputHandle { display:none; }
-  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; height:18px; margin:-4px -16px 10px; cursor:pointer; color:var(--c-gray); font-size:10px; letter-spacing:.14em; user-select:none; opacity:.55; transition:opacity .2s; }
-  body.bz-input-hide #bzInputHandle:hover { opacity:1; }
+  body.bz-input-hide #bzInputHandle { display:flex; align-items:center; justify-content:center; gap:6px; height:30px; margin:0 -16px 10px; cursor:pointer; color:var(--c-ink); font-size:12.5px; letter-spacing:.1em; user-select:none; background:rgba(0,0,0,.045); border:1px dashed var(--c-line); border-radius:2px; opacity:.92; transition:opacity .2s, background .2s; }
+  body.bz-input-hide #bzInputHandle:hover { opacity:1; background:rgba(0,0,0,.075); }
   .input-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; position:relative; }
   .row-spacer { flex:1; min-width:8px; }
   .more-row { margin-top:10px; padding-top:10px; border-top:1px dashed var(--c-line); }
@@ -1375,7 +1375,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   </div>
 <div class="page">
 
-  <div id="bzInputHandle" title="点击显示录入栏">⌄&nbsp;&nbsp;录&nbsp;入</div>
+  <div id="bzInputHandle" title="点击展开录入栏">⌄&nbsp;&nbsp;点此展开录入栏</div>
   <!-- ===== 输入表单 ===== -->
   <div class="input-section">
     <div class="input-row main-row">
@@ -1538,9 +1538,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!on) body.classList.remove('bz-input-peek');
     }
     window.bzCangLu = apply;
-    var saved = /[?&]test=1(&|$)/.test(location.search) ? '0' : /[?&]cz=1(&|$)/.test(location.search) ? '1' : localStorage.getItem(KEY);
+    var saved = /[?&]test=1(&|$)/.test(location.search) ? '0' : localStorage.getItem(KEY);
     var isCz = function() { return window.__bzCzOverride !== undefined ? window.__bzCzOverride : /[?&]cz=1(&|$)/.test(location.search); }; // 预览嵌入态：热区自动唤出全禁，只留把手显式点击（函数式读取，测试钩子可动态切换）
-    var on = saved === null ? true : saved === '1';
+    var on = saved === '1'; // 默认常显：收起态只剩把手，投屏缩放后曾整条入口不可见（v0.154.8）
     apply(on);
     if (btn) btn.addEventListener('click', function() { on = !on; localStorage.setItem(KEY, on ? '1' : '0'); apply(on); });
     if (handle) handle.addEventListener('click', function() { body.classList.add('bz-input-peek'); });
