@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.156.1 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.0 | 2026-12-11 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.152.3: 热修 —— ZL08 断言 IIFE 漏 test=1 门控：cz=1 真实预览页每次加载在 ~1.7s 被 ZL08 尾部 bzCangLu(false) 解除 init 自动藏录（v0.152.2 自败修复）。现仅 ?test=1 运行；test=1 回归口径不变（2775-2776 全绿，ZL08 仍计）。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
@@ -16115,8 +16115,15 @@ function applyTaiNianColumn(root) {
                  (hds[h].children[0] && hds[h].children[0].textContent.indexOf('三垣') === 0) ||
                  (hds[h].getAttribute('data-sec') || '').indexOf('sanyuan') >= 0;
     if (!isSyHd) continue;
-    // 横排三垣是独立表（colgroup 固定列宽，关闭胎年走渲染期删列），列序不可运行期改动
-    if (isStandaloneSy) continue;
+    // 横排三垣是独立表，colgroup 固定列宽：删列会让左右两表错位，
+    // 故与竖排同策——只隐格子本身，列宽保留（胎年列首次纳入显隐，v0.157.0）
+    if (isStandaloneSy) {
+      var syRows = hdTable.querySelectorAll('tr');
+      for (var s = 0; s < syRows.length; s++) {
+        if (syRows[s].cells.length > 1) syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+      }
+      continue;
+    }
     var row = hds[h];
     // 标签行插在三垣表头之前，同样含胎年格，需一并同步
     var prev = hds[h].previousElementSibling;
@@ -28348,6 +28355,45 @@ function captureScreenshot() {
     tests.push(eq('v0.156 TN12:身宫列索引=时柱列索引', idxShen, idxShi));
     tests.push(eq('v0.156 TN12:三垣表头列数=四柱表头列数', syHd3 && mainHd3 ? (syHd3.children.length === mainHd3.children.length ? 'Y' : 'N') : 'N', 'Y'));
     tn3.parentNode.removeChild(tn3);
+
+    // TN13: 横排三垣是独立 sy-table（colgroup 固定列宽），关胎年同样只隐格子保列宽
+    var tnH = document.createElement('div');
+    tnH.id = 'tn36-syh';
+    tnH.style.display = 'none';
+    tnH.innerHTML = '<table class="chart sy-table">'
+      + '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>'
+      + '<tr class="hd"><th class="rl">盘式</th><th>胎年</th><th>胎元</th><th>命宫</th></tr>'
+      + '<tr class="rg"><td class="rl"></td><td>乙</td><td>甲</td><td>辛</td></tr>'
+      + '<tr class="rm"><td class="rl">神煞</td><td>卯</td><td>申</td><td>辰</td></tr></table>';
+    document.body.appendChild(tnH);
+    var tnPrev = GONGWEI.getShowTaiNian();
+    GONGWEI.toggleShowTaiNian(false);
+    RENDER.applyTaiNianColumn(tnH);
+    // toggleShowTaiNian 会重建全文档 .gz-tags-sy，必须重新取行，不能持有旧引用
+    var tnRowsOff = tnH.querySelectorAll('tr');
+    var tnOff = tnRowsOff.length > 0;
+    for (var h13 = 0; h13 < tnRowsOff.length; h13++) {
+      if (!tnRowsOff[h13].cells[1] || tnRowsOff[h13].cells[1].style.visibility !== 'hidden') tnOff = false;
+    }
+    var tnColsOff = [].map.call(tnRowsOff, function(r) { return r.cells.length; }).join(',');
+    tests.push(eq('v0.157 TN13:横排sy-table关闭胎年→含标签行全行隐藏', tnOff, true));
+    GONGWEI.toggleShowTaiNian(true);
+    RENDER.applyTaiNianColumn(tnH);
+    var tnRowsOn = tnH.querySelectorAll('tr');
+    var tnOn = tnRowsOn.length > 0;
+    for (var h14 = 0; h14 < tnRowsOn.length; h14++) {
+      if (!tnRowsOn[h14].cells[1] || tnRowsOn[h14].cells[1].style.visibility === 'hidden') tnOn = false;
+    }
+    tests.push(eq('v0.157 TN13:横排sy-table打开胎年→全行恢复', tnOn, true));
+    tests.push(eq('v0.157 TN13:开关不增删列（逐行列数不变）',
+      [].map.call(tnRowsOn, function(r) { return r.cells.length; }).join(','), tnColsOff));
+    var tnGanRow = null;
+    for (var h15 = 0; h15 < tnRowsOn.length; h15++) {
+      if (/(^|\s)rg(\s|$)/.test(tnRowsOn[h15].className)) tnGanRow = tnRowsOn[h15];
+    }
+    tests.push(eq('v0.157 TN13:横排胎元列不受影响', tnGanRow ? tnGanRow.cells[2].textContent : '(未找到)', '甲'));
+    GONGWEI.toggleShowTaiNian(tnPrev);
+    tnH.parentNode.removeChild(tnH);
 
     // 清理：删测试组、还原常用/勾选/开关
     if (g9) GONGWEI.deleteGroup(g9.id);

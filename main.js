@@ -2770,6 +2770,45 @@ function captureScreenshot() {
     tests.push(eq('v0.156 TN12:三垣表头列数=四柱表头列数', syHd3 && mainHd3 ? (syHd3.children.length === mainHd3.children.length ? 'Y' : 'N') : 'N', 'Y'));
     tn3.parentNode.removeChild(tn3);
 
+    // TN13: 横排三垣是独立 sy-table（colgroup 固定列宽），关胎年同样只隐格子保列宽
+    var tnH = document.createElement('div');
+    tnH.id = 'tn36-syh';
+    tnH.style.display = 'none';
+    tnH.innerHTML = '<table class="chart sy-table">'
+      + '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>'
+      + '<tr class="hd"><th class="rl">盘式</th><th>胎年</th><th>胎元</th><th>命宫</th></tr>'
+      + '<tr class="rg"><td class="rl"></td><td>乙</td><td>甲</td><td>辛</td></tr>'
+      + '<tr class="rm"><td class="rl">神煞</td><td>卯</td><td>申</td><td>辰</td></tr></table>';
+    document.body.appendChild(tnH);
+    var tnPrev = GONGWEI.getShowTaiNian();
+    GONGWEI.toggleShowTaiNian(false);
+    RENDER.applyTaiNianColumn(tnH);
+    // toggleShowTaiNian 会重建全文档 .gz-tags-sy，必须重新取行，不能持有旧引用
+    var tnRowsOff = tnH.querySelectorAll('tr');
+    var tnOff = tnRowsOff.length > 0;
+    for (var h13 = 0; h13 < tnRowsOff.length; h13++) {
+      if (!tnRowsOff[h13].cells[1] || tnRowsOff[h13].cells[1].style.visibility !== 'hidden') tnOff = false;
+    }
+    var tnColsOff = [].map.call(tnRowsOff, function(r) { return r.cells.length; }).join(',');
+    tests.push(eq('v0.157 TN13:横排sy-table关闭胎年→含标签行全行隐藏', tnOff, true));
+    GONGWEI.toggleShowTaiNian(true);
+    RENDER.applyTaiNianColumn(tnH);
+    var tnRowsOn = tnH.querySelectorAll('tr');
+    var tnOn = tnRowsOn.length > 0;
+    for (var h14 = 0; h14 < tnRowsOn.length; h14++) {
+      if (!tnRowsOn[h14].cells[1] || tnRowsOn[h14].cells[1].style.visibility === 'hidden') tnOn = false;
+    }
+    tests.push(eq('v0.157 TN13:横排sy-table打开胎年→全行恢复', tnOn, true));
+    tests.push(eq('v0.157 TN13:开关不增删列（逐行列数不变）',
+      [].map.call(tnRowsOn, function(r) { return r.cells.length; }).join(','), tnColsOff));
+    var tnGanRow = null;
+    for (var h15 = 0; h15 < tnRowsOn.length; h15++) {
+      if (/(^|\s)rg(\s|$)/.test(tnRowsOn[h15].className)) tnGanRow = tnRowsOn[h15];
+    }
+    tests.push(eq('v0.157 TN13:横排胎元列不受影响', tnGanRow ? tnGanRow.cells[2].textContent : '(未找到)', '甲'));
+    GONGWEI.toggleShowTaiNian(tnPrev);
+    tnH.parentNode.removeChild(tnH);
+
     // 清理：删测试组、还原常用/勾选/开关
     if (g9) GONGWEI.deleteGroup(g9.id);
     if (g && g.ok) GONGWEI.deleteGroup(g.group.id);

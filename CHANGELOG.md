@@ -1,3 +1,39 @@
+## 横排盘式「显示胎年」开关失效（v0.157.0，2026-12-11）
+
+**现象**（邦顺）：「竖排版面的胎年出来了，宫位的胎年是没有勾选的。」
+
+**取证**：真机截图里三垣四格（胎年/胎元/命宫/身宫）与四柱四列并排在同一批行上，是横排渲染（`layoutH` 两张表并排）；真机 `bz_gongwei_show_tainian = 0` 证实开关处于关闭。CDP 隔离环境复现：横排 `table.sy-table` 的 91 行里，`cells[1]` **全部 `(unset)`**，没有一处隐藏。
+
+**根因**：`render.js applyTaiNianColumn` 对独立三垣表直接 `continue`：
+
+```js
+// 横排三垣是独立表（colgroup 固定列宽，关闭胎年走渲染期删列），列序不可运行期改动
+if (isStandaloneSy) continue;
+```
+
+注释假设「横排走渲染期删列」，但渲染期 `hDelCellIdx` 只删过**胎元**列（`taiOff`），从未删胎年列 —— 横排下这个开关从上线起就没生效过。
+
+**修复**：横排与竖排同策，`isStandaloneSy` 分支改为遍历该表全部行、`cells[1]` 设 `visibility`：
+
+```js
+if (isStandaloneSy) {
+  var syRows = hdTable.querySelectorAll('tr');
+  for (var s = 0; s < syRows.length; s++) {
+    if (syRows[s].cells.length > 1) syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+  }
+  continue;
+}
+```
+
+不删列的原因：横排 sy-table 是 `colgroup` 固定列宽（47 + 112×4）与右表逐列对齐，删列会让左右两表整体错位；保列宽也符合「胎年的位置不要改」的既有裁决。
+
+**验证**：
+- CDP 实测横排：未勾选 → 91/91 行隐藏（含标签行）；勾选 → 91/91 恢复；三垣表 5 列坐标 `29/97/209/321/433` 三次测量完全一致（`colDiff: []`）。
+- `main.js` 新增 TN13 四条：关闭全行隐藏、打开全行恢复、开关不增删列（逐行列数不变）、胎元列不受影响。
+- 回归 **2829 条全绿**。
+
+**踩坑备忘**：`toggleShowTaiNian` 内部会 `updateGongWeiTags()` 把全文档 `.gz-tags-sy` 删掉重建，任何在它前后比较 DOM 的脚本/断言**必须重新 querySelector**，持有旧引用会读到已脱离文档的节点（`getBoundingClientRect()` 全 0、`style` 永远 unset）。另：`display:none` 容器里 `getBoundingClientRect` 恒为 0，用它断言「切换零位移」是 0===0 的假绿，位移必须放到可见环境测。
+
 ## 三垣列序定案：胎年回首位、身宫定时柱（v0.156.1，2026-12-11）
 
 **裁决（邦顺原话）**：「胎年的位置不要改，身宫的位置就定在时柱下面，不要移动。」

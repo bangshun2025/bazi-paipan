@@ -1068,8 +1068,15 @@ function applyTaiNianColumn(root) {
                  (hds[h].children[0] && hds[h].children[0].textContent.indexOf('三垣') === 0) ||
                  (hds[h].getAttribute('data-sec') || '').indexOf('sanyuan') >= 0;
     if (!isSyHd) continue;
-    // 横排三垣是独立表（colgroup 固定列宽，关闭胎年走渲染期删列），列序不可运行期改动
-    if (isStandaloneSy) continue;
+    // 横排三垣是独立表，colgroup 固定列宽：删列会让左右两表错位，
+    // 故与竖排同策——只隐格子本身，列宽保留（胎年列首次纳入显隐，v0.157.0）
+    if (isStandaloneSy) {
+      var syRows = hdTable.querySelectorAll('tr');
+      for (var s = 0; s < syRows.length; s++) {
+        if (syRows[s].cells.length > 1) syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+      }
+      continue;
+    }
     var row = hds[h];
     // 标签行插在三垣表头之前，同样含胎年格，需一并同步
     var prev = hds[h].previousElementSibling;
