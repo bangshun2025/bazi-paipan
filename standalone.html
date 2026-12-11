@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.3 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.4 | 2026-12-11 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
@@ -16105,10 +16105,10 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// v0.157.2 竖排 display:none 整格移除；v0.157.3 横排同口径收拢（用户裁决「盘面往左挪，不留空白」）：
-// 两布局关胎年 = display:none，后续格自动前移（胎元顶入胎年列位），表格收窄一格宽，开则恢复；
-// 横排 sy-table 的 colgroup 需同步隐藏对应 col，否则 colgroup 继续占位留空列。
-// 活证据 H_CG5NT（胎元空时渲染期去胎元列）：左右两表各自独立，左表列数变化不产生错缝。
+// v0.157.4 两布局关胎年分口径（v0.157.2 把两者对应改反，此处纠正）：
+// 两表并排（sy-table）：display:none 整列收拢，胎元前移顶位，colgroup 对应 col 须同步隐藏（漏 col 留空列）；
+// 三垣在四柱下方：visibility:hidden 原位隐藏，禁止收拢——display:none 会让胎元/命宫/身宫
+// 整体左移一列（身宫掉到日柱下），违反「时柱↔身宫、日柱↔命宫、月柱↔胎元同列」。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -16137,16 +16137,16 @@ function applyTaiNianColumn(root) {
     var prev = hds[h].previousElementSibling;
     while (prev && /(^|\s)gz-tags-sy(\s|$)/.test(prev.className)) {
       if (prev.cells.length > 1) {
-        prev.cells[1].style.visibility = '';
-        prev.cells[1].style.display = show ? '' : 'none';
+        prev.cells[1].style.display = '';
+        prev.cells[1].style.visibility = show ? '' : 'hidden';
       }
       prev = prev.previousElementSibling;
     }
     while (row) {
       var cells = row.cells;
       if (cells.length > 1 && /(^|\s)rl(\s|$)/.test(cells[0].className)) {
-        cells[1].style.visibility = '';
-        cells[1].style.display = show ? '' : 'none';
+        cells[1].style.display = '';
+        cells[1].style.visibility = show ? '' : 'hidden';
       }
       row = row.nextElementSibling;
       if (row && row.classList && row.classList.contains('hd')) break;
@@ -28287,6 +28287,13 @@ function captureScreenshot() {
       return tr.children[0].textContent.indexOf('三垣') === 0 ||
         (tr.closest('table') && tr.closest('table').classList.contains('sy-table'));
     };
+    // v0.157.4 三垣在四柱下方：关胎年后胎元/命宫/身宫不得收拢前移，须留在月/日/时柱列
+    var syKept = function (tr) {
+      return tr ? [2, 3, 4].map(function (i) {
+        var s = tr.children[i] ? tr.children[i].style : null;
+        return (s && s.display !== 'none' && s.visibility !== 'hidden') ? 'K' : 'X';
+      }).join('') : '';
+    };
     GONGWEI.updateGroup(g.group.id, '胎年测试', ['天','地','玄','黄','宇','宙','洪','荒']);
     var tn = document.createElement('div');
     tn.id = 'tn36-out';
@@ -28301,7 +28308,7 @@ function captureScreenshot() {
     for (var hi = 0; hi < hds.length; hi++) {
       if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
-    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.display, ''));
+    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && (hdOn.children[1].style.visibility + '|' + hdOn.children[1].style.display), '|'));
     tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
     GONGWEI.toggleShowTaiNian(false);
     var cellOff = tn.querySelector('tr.gz-tags-sy td[data-gw="taiNian"]');
@@ -28311,13 +28318,19 @@ function captureScreenshot() {
     for (var hj = 0; hj < hds2.length; hj++) {
       if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
-    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.display, 'none'));
+    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
     tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
-    tests.push(eq('v0.157.2 TN08b:关·胎年格无visibility残留', hdOff && hdOff.children[1].style.visibility, ''));
+    tests.push(eq('v0.157.4 TN08b:关·胎年格无display残留（不收拢）', hdOff && hdOff.children[1].style.display, ''));
+    tests.push(eq('v0.157.4 TN08b:关·表头胎元/命宫/身宫三格原位保留', syKept(hdOff), 'KKK'));
+    var tnTagOff = tn.querySelector('tr.gz-tags-sy');
+    tests.push(eq('v0.157.4 TN08b:关·标签行胎年格原位隐藏',
+      tnTagOff && tnTagOff.cells[1] ? tnTagOff.cells[1].style.visibility + '|' + tnTagOff.cells[1].style.display : '(未找到)', 'hidden|'));
+    tests.push(eq('v0.157.4 TN08b:关·标签行三格原位保留', syKept(tnTagOff), 'KKK'));
     var rgRow = tn.querySelector('tr.gz-tags-sy').nextElementSibling;
     while (rgRow && !/(^|\s)rg(\s|$)/.test(rgRow.className)) rgRow = rgRow.nextElementSibling;
     var rgCell = rgRow && rgRow.cells.length > 1 ? rgRow.cells[1] : null;
-    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.display, 'none'));
+    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.visibility, 'hidden'));
+    tests.push(eq('v0.157.4 TN08b:关·干支行三格原位保留', syKept(rgRow), 'KKK'));
     tests.push(eq('v0.36 TN08b:关·年柱表头不动', tn.querySelector('table tr.hd').children[1].textContent, '年柱'));
     tn.parentNode.removeChild(tn);
 
@@ -28341,11 +28354,11 @@ function captureScreenshot() {
     for (var hk = 0; hk < hds3.length; hk++) {
       if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
-    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.display, 'none'));
+    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && (hdDft.children[1].style.visibility + '|' + hdDft.children[1].style.display), 'hidden|'));
 
     // TN11: 开（零重排）→ 同一表头恢复可见
     GONGWEI.toggleShowTaiNian(true);
-    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.display, ''));
+    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.visibility + '|' + hdDft.children[1].style.display, '|'));
     tn2.parentNode.removeChild(tn2);
 
     // TN12: 三垣四格与四柱四列同序（胎年→年柱、胎元→月柱、命宫→日柱、身宫→时柱）

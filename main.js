@@ -2689,6 +2689,13 @@ function captureScreenshot() {
       return tr.children[0].textContent.indexOf('三垣') === 0 ||
         (tr.closest('table') && tr.closest('table').classList.contains('sy-table'));
     };
+    // v0.157.4 三垣在四柱下方：关胎年后胎元/命宫/身宫不得收拢前移，须留在月/日/时柱列
+    var syKept = function (tr) {
+      return tr ? [2, 3, 4].map(function (i) {
+        var s = tr.children[i] ? tr.children[i].style : null;
+        return (s && s.display !== 'none' && s.visibility !== 'hidden') ? 'K' : 'X';
+      }).join('') : '';
+    };
     GONGWEI.updateGroup(g.group.id, '胎年测试', ['天','地','玄','黄','宇','宙','洪','荒']);
     var tn = document.createElement('div');
     tn.id = 'tn36-out';
@@ -2703,7 +2710,7 @@ function captureScreenshot() {
     for (var hi = 0; hi < hds.length; hi++) {
       if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
-    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.display, ''));
+    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && (hdOn.children[1].style.visibility + '|' + hdOn.children[1].style.display), '|'));
     tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
     GONGWEI.toggleShowTaiNian(false);
     var cellOff = tn.querySelector('tr.gz-tags-sy td[data-gw="taiNian"]');
@@ -2713,13 +2720,19 @@ function captureScreenshot() {
     for (var hj = 0; hj < hds2.length; hj++) {
       if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
-    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.display, 'none'));
+    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
     tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
-    tests.push(eq('v0.157.2 TN08b:关·胎年格无visibility残留', hdOff && hdOff.children[1].style.visibility, ''));
+    tests.push(eq('v0.157.4 TN08b:关·胎年格无display残留（不收拢）', hdOff && hdOff.children[1].style.display, ''));
+    tests.push(eq('v0.157.4 TN08b:关·表头胎元/命宫/身宫三格原位保留', syKept(hdOff), 'KKK'));
+    var tnTagOff = tn.querySelector('tr.gz-tags-sy');
+    tests.push(eq('v0.157.4 TN08b:关·标签行胎年格原位隐藏',
+      tnTagOff && tnTagOff.cells[1] ? tnTagOff.cells[1].style.visibility + '|' + tnTagOff.cells[1].style.display : '(未找到)', 'hidden|'));
+    tests.push(eq('v0.157.4 TN08b:关·标签行三格原位保留', syKept(tnTagOff), 'KKK'));
     var rgRow = tn.querySelector('tr.gz-tags-sy').nextElementSibling;
     while (rgRow && !/(^|\s)rg(\s|$)/.test(rgRow.className)) rgRow = rgRow.nextElementSibling;
     var rgCell = rgRow && rgRow.cells.length > 1 ? rgRow.cells[1] : null;
-    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.display, 'none'));
+    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.visibility, 'hidden'));
+    tests.push(eq('v0.157.4 TN08b:关·干支行三格原位保留', syKept(rgRow), 'KKK'));
     tests.push(eq('v0.36 TN08b:关·年柱表头不动', tn.querySelector('table tr.hd').children[1].textContent, '年柱'));
     tn.parentNode.removeChild(tn);
 
@@ -2743,11 +2756,11 @@ function captureScreenshot() {
     for (var hk = 0; hk < hds3.length; hk++) {
       if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
-    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.display, 'none'));
+    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && (hdDft.children[1].style.visibility + '|' + hdDft.children[1].style.display), 'hidden|'));
 
     // TN11: 开（零重排）→ 同一表头恢复可见
     GONGWEI.toggleShowTaiNian(true);
-    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.display, ''));
+    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.visibility + '|' + hdDft.children[1].style.display, '|'));
     tn2.parentNode.removeChild(tn2);
 
     // TN12: 三垣四格与四柱四列同序（胎年→年柱、胎元→月柱、命宫→日柱、身宫→时柱）

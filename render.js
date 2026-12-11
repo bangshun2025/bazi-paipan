@@ -1056,10 +1056,10 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// v0.157.2 竖排 display:none 整格移除；v0.157.3 横排同口径收拢（用户裁决「盘面往左挪，不留空白」）：
-// 两布局关胎年 = display:none，后续格自动前移（胎元顶入胎年列位），表格收窄一格宽，开则恢复；
-// 横排 sy-table 的 colgroup 需同步隐藏对应 col，否则 colgroup 继续占位留空列。
-// 活证据 H_CG5NT（胎元空时渲染期去胎元列）：左右两表各自独立，左表列数变化不产生错缝。
+// v0.157.4 两布局关胎年分口径（v0.157.2 把两者对应改反，此处纠正）：
+// 两表并排（sy-table）：display:none 整列收拢，胎元前移顶位，colgroup 对应 col 须同步隐藏（漏 col 留空列）；
+// 三垣在四柱下方：visibility:hidden 原位隐藏，禁止收拢——display:none 会让胎元/命宫/身宫
+// 整体左移一列（身宫掉到日柱下），违反「时柱↔身宫、日柱↔命宫、月柱↔胎元同列」。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -1088,16 +1088,16 @@ function applyTaiNianColumn(root) {
     var prev = hds[h].previousElementSibling;
     while (prev && /(^|\s)gz-tags-sy(\s|$)/.test(prev.className)) {
       if (prev.cells.length > 1) {
-        prev.cells[1].style.visibility = '';
-        prev.cells[1].style.display = show ? '' : 'none';
+        prev.cells[1].style.display = '';
+        prev.cells[1].style.visibility = show ? '' : 'hidden';
       }
       prev = prev.previousElementSibling;
     }
     while (row) {
       var cells = row.cells;
       if (cells.length > 1 && /(^|\s)rl(\s|$)/.test(cells[0].className)) {
-        cells[1].style.visibility = '';
-        cells[1].style.display = show ? '' : 'none';
+        cells[1].style.display = '';
+        cells[1].style.visibility = show ? '' : 'hidden';
       }
       row = row.nextElementSibling;
       if (row && row.classList && row.classList.contains('hd')) break;
