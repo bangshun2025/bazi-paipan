@@ -11386,7 +11386,7 @@ function captureScreenshot() {
         return getComputedStyle(sec).maxHeight === '0px' && sec.getBoundingClientRect().height === 0;
       })(), true));
       tests.push(eq('藏录:ZL06 标签行 sticky', getComputedStyle(document.getElementById('bzTabBar')).position === 'sticky', true));
-      tests.push(eq('藏录:ZL09 录入栏滚出视口浮出常驻入口', (function(){
+      tests.push(eq('藏录:ZL09 滚出视口浮出右上角常驻入口', (function(){
         var sec = document.querySelector('.input-section');
         var fab = document.getElementById('bzInputFab');
         if (!sec || !fab) return 'no-el';
@@ -11398,11 +11398,13 @@ function captureScreenshot() {
         void sec.offsetHeight;
         var shown = getComputedStyle(fab).display !== 'none';
         var offTop = sec.getBoundingClientRect().bottom <= 0;
+        var fr = fab.getBoundingClientRect();
+        var atTopRight = (window.innerWidth - fr.right) <= 24 && fr.top <= 24 && fr.width > 40;
         window.scrollTo(0, 0);
         window.dispatchEvent(new Event('scroll'));
         void sec.offsetHeight;
         var gone = getComputedStyle(fab).display === 'none';
-        return shown && offTop && gone;
+        return shown && offTop && gone && atTopRight;
       })(), true));
       var zlSec = document.querySelector('.input-section');
       zlSec.style.transition = '';
