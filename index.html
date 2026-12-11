@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.1 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.2 | 2026-12-11 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.152.3: 热修 —— ZL08 断言 IIFE 漏 test=1 门控：cz=1 真实预览页每次加载在 ~1.7s 被 ZL08 尾部 bzCangLu(false) 解除 init 自动藏录（v0.152.2 自败修复）。现仅 ?test=1 运行；test=1 回归口径不变（2775-2776 全绿，ZL08 仍计）。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
@@ -16106,7 +16106,9 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// 关闭时只隐藏格子本身（保留列宽），身宫始终落在时柱下方不动。
+// v0.157.2 竖排改 display:none 整格移除（用户裁决「整柱隐藏，不是文字隐藏」）：
+// 胎年与年柱同列，列宽由年柱格撑住，身宫仍在时柱下方不动；
+// 横排 sy-table 独立成表、colgroup 固定列宽，display:none 会让左右两表错缝，故保持 visibility 保列宽。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -16118,12 +16120,13 @@ function applyTaiNianColumn(root) {
                  (hds[h].children[0] && hds[h].children[0].textContent.indexOf('三垣') === 0) ||
                  (hds[h].getAttribute('data-sec') || '').indexOf('sanyuan') >= 0;
     if (!isSyHd) continue;
-    // 横排三垣是独立表，colgroup 固定列宽：删列会让左右两表错位，
-    // 故与竖排同策——只隐格子本身，列宽保留（胎年列首次纳入显隐，v0.157.0）
     if (isStandaloneSy) {
       var syRows = hdTable.querySelectorAll('tr');
       for (var s = 0; s < syRows.length; s++) {
-        if (syRows[s].cells.length > 1) syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+        if (syRows[s].cells.length > 1) {
+          syRows[s].cells[1].style.display = '';
+          syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+        }
       }
       continue;
     }
@@ -16131,13 +16134,17 @@ function applyTaiNianColumn(root) {
     // 标签行插在三垣表头之前，同样含胎年格，需一并同步
     var prev = hds[h].previousElementSibling;
     while (prev && /(^|\s)gz-tags-sy(\s|$)/.test(prev.className)) {
-      if (prev.cells.length > 1) prev.cells[1].style.visibility = show ? '' : 'hidden';
+      if (prev.cells.length > 1) {
+        prev.cells[1].style.visibility = '';
+        prev.cells[1].style.display = show ? '' : 'none';
+      }
       prev = prev.previousElementSibling;
     }
     while (row) {
       var cells = row.cells;
       if (cells.length > 1 && /(^|\s)rl(\s|$)/.test(cells[0].className)) {
-        cells[1].style.visibility = show ? '' : 'hidden';
+        cells[1].style.visibility = '';
+        cells[1].style.display = show ? '' : 'none';
       }
       row = row.nextElementSibling;
       if (row && row.classList && row.classList.contains('hd')) break;
@@ -28292,7 +28299,7 @@ function captureScreenshot() {
     for (var hi = 0; hi < hds.length; hi++) {
       if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
-    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.visibility, ''));
+    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.display, ''));
     tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
     GONGWEI.toggleShowTaiNian(false);
     var cellOff = tn.querySelector('tr.gz-tags-sy td[data-gw="taiNian"]');
@@ -28302,12 +28309,13 @@ function captureScreenshot() {
     for (var hj = 0; hj < hds2.length; hj++) {
       if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
-    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.display, 'none'));
     tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
+    tests.push(eq('v0.157.2 TN08b:关·胎年格无visibility残留', hdOff && hdOff.children[1].style.visibility, ''));
     var rgRow = tn.querySelector('tr.gz-tags-sy').nextElementSibling;
     while (rgRow && !/(^|\s)rg(\s|$)/.test(rgRow.className)) rgRow = rgRow.nextElementSibling;
     var rgCell = rgRow && rgRow.cells.length > 1 ? rgRow.cells[1] : null;
-    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.display, 'none'));
     tests.push(eq('v0.36 TN08b:关·年柱表头不动', tn.querySelector('table tr.hd').children[1].textContent, '年柱'));
     tn.parentNode.removeChild(tn);
 
@@ -28331,11 +28339,11 @@ function captureScreenshot() {
     for (var hk = 0; hk < hds3.length; hk++) {
       if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
-    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.display, 'none'));
 
     // TN11: 开（零重排）→ 同一表头恢复可见
     GONGWEI.toggleShowTaiNian(true);
-    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.visibility, ''));
+    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.display, ''));
     tn2.parentNode.removeChild(tn2);
 
     // TN12: 三垣四格与四柱四列同序（胎年→年柱、胎元→月柱、命宫→日柱、身宫→时柱）

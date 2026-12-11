@@ -1056,7 +1056,9 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// 关闭时只隐藏格子本身（保留列宽），身宫始终落在时柱下方不动。
+// v0.157.2 竖排改 display:none 整格移除（用户裁决「整柱隐藏，不是文字隐藏」）：
+// 胎年与年柱同列，列宽由年柱格撑住，身宫仍在时柱下方不动；
+// 横排 sy-table 独立成表、colgroup 固定列宽，display:none 会让左右两表错缝，故保持 visibility 保列宽。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -1068,12 +1070,13 @@ function applyTaiNianColumn(root) {
                  (hds[h].children[0] && hds[h].children[0].textContent.indexOf('三垣') === 0) ||
                  (hds[h].getAttribute('data-sec') || '').indexOf('sanyuan') >= 0;
     if (!isSyHd) continue;
-    // 横排三垣是独立表，colgroup 固定列宽：删列会让左右两表错位，
-    // 故与竖排同策——只隐格子本身，列宽保留（胎年列首次纳入显隐，v0.157.0）
     if (isStandaloneSy) {
       var syRows = hdTable.querySelectorAll('tr');
       for (var s = 0; s < syRows.length; s++) {
-        if (syRows[s].cells.length > 1) syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+        if (syRows[s].cells.length > 1) {
+          syRows[s].cells[1].style.display = '';
+          syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+        }
       }
       continue;
     }
@@ -1081,13 +1084,17 @@ function applyTaiNianColumn(root) {
     // 标签行插在三垣表头之前，同样含胎年格，需一并同步
     var prev = hds[h].previousElementSibling;
     while (prev && /(^|\s)gz-tags-sy(\s|$)/.test(prev.className)) {
-      if (prev.cells.length > 1) prev.cells[1].style.visibility = show ? '' : 'hidden';
+      if (prev.cells.length > 1) {
+        prev.cells[1].style.visibility = '';
+        prev.cells[1].style.display = show ? '' : 'none';
+      }
       prev = prev.previousElementSibling;
     }
     while (row) {
       var cells = row.cells;
       if (cells.length > 1 && /(^|\s)rl(\s|$)/.test(cells[0].className)) {
-        cells[1].style.visibility = show ? '' : 'hidden';
+        cells[1].style.visibility = '';
+        cells[1].style.display = show ? '' : 'none';
       }
       row = row.nextElementSibling;
       if (row && row.classList && row.classList.contains('hd')) break;

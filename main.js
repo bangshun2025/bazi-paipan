@@ -2703,7 +2703,7 @@ function captureScreenshot() {
     for (var hi = 0; hi < hds.length; hi++) {
       if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
-    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.visibility, ''));
+    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.display, ''));
     tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
     GONGWEI.toggleShowTaiNian(false);
     var cellOff = tn.querySelector('tr.gz-tags-sy td[data-gw="taiNian"]');
@@ -2713,12 +2713,13 @@ function captureScreenshot() {
     for (var hj = 0; hj < hds2.length; hj++) {
       if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
-    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.display, 'none'));
     tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
+    tests.push(eq('v0.157.2 TN08b:关·胎年格无visibility残留', hdOff && hdOff.children[1].style.visibility, ''));
     var rgRow = tn.querySelector('tr.gz-tags-sy').nextElementSibling;
     while (rgRow && !/(^|\s)rg(\s|$)/.test(rgRow.className)) rgRow = rgRow.nextElementSibling;
     var rgCell = rgRow && rgRow.cells.length > 1 ? rgRow.cells[1] : null;
-    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.display, 'none'));
     tests.push(eq('v0.36 TN08b:关·年柱表头不动', tn.querySelector('table tr.hd').children[1].textContent, '年柱'));
     tn.parentNode.removeChild(tn);
 
@@ -2742,11 +2743,11 @@ function captureScreenshot() {
     for (var hk = 0; hk < hds3.length; hk++) {
       if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
-    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.display, 'none'));
 
     // TN11: 开（零重排）→ 同一表头恢复可见
     GONGWEI.toggleShowTaiNian(true);
-    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.visibility, ''));
+    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.display, ''));
     tn2.parentNode.removeChild(tn2);
 
     // TN12: 三垣四格与四柱四列同序（胎年→年柱、胎元→月柱、命宫→日柱、身宫→时柱）
