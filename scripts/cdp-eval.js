@@ -9,9 +9,9 @@ function req(method, path) {
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
-  const tabs0 = JSON.parse(await req('GET', '/json/list')).filter(t => t.type === 'page' && /test=1/.test(t.url));
+  const tabs0 = JSON.parse(await req('GET', '/json/list')).filter(t => t.type === 'page' && /cz=1/.test(t.url));
   let tab = tabs0[0];
-  if (!tab) tab = JSON.parse(await req('PUT', '/json/new?http://localhost:8811/index.html?test=1&r=' + Date.now()));
+  if (!tab) tab = JSON.parse(await req('PUT', '/json/new?http://localhost:8811/index.html?cz=1&r=' + Date.now()));
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise(r => ws.onopen = r);
   let id = 0; const pending = new Map();

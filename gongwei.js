@@ -388,15 +388,18 @@ function buildGongWeiTagRows(area, colCount) {
     var html = '<tr class="' + cls + '" data-gw-type="' + gwName + '">';
     // rl 列：显示宫位名称，左边框色
     html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
-    // area为main时有rl列，area为sanyuan时rl后是胎年格（v0.36.0：标签可留空，默认留空）
+    // area为main时有rl列，area为sanyuan时胎年格排在身宫之后（与柱行同序）
+    var tnWord = '';
     if (area === 'sanyuan') {
-      var tnWord = showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '';
-      html += '<td data-gw="taiNian">' + tnWord + '</td>';
+      tnWord = showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '';
     }
     for (var j = 0; j < cols.length; j++) {
       var gw = cols[j];
       var idx = GW_INDEX[gw];
       html += '<td data-gw="' + gw + '">' + (labels[idx] || '') + '</td>';
+    }
+    if (area === 'sanyuan') {
+      html += '<td data-gw="taiNian">' + tnWord + '</td>';
     }
     if (hasExt) {
       html += '<td class="sep"></td><td class="col-ln"></td>';
@@ -439,8 +442,8 @@ function updateGongWeiTags() {
         isSanyuan = true;
       }
 
-      // 计算列数
-      var colCount = hdThs.length;
+      // 计算列数（三垣表头混用 th/td 占位，不能用 querySelectorAll('th')）
+      var colCount = hdRow.children.length;
 
       // 生成标签行
       var area = isSanyuan ? 'sanyuan' : 'main';
@@ -457,6 +460,8 @@ function updateGongWeiTags() {
   // 4. 同步 checkbox 状态
   syncGzCheckboxes();
   syncTaiNianCheckboxes();
+  // 标签行是新插入的，需再走一遍胎年列移位/显隐
+  if (window.RENDER && typeof RENDER.applyTaiNianColumn === 'function') RENDER.applyTaiNianColumn();
   if (typeof syncHRowHeights === 'function') syncHRowHeights();
 }
 
