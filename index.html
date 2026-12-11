@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.0 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.1 | 2026-12-11 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.152.3: 热修 —— ZL08 断言 IIFE 漏 test=1 门控：cz=1 真实预览页每次加载在 ~1.7s 被 ZL08 尾部 bzCangLu(false) 解除 init 自动藏录（v0.152.2 自败修复）。现仅 ?test=1 运行；test=1 回归口径不变（2775-2776 全绿，ZL08 仍计）。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
@@ -12549,12 +12549,13 @@ function toggleShowTaiNian(checked) {
 // ===== v0.10.0 宫位多选 — 标签行生成（纯函数） =====
 // area: 'main' | 'sanyuan'
 // colCount: 5 | 7（普通5列 / 含大运流年7列）
-function buildGongWeiTagRows(area, colCount) {
+// noRl: 该表已去掉行头列（横排右表 pillar-table），标签行同步不收 rl 格，否则整体左移一列
+function buildGongWeiTagRows(area, colCount, noRl) {
   if (!selectedGongWei.length) return [];
   colCount = colCount || 5;
   var rows = [];
   var cols = area === 'main' ? ['nian','yue','ri','shi'] : ['tai','ming','shen'];
-  var hasExt = colCount >= 7; // 是否有大运/流年扩展列
+  var hasExt = noRl ? colCount >= 6 : colCount >= 7; // 是否有大运/流年扩展列
 
   var favGroups = getFavGroups();
   for (var i = 0; i < favGroups.length; i++) {
@@ -12565,8 +12566,8 @@ function buildGongWeiTagRows(area, colCount) {
     var color = group.color || '#8b7e6a';
     var cls = area === 'main' ? 'gz-tags' : 'gz-tags-sy';
     var html = '<tr class="' + cls + '" data-gw-type="' + gwName + '">';
-    // rl 列：显示宫位名称，左边框色
-    html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
+    // rl 列：显示宫位名称，左边框色（横排右表无行头列，宫位名由左表承担）
+    if (!noRl) html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
     // 胎年与柱行同序排第一：rl/胎年/胎元/命宫/身宫，依次对齐四柱年/月/日/时列
     if (area === 'sanyuan') {
       html += '<td data-gw="taiNian">' + (showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '') + '</td>';
@@ -12579,8 +12580,8 @@ function buildGongWeiTagRows(area, colCount) {
     if (hasExt) {
       html += '<td class="sep"></td><td class="col-ln"></td>';
     }
-    if (colCount > 7) html += '<td class="col-lm"></td>';
-    if (colCount > 8) html += '<td class="col-ld"></td>';
+    if (colCount > (noRl ? 6 : 7)) html += '<td class="col-lm"></td>';
+    if (colCount > (noRl ? 7 : 8)) html += '<td class="col-ld"></td>';
     html += '</tr>';
     rows.push(html);
   }
@@ -12619,10 +12620,12 @@ function updateGongWeiTags() {
 
       // 计算列数（三垣表头混用 th/td 占位，不能用 querySelectorAll('th')）
       var colCount = hdRow.children.length;
+      // 横排右表 pillar-table 已在渲染期去掉行头列（render.js RL_CELL_RE），标签行须同步
+      var noRl = !!(table.classList && table.classList.contains('pillar-table'));
 
       // 生成标签行
       var area = isSanyuan ? 'sanyuan' : 'main';
-      var tagRows = buildGongWeiTagRows(area, colCount);
+      var tagRows = buildGongWeiTagRows(area, colCount, noRl);
       if (!tagRows.length) continue;
 
       // 在 hd 行之前插入
@@ -28394,6 +28397,36 @@ function captureScreenshot() {
     tests.push(eq('v0.157 TN13:横排胎元列不受影响', tnGanRow ? tnGanRow.cells[2].textContent : '(未找到)', '甲'));
     GONGWEI.toggleShowTaiNian(tnPrev);
     tnH.parentNode.removeChild(tnH);
+
+    // TN14: 横排右表 pillar-table 渲染期已删行头列（render.js RL_CELL_RE），
+    // 宫位标签行必须同步不收 rl 格；否则整行左移一列（宫位名占年柱位、nian 词落月柱下）
+    var tnP = document.createElement('div');
+    tnP.id = 'tn37-pillar';
+    tnP.style.display = 'none';
+    tnP.innerHTML = '<table class="chart level-0 pillar-table">'
+      + '<colgroup><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>'
+      + '<tr class="hd"><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运</th><th class="col-ln">流年</th></tr>'
+      + '<tr class="rg"><td>甲</td><td>乙</td><td>丙</td><td>丁</td><td class="sep"></td><td class="col-ln"></td></tr>'
+      + '</table>'
+      + '<table class="chart level-0">'
+      + '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运</th><th class="col-ln">流年</th></tr>'
+      + '<tr class="rg"><td class="rl"></td><td>甲</td><td>乙</td><td>丙</td><td>丁</td><td class="sep"></td><td class="col-ln"></td></tr>'
+      + '</table>';
+    document.body.appendChild(tnP);
+    GONGWEI.updateGongWeiTags();
+    var pTagRow = tnP.querySelector('table.pillar-table tr.gz-tags');
+    var pMainTag = tnP.querySelector('table.chart.level-0:not(.pillar-table) tr.gz-tags');
+    tests.push(eq('v0.157.1 TN14:横排右表标签行格数=表头列数',
+      pTagRow ? (pTagRow.cells.length === 6 ? 'Y' : 'N:' + pTagRow.cells.length) : '(未找到)', 'Y'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行首格=年柱槽',
+      pTagRow ? (pTagRow.cells[0].getAttribute('data-gw') || '(无)') : '(未找到)', 'nian'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行无 rl 首格',
+      pTagRow ? (/(^|\s)rl(\s|$)/.test(pTagRow.cells[0].className) ? 'Y' : 'N') : '(未找到)', 'N'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行尾两格=sep/col-ln',
+      pTagRow ? pTagRow.cells[4].className + '/' + pTagRow.cells[5].className : '(未找到)', 'sep/col-ln'));
+    tests.push(eq('v0.157.1 TN14:带行头表的标签行仍保留 rl 首格',
+      pMainTag ? (/(^|\s)rl(\s|$)/.test(pMainTag.cells[0].className) && pMainTag.cells.length === 7 ? 'Y' : 'N:' + pMainTag.cells.length) : '(未找到)', 'Y'));
+    tnP.parentNode.removeChild(tnP);
 
     // 清理：删测试组、还原常用/勾选/开关
     if (g9) GONGWEI.deleteGroup(g9.id);

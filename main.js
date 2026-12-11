@@ -2809,6 +2809,36 @@ function captureScreenshot() {
     GONGWEI.toggleShowTaiNian(tnPrev);
     tnH.parentNode.removeChild(tnH);
 
+    // TN14: 横排右表 pillar-table 渲染期已删行头列（render.js RL_CELL_RE），
+    // 宫位标签行必须同步不收 rl 格；否则整行左移一列（宫位名占年柱位、nian 词落月柱下）
+    var tnP = document.createElement('div');
+    tnP.id = 'tn37-pillar';
+    tnP.style.display = 'none';
+    tnP.innerHTML = '<table class="chart level-0 pillar-table">'
+      + '<colgroup><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>'
+      + '<tr class="hd"><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运</th><th class="col-ln">流年</th></tr>'
+      + '<tr class="rg"><td>甲</td><td>乙</td><td>丙</td><td>丁</td><td class="sep"></td><td class="col-ln"></td></tr>'
+      + '</table>'
+      + '<table class="chart level-0">'
+      + '<tr class="hd"><th class="rl">盘式</th><th>年柱</th><th>月柱</th><th>日柱</th><th>时柱</th><th class="sep col-dy">大运</th><th class="col-ln">流年</th></tr>'
+      + '<tr class="rg"><td class="rl"></td><td>甲</td><td>乙</td><td>丙</td><td>丁</td><td class="sep"></td><td class="col-ln"></td></tr>'
+      + '</table>';
+    document.body.appendChild(tnP);
+    GONGWEI.updateGongWeiTags();
+    var pTagRow = tnP.querySelector('table.pillar-table tr.gz-tags');
+    var pMainTag = tnP.querySelector('table.chart.level-0:not(.pillar-table) tr.gz-tags');
+    tests.push(eq('v0.157.1 TN14:横排右表标签行格数=表头列数',
+      pTagRow ? (pTagRow.cells.length === 6 ? 'Y' : 'N:' + pTagRow.cells.length) : '(未找到)', 'Y'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行首格=年柱槽',
+      pTagRow ? (pTagRow.cells[0].getAttribute('data-gw') || '(无)') : '(未找到)', 'nian'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行无 rl 首格',
+      pTagRow ? (/(^|\s)rl(\s|$)/.test(pTagRow.cells[0].className) ? 'Y' : 'N') : '(未找到)', 'N'));
+    tests.push(eq('v0.157.1 TN14:横排右表标签行尾两格=sep/col-ln',
+      pTagRow ? pTagRow.cells[4].className + '/' + pTagRow.cells[5].className : '(未找到)', 'sep/col-ln'));
+    tests.push(eq('v0.157.1 TN14:带行头表的标签行仍保留 rl 首格',
+      pMainTag ? (/(^|\s)rl(\s|$)/.test(pMainTag.cells[0].className) && pMainTag.cells.length === 7 ? 'Y' : 'N:' + pMainTag.cells.length) : '(未找到)', 'Y'));
+    tnP.parentNode.removeChild(tnP);
+
     // 清理：删测试组、还原常用/勾选/开关
     if (g9) GONGWEI.deleteGroup(g9.id);
     if (g && g.ok) GONGWEI.deleteGroup(g.group.id);

@@ -370,12 +370,13 @@ function toggleShowTaiNian(checked) {
 // ===== v0.10.0 宫位多选 — 标签行生成（纯函数） =====
 // area: 'main' | 'sanyuan'
 // colCount: 5 | 7（普通5列 / 含大运流年7列）
-function buildGongWeiTagRows(area, colCount) {
+// noRl: 该表已去掉行头列（横排右表 pillar-table），标签行同步不收 rl 格，否则整体左移一列
+function buildGongWeiTagRows(area, colCount, noRl) {
   if (!selectedGongWei.length) return [];
   colCount = colCount || 5;
   var rows = [];
   var cols = area === 'main' ? ['nian','yue','ri','shi'] : ['tai','ming','shen'];
-  var hasExt = colCount >= 7; // 是否有大运/流年扩展列
+  var hasExt = noRl ? colCount >= 6 : colCount >= 7; // 是否有大运/流年扩展列
 
   var favGroups = getFavGroups();
   for (var i = 0; i < favGroups.length; i++) {
@@ -386,8 +387,8 @@ function buildGongWeiTagRows(area, colCount) {
     var color = group.color || '#8b7e6a';
     var cls = area === 'main' ? 'gz-tags' : 'gz-tags-sy';
     var html = '<tr class="' + cls + '" data-gw-type="' + gwName + '">';
-    // rl 列：显示宫位名称，左边框色
-    html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
+    // rl 列：显示宫位名称，左边框色（横排右表无行头列，宫位名由左表承担）
+    if (!noRl) html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
     // 胎年与柱行同序排第一：rl/胎年/胎元/命宫/身宫，依次对齐四柱年/月/日/时列
     if (area === 'sanyuan') {
       html += '<td data-gw="taiNian">' + (showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '') + '</td>';
@@ -400,8 +401,8 @@ function buildGongWeiTagRows(area, colCount) {
     if (hasExt) {
       html += '<td class="sep"></td><td class="col-ln"></td>';
     }
-    if (colCount > 7) html += '<td class="col-lm"></td>';
-    if (colCount > 8) html += '<td class="col-ld"></td>';
+    if (colCount > (noRl ? 6 : 7)) html += '<td class="col-lm"></td>';
+    if (colCount > (noRl ? 7 : 8)) html += '<td class="col-ld"></td>';
     html += '</tr>';
     rows.push(html);
   }
@@ -440,10 +441,12 @@ function updateGongWeiTags() {
 
       // 计算列数（三垣表头混用 th/td 占位，不能用 querySelectorAll('th')）
       var colCount = hdRow.children.length;
+      // 横排右表 pillar-table 已在渲染期去掉行头列（render.js RL_CELL_RE），标签行须同步
+      var noRl = !!(table.classList && table.classList.contains('pillar-table'));
 
       // 生成标签行
       var area = isSanyuan ? 'sanyuan' : 'main';
-      var tagRows = buildGongWeiTagRows(area, colCount);
+      var tagRows = buildGongWeiTagRows(area, colCount, noRl);
       if (!tagRows.length) continue;
 
       // 在 hd 行之前插入
