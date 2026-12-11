@@ -1056,9 +1056,10 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// v0.157.2 竖排改 display:none 整格移除（用户裁决「整柱隐藏，不是文字隐藏」）：
-// 胎年与年柱同列，列宽由年柱格撑住，身宫仍在时柱下方不动；
-// 横排 sy-table 独立成表、colgroup 固定列宽，display:none 会让左右两表错缝，故保持 visibility 保列宽。
+// v0.157.2 竖排 display:none 整格移除；v0.157.3 横排同口径收拢（用户裁决「盘面往左挪，不留空白」）：
+// 两布局关胎年 = display:none，后续格自动前移（胎元顶入胎年列位），表格收窄一格宽，开则恢复；
+// 横排 sy-table 的 colgroup 需同步隐藏对应 col，否则 colgroup 继续占位留空列。
+// 活证据 H_CG5NT（胎元空时渲染期去胎元列）：左右两表各自独立，左表列数变化不产生错缝。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -1074,10 +1075,12 @@ function applyTaiNianColumn(root) {
       var syRows = hdTable.querySelectorAll('tr');
       for (var s = 0; s < syRows.length; s++) {
         if (syRows[s].cells.length > 1) {
-          syRows[s].cells[1].style.display = '';
-          syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+          syRows[s].cells[1].style.visibility = '';
+          syRows[s].cells[1].style.display = show ? '' : 'none';
         }
       }
+      var syCols = hdTable.querySelectorAll('colgroup col');
+      if (syCols.length > 1) syCols[1].style.display = show ? '' : 'none';
       continue;
     }
     var row = hds[h];

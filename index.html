@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.2 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.3 | 2026-12-11 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.152.3: 热修 —— ZL08 断言 IIFE 漏 test=1 门控：cz=1 真实预览页每次加载在 ~1.7s 被 ZL08 尾部 bzCangLu(false) 解除 init 自动藏录（v0.152.2 自败修复）。现仅 ?test=1 运行；test=1 回归口径不变（2775-2776 全绿，ZL08 仍计）。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
@@ -16106,9 +16106,10 @@ function refreshXingyaoRows() {
 // v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
 // v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
-// v0.157.2 竖排改 display:none 整格移除（用户裁决「整柱隐藏，不是文字隐藏」）：
-// 胎年与年柱同列，列宽由年柱格撑住，身宫仍在时柱下方不动；
-// 横排 sy-table 独立成表、colgroup 固定列宽，display:none 会让左右两表错缝，故保持 visibility 保列宽。
+// v0.157.2 竖排 display:none 整格移除；v0.157.3 横排同口径收拢（用户裁决「盘面往左挪，不留空白」）：
+// 两布局关胎年 = display:none，后续格自动前移（胎元顶入胎年列位），表格收窄一格宽，开则恢复；
+// 横排 sy-table 的 colgroup 需同步隐藏对应 col，否则 colgroup 继续占位留空列。
+// 活证据 H_CG5NT（胎元空时渲染期去胎元列）：左右两表各自独立，左表列数变化不产生错缝。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -16124,10 +16125,12 @@ function applyTaiNianColumn(root) {
       var syRows = hdTable.querySelectorAll('tr');
       for (var s = 0; s < syRows.length; s++) {
         if (syRows[s].cells.length > 1) {
-          syRows[s].cells[1].style.display = '';
-          syRows[s].cells[1].style.visibility = show ? '' : 'hidden';
+          syRows[s].cells[1].style.visibility = '';
+          syRows[s].cells[1].style.display = show ? '' : 'none';
         }
       }
+      var syCols = hdTable.querySelectorAll('colgroup col');
+      if (syCols.length > 1) syCols[1].style.display = show ? '' : 'none';
       continue;
     }
     var row = hds[h];
@@ -28367,7 +28370,7 @@ function captureScreenshot() {
     tests.push(eq('v0.156 TN12:三垣表头列数=四柱表头列数', syHd3 && mainHd3 ? (syHd3.children.length === mainHd3.children.length ? 'Y' : 'N') : 'N', 'Y'));
     tn3.parentNode.removeChild(tn3);
 
-    // TN13: 横排三垣是独立 sy-table（colgroup 固定列宽），关胎年同样只隐格子保列宽
+    // TN13: 横排三垣是独立 sy-table（colgroup 固定列宽），v0.157.3 关胎年整列收拢：格子 display:none + col 同步隐藏，胎元前移顶位
     var tnH = document.createElement('div');
     tnH.id = 'tn36-syh';
     tnH.style.display = 'none';
@@ -28384,18 +28387,23 @@ function captureScreenshot() {
     var tnRowsOff = tnH.querySelectorAll('tr');
     var tnOff = tnRowsOff.length > 0;
     for (var h13 = 0; h13 < tnRowsOff.length; h13++) {
-      if (!tnRowsOff[h13].cells[1] || tnRowsOff[h13].cells[1].style.visibility !== 'hidden') tnOff = false;
+      if (!tnRowsOff[h13].cells[1] || tnRowsOff[h13].cells[1].style.display !== 'none' || tnRowsOff[h13].cells[1].style.visibility !== '') tnOff = false;
     }
     var tnColsOff = [].map.call(tnRowsOff, function(r) { return r.cells.length; }).join(',');
     tests.push(eq('v0.157 TN13:横排sy-table关闭胎年→含标签行全行隐藏', tnOff, true));
+    tests.push(eq('v0.157.3 TN13:关·colgroup胎年col同步隐藏',
+      tnH.querySelector('colgroup col:nth-child(2)') ? tnH.querySelector('colgroup col:nth-child(2)').style.display : '(未找到)', 'none'));
+    tests.push(eq('v0.157.3 TN13:关·胎元格本体不受影响', tnRowsOff[1] && tnRowsOff[1].cells[2] ? tnRowsOff[1].cells[2].style.display : '(未找到)', ''));
     GONGWEI.toggleShowTaiNian(true);
     RENDER.applyTaiNianColumn(tnH);
     var tnRowsOn = tnH.querySelectorAll('tr');
     var tnOn = tnRowsOn.length > 0;
     for (var h14 = 0; h14 < tnRowsOn.length; h14++) {
-      if (!tnRowsOn[h14].cells[1] || tnRowsOn[h14].cells[1].style.visibility === 'hidden') tnOn = false;
+      if (!tnRowsOn[h14].cells[1] || tnRowsOn[h14].cells[1].style.display === 'none' || tnRowsOn[h14].cells[1].style.visibility === 'hidden') tnOn = false;
     }
     tests.push(eq('v0.157 TN13:横排sy-table打开胎年→全行恢复', tnOn, true));
+    tests.push(eq('v0.157.3 TN13:开·colgroup胎年col恢复',
+      tnH.querySelector('colgroup col:nth-child(2)') ? tnH.querySelector('colgroup col:nth-child(2)').style.display : '(未找到)', ''));
     tests.push(eq('v0.157 TN13:开关不增删列（逐行列数不变）',
       [].map.call(tnRowsOn, function(r) { return r.cells.length; }).join(','), tnColsOff));
     var tnGanRow = null;
@@ -33448,6 +33456,9 @@ function captureScreenshot() {
     try {
       if (R.isLayoutH()) R.toggleLayoutMode();
       R.toggleLayoutMode();
+      // v0.157.3 关胎年时胎年格 display:none 宽 0，属预期收拢；本断言测布局对齐，须在显示态量
+      var savedTnH = window.GONGWEI ? GONGWEI.getShowTaiNian() : true;
+      if (!savedTnH && window.GONGWEI) GONGWEI.toggleShowTaiNian(true);
       var syT = outH.querySelector('table.sy-table');
       var ppT = outH.querySelector('table.pillar-table');
       tests.push(eq('HA00: 横排双表在位', !!(syT && ppT), true));
@@ -33465,6 +33476,7 @@ function captureScreenshot() {
       tests.push(eq('HA02: 双表 fixed 布局', syT && ppT && getComputedStyle(syT).tableLayout === 'fixed' && getComputedStyle(ppT).tableLayout === 'fixed', true));
       tests.push(eq('HA03: colgroup 列数 5+6(右表行头列已去)', !!syT && !!ppT && syT.querySelectorAll('colgroup col').length === 5 && ppT.querySelectorAll('colgroup col').length === 6, true));
     } finally {
+      if (!savedTnH && window.GONGWEI) GONGWEI.toggleShowTaiNian(savedTnH);
       if (R.isLayoutH()) R.toggleLayoutMode();
       if (savedLayH === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayH);
     }
