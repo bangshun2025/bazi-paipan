@@ -388,18 +388,14 @@ function buildGongWeiTagRows(area, colCount) {
     var html = '<tr class="' + cls + '" data-gw-type="' + gwName + '">';
     // rl 列：显示宫位名称，左边框色
     html += '<td class="rl" style="border-left:3px solid ' + color + ';padding-left:5px;">' + gwName + '</td>';
-    // area为main时有rl列，area为sanyuan时胎年格排在身宫之后（与柱行同序）
-    var tnWord = '';
+    // 胎年与柱行同序排第一：rl/胎年/胎元/命宫/身宫，依次对齐四柱年/月/日/时列
     if (area === 'sanyuan') {
-      tnWord = showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '';
+      html += '<td data-gw="taiNian">' + (showTaiNian ? (labels[GW_INDEX.taiNian] || '') : '') + '</td>';
     }
     for (var j = 0; j < cols.length; j++) {
       var gw = cols[j];
       var idx = GW_INDEX[gw];
       html += '<td data-gw="' + gw + '">' + (labels[idx] || '') + '</td>';
-    }
-    if (area === 'sanyuan') {
-      html += '<td data-gw="taiNian">' + tnWord + '</td>';
     }
     if (hasExt) {
       html += '<td class="sep"></td><td class="col-ln"></td>';

@@ -1005,7 +1005,7 @@ function cgRowSy(p, dir, colKey, key) {
 // X 干数据源：nian/yue/ri/shi 键读主区 ln1（年月日时干行）；shen/ming/tai 键读三垣区 ln1（胎年胎元命宫身宫干行）
 function refreshCguaRows(tableEl, pDy, pLn) {
   if (!tableEl) return 0;
-  var CI = { nian:1, yue:2, ri:3, shi:4, taiNian:1, tai:1, ming:2, shen:3 }; // 三垣段列序 [rl,tai,ming,shen,taiNian,...]
+  var CI = { nian:1, yue:2, ri:3, shi:4, taiNian:1, tai:2, ming:3, shen:4 }; // 三垣段列序 [rl,taiNian,tai,ming,shen,...]
   var mainLn1 = tableEl.querySelector('tr[data-row-type~="ln1"]:not([data-sec="sanyuan"])');
   if (!mainLn1) return 0;
   var mainLn1 = tableEl.querySelector('tr[data-row-type~="ln1"]:not([data-sec="sanyuan"])');
@@ -1053,26 +1053,10 @@ function refreshXingyaoRows() {
   return tds.length;
 }
 
-// v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行。
+// v0.36.1 胎年柱整体显隐：三垣表头起向后遍历兄弟行，rl 行第 2 格即胎年列。
 // 盘式表头与三垣表头同表，且四柱行首格也是 rl —— 必须从三垣表头起向后走，避免误伤盘式区
-// v0.156.0 胎年列排到身宫之后：原先占第 2 列，与四柱区同表时把胎元/命宫/身宫整体右移一列
-// v0.156.1 关闭时真空收缩：三垣段尾部的 sep/col-ln 是纯空占位（四柱段同名格才承载岁运值），
-// 一并 display:none 后三垣段只剩 rl+三柱，与年/月/日列对齐，且不再留空白列
-function collapseTaiNianTail(row, show) {
-  var cells = row.cells;
-  if (!cells || cells.length <= 4) return;
-  if (show) {
-    for (var k = 4; k < cells.length; k++) cells[k].style.display = '';
-    return;
-  }
-  cells[4].style.display = 'none';
-  cells[4].style.visibility = '';
-  for (var j = 5; j < cells.length; j++) {
-    var cell = cells[j];
-    if ((cell.textContent || '').trim() !== '' || /(^|\s)col-dy(\s|$)/.test(cell.className)) break;
-    cell.style.display = 'none';
-  }
-}
+// v0.156.1 列序固定为 rl/胎年/胎元/命宫/身宫，胎年占年柱下方首位不再移位；
+// 关闭时只隐藏格子本身（保留列宽），身宫始终落在时柱下方不动。
 function applyTaiNianColumn(root) {
   var show = !!(window.GONGWEI && typeof GONGWEI.getShowTaiNian === 'function' && GONGWEI.getShowTaiNian());
   var scope = (root && root.querySelectorAll) ? root : document;
@@ -1087,20 +1071,16 @@ function applyTaiNianColumn(root) {
     // 横排三垣是独立表（colgroup 固定列宽，关闭胎年走渲染期删列），列序不可运行期改动
     if (isStandaloneSy) continue;
     var row = hds[h];
-    // 标签行插在三垣表头之前，顺序由 buildGongWeiTagRows 保证，这里只需同步胎年格显隐
+    // 标签行插在三垣表头之前，同样含胎年格，需一并同步
     var prev = hds[h].previousElementSibling;
     while (prev && /(^|\s)gz-tags-sy(\s|$)/.test(prev.className)) {
-      collapseTaiNianTail(prev, show);
+      if (prev.cells.length > 1) prev.cells[1].style.visibility = show ? '' : 'hidden';
       prev = prev.previousElementSibling;
     }
     while (row) {
       var cells = row.cells;
       if (cells.length > 1 && /(^|\s)rl(\s|$)/.test(cells[0].className)) {
-        if (!row.getAttribute('data-tn-pos')) {
-          row.insertBefore(cells[1], cells.length > 5 ? cells[5] : null);
-          row.setAttribute('data-tn-pos', 'end');
-        }
-        collapseTaiNianTail(row, show);
+        cells[1].style.visibility = show ? '' : 'hidden';
       }
       row = row.nextElementSibling;
       if (row && row.classList && row.classList.contains('hd')) break;
@@ -4703,7 +4683,7 @@ function bindTaijiClicks(container) {
     });
   });
   // v0.50.0 三垣区：干行（tr.rg 含 data-gk="gan"）与藏气行可设太极点，col=taiNian/tai/ming/shen
-  var SY_KEYS = ['tai', 'ming', 'shen', 'taiNian'];
+  var SY_KEYS = ['taiNian', 'tai', 'ming', 'shen'];
   container.querySelectorAll('tr.rg[data-sec="sanyuan"]').forEach(function(tr) {
     if (!tr.querySelector('td[data-gk="gan"]')) return;
     var scope = taijiScopeOf(tr);
@@ -5113,7 +5093,7 @@ function _applyKwCrossUpdates(rootEl, poolBase, pDy, pLn) {
     var tr = trs[i];
     var isSy = /(^|\s)sanyuan(\s|$)/.test(tr.getAttribute('data-sec') || '');
     var which = /(^|\s)zaicikong(\s|$)/.test(tr.getAttribute('data-row-type') || '') ? 'ci' : 'zai';
-    var cols = isSy ? ['tai','ming','shen','taiNian'] : ['nian','yue','ri','shi','dy','ln'];
+    var cols = isSy ? ['taiNian','tai','ming','shen'] : ['nian','yue','ri','shi','dy','ln'];
     var tds = tr.querySelectorAll('td');
     for (var j = 0; j < cols.length; j++) {
       if (tds[j + 1]) tds[j + 1].innerHTML = kwCrossCellHtml(cross, cols[j], which);

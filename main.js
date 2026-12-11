@@ -2703,8 +2703,8 @@ function captureScreenshot() {
     for (var hi = 0; hi < hds.length; hi++) {
       if (isSyHd(hds[hi])) { hdOn = hds[hi]; break; }
     }
-    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[4].style.display, ''));
-    tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[4].textContent : '(未找到)', '胎年'));
+    tests.push(eq('v0.36 TN07b:开·表头胎年可见', hdOn && hdOn.children[1].style.visibility, ''));
+    tests.push(eq('v0.36 TN07b:开·表头胎年字', hdOn ? hdOn.children[1].textContent : '(未找到)', '胎年'));
     GONGWEI.toggleShowTaiNian(false);
     var cellOff = tn.querySelector('tr.gz-tags-sy td[data-gw="taiNian"]');
     tests.push(eq('v0.36 TN08:DOM 关闭后为空', cellOff ? cellOff.textContent : '(未找到)', ''));
@@ -2713,12 +2713,12 @@ function captureScreenshot() {
     for (var hj = 0; hj < hds2.length; hj++) {
       if (isSyHd(hds2[hj])) { hdOff = hds2[hj]; break; }
     }
-    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[4].style.display, 'none'));
-    tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[1].textContent, '胎元'));
+    tests.push(eq('v0.36 TN08b:关·表头胎年隐藏', hdOff && hdOff.children[1].style.visibility, 'hidden'));
+    tests.push(eq('v0.36 TN08b:关·胎元列不动', hdOff.children[2].textContent, '胎元'));
     var rgRow = tn.querySelector('tr.gz-tags-sy').nextElementSibling;
     while (rgRow && !/(^|\s)rg(\s|$)/.test(rgRow.className)) rgRow = rgRow.nextElementSibling;
-    var rgCell = rgRow && rgRow.cells.length > 4 ? rgRow.cells[4] : null;
-    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.display, 'none'));
+    var rgCell = rgRow && rgRow.cells.length > 1 ? rgRow.cells[1] : null;
+    tests.push(eq('v0.36 TN08b:关·干支行隐藏', rgCell && rgCell.style.visibility, 'hidden'));
     tests.push(eq('v0.36 TN08b:关·年柱表头不动', tn.querySelector('table tr.hd').children[1].textContent, '年柱'));
     tn.parentNode.removeChild(tn);
 
@@ -2742,12 +2742,33 @@ function captureScreenshot() {
     for (var hk = 0; hk < hds3.length; hk++) {
       if (isSyHd(hds3[hk])) { hdDft = hds3[hk]; break; }
     }
-    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[4].style.display, 'none'));
+    tests.push(eq('v0.36 TN10:重渲默认隐藏', hdDft && hdDft.children[1].style.visibility, 'hidden'));
 
     // TN11: 开（零重排）→ 同一表头恢复可见
     GONGWEI.toggleShowTaiNian(true);
-    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[4].style.display, ''));
+    tests.push(eq('v0.36 TN11:开零重排恢复', hdDft.children[1].style.visibility, ''));
     tn2.parentNode.removeChild(tn2);
+
+    // TN12: 三垣四格与四柱四列同序（胎年→年柱、胎元→月柱、命宫→日柱、身宫→时柱）
+    var tn3 = document.createElement('div');
+    tn3.id = 'tn36-out3';
+    tn3.style.display = 'none';
+    document.body.appendChild(tn3);
+    renderChart(paipan('胎年列对齐', '男', 1984, 11, 15, 12, 0), undefined, 'tn36-out3');
+    var syHd3 = null, mainHd3 = null;
+    var hdsList = tn3.querySelectorAll('table tr.hd');
+    for (var h4 = 0; h4 < hdsList.length; h4++) {
+      if (isSyHd(hdsList[h4])) { if (!syHd3) syHd3 = hdsList[h4]; }
+      else if (!mainHd3 && hdsList[h4].children[1] && hdsList[h4].children[1].textContent === '年柱') mainHd3 = hdsList[h4];
+    }
+    var syOrder = syHd3 ? [1, 2, 3, 4].map(function(i) { return syHd3.children[i].textContent; }).join('/') : '(未找到)';
+    tests.push(eq('v0.156 TN12:三垣四格序=胎年/胎元/命宫/身宫', syOrder, '胎年/胎元/命宫/身宫'));
+    var idxShen = -1, idxShi = -1;
+    if (syHd3) for (var i6 = 0; i6 < syHd3.children.length; i6++) if (syHd3.children[i6].textContent === '身宫') idxShen = i6;
+    if (mainHd3) for (var i7 = 0; i7 < mainHd3.children.length; i7++) if (mainHd3.children[i7].textContent === '时柱') idxShi = i7;
+    tests.push(eq('v0.156 TN12:身宫列索引=时柱列索引', idxShen, idxShi));
+    tests.push(eq('v0.156 TN12:三垣表头列数=四柱表头列数', syHd3 && mainHd3 ? (syHd3.children.length === mainHd3.children.length ? 'Y' : 'N') : 'N', 'Y'));
+    tn3.parentNode.removeChild(tn3);
 
     // 清理：删测试组、还原常用/勾选/开关
     if (g9) GONGWEI.deleteGroup(g9.id);
@@ -5127,7 +5148,7 @@ function captureScreenshot() {
     tests.push(eq('v0.43z:主坐时列=changSheng(日干,时支)', zhuzuo.cells[4].textContent, A.changSheng(riGan, data44.shi.zhi)));
     var dyZhi44 = tbl.querySelector('tr[data-row-type~="dy2"]').cells[5].textContent;
     tests.push(eq('v0.43z:主坐大运列=changSheng(日干,当前大运支)', zhuzuo.cells[5].textContent, A.changSheng(riGan, dyZhi44)));
-    tests.push(eq('v0.43z:三垣主坐胎元列=changSheng(日干,胎元支)', zzRows[1].cells[1].textContent, A.changSheng(riGan, data44.tai.zhi)));
+    tests.push(eq('v0.43z:三垣主坐胎元列=changSheng(日干,胎元支)', zzRows[1].cells[2].textContent, A.changSheng(riGan, data44.tai.zhi)));
 
     // 年坐（勾选→显隐+值；参照=年干）
     R.setRowVisible('nianzuo', true);
@@ -5156,15 +5177,15 @@ function captureScreenshot() {
     var znSy = tbl.querySelectorAll('tr[data-row-type~="zuonian"]')[1];
     tests.push(eq('v0.43z:三垣坐年行显示', znSy && znSy.style.display !== 'none' ? 'Y' : 'N', 'Y'));
     tests.push(eq('v0.43z:三垣坐年标签=坐年', znSy.cells[0].textContent.trim(), '坐年'));
-    tests.push(eq('v0.43z:三垣坐年胎年列=changSheng(胎年干,年支)', znSy.cells[4].textContent, A.changSheng(data44.taiNian.gan, data44.nian.zhi)));
-    tests.push(eq('v0.43z:三垣坐年胎元列=changSheng(胎元干,年支)', znSy.cells[1].textContent, A.changSheng(data44.tai.gan, data44.nian.zhi)));
-    tests.push(eq('v0.43z:三垣坐年命宫列=changSheng(命宫干,年支)', znSy.cells[2].textContent, A.changSheng(data44.ming.gan, data44.nian.zhi)));
-    tests.push(eq('v0.43z:三垣坐年身宫列=changSheng(身宫干,年支)', znSy.cells[3].textContent, A.changSheng(data44.shen.gan, data44.nian.zhi)));
+    tests.push(eq('v0.43z:三垣坐年胎年列=changSheng(胎年干,年支)', znSy.cells[1].textContent, A.changSheng(data44.taiNian.gan, data44.nian.zhi)));
+    tests.push(eq('v0.43z:三垣坐年胎元列=changSheng(胎元干,年支)', znSy.cells[2].textContent, A.changSheng(data44.tai.gan, data44.nian.zhi)));
+    tests.push(eq('v0.43z:三垣坐年命宫列=changSheng(命宫干,年支)', znSy.cells[3].textContent, A.changSheng(data44.ming.gan, data44.nian.zhi)));
+    tests.push(eq('v0.43z:三垣坐年身宫列=changSheng(身宫干,年支)', znSy.cells[4].textContent, A.changSheng(data44.shen.gan, data44.nian.zhi)));
     R.setRowVisible('zuonian', false);
     R.setRowVisible('zuoyue', true);
     tests.push(eq('v0.43z:坐月行共2条', String(tbl.querySelectorAll('tr[data-row-type~="zuoyue"]').length), '2'));
     var zySy = tbl.querySelectorAll('tr[data-row-type~="zuoyue"]')[1];
-    tests.push(eq('v0.43z:三垣坐月胎元列=changSheng(胎元干,月支)', zySy.cells[1].textContent, A.changSheng(data44.tai.gan, data44.yue.zhi)));
+    tests.push(eq('v0.43z:三垣坐月胎元列=changSheng(胎元干,月支)', zySy.cells[2].textContent, A.changSheng(data44.tai.gan, data44.yue.zhi)));
     R.setRowVisible('zuoyue', false);
 
     // 坐胎（v0.152.0 七宫补全：四柱区+三垣区各 1 条，参照=胎元支）
@@ -5178,10 +5199,10 @@ function captureScreenshot() {
     tests.push(eq('v0.43z:坐胎大运列=changSheng(大运干,胎元支)', zt.cells[5].textContent, A.changSheng(pureCellText(ln1Row44.cells[5]), data44.tai.zhi)));
     var ztSy = tbl.querySelectorAll('tr[data-row-type~="zuotai"]')[1];
     tests.push(eq('v0.43z:三垣坐胎行标签=坐胎', ztSy.cells[0].textContent.trim(), '坐胎'));
-    tests.push(eq('v0.43z:坐胎胎年列=changSheng(胎年干,胎元支)', ztSy.cells[4].textContent, A.changSheng(data44.taiNian.gan, data44.tai.zhi)));
-    tests.push(eq('v0.43z:坐胎胎元列=changSheng(胎元干,胎元支)', ztSy.cells[1].textContent, A.changSheng(data44.tai.gan, data44.tai.zhi)));
-    tests.push(eq('v0.43z:坐胎命宫列=changSheng(命宫干,胎元支)', ztSy.cells[2].textContent, A.changSheng(data44.ming.gan, data44.tai.zhi)));
-    tests.push(eq('v0.43z:坐胎身宫列=changSheng(身宫干,胎元支)', ztSy.cells[3].textContent, A.changSheng(data44.shen.gan, data44.tai.zhi)));
+    tests.push(eq('v0.43z:坐胎胎年列=changSheng(胎年干,胎元支)', ztSy.cells[1].textContent, A.changSheng(data44.taiNian.gan, data44.tai.zhi)));
+    tests.push(eq('v0.43z:坐胎胎元列=changSheng(胎元干,胎元支)', ztSy.cells[2].textContent, A.changSheng(data44.tai.gan, data44.tai.zhi)));
+    tests.push(eq('v0.43z:坐胎命宫列=changSheng(命宫干,胎元支)', ztSy.cells[3].textContent, A.changSheng(data44.ming.gan, data44.tai.zhi)));
+    tests.push(eq('v0.43z:坐胎身宫列=changSheng(身宫干,胎元支)', ztSy.cells[4].textContent, A.changSheng(data44.shen.gan, data44.tai.zhi)));
     R.setRowVisible('zuotai', false);
 
     // 日坐行（v0.152.0 七宫补全：他坐族补日坐，参照=日干；DL 尾列 token nz9）
@@ -5192,7 +5213,7 @@ function captureScreenshot() {
     tests.push(eq('v0.152z:日坐年列=changSheng(日干,年支)', rzRows[0].cells[1].textContent, A.changSheng(data44.ri.gan, data44.nian.zhi)));
     tests.push(eq('v0.152z:日坐月列=changSheng(日干,月支)', rzRows[0].cells[2].textContent, A.changSheng(data44.ri.gan, data44.yue.zhi)));
     tests.push(eq('v0.152z:日坐时列=changSheng(日干,时支)', rzRows[0].cells[4].textContent, A.changSheng(data44.ri.gan, data44.shi.zhi)));
-    tests.push(eq('v0.152z:三垣日坐命宫列=changSheng(日干,命宫支)', rzRows[1].cells[2].textContent, A.changSheng(data44.ri.gan, data44.ming.zhi)));
+    tests.push(eq('v0.152z:三垣日坐命宫列=changSheng(日干,命宫支)', rzRows[1].cells[3].textContent, A.changSheng(data44.ri.gan, data44.ming.zhi)));
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊', xy:'', zz:'' }, { zhi:'子', gan:'壬', xy:'', zz:'' }, true, { nian: data44.nian.gan, ri: data44.ri.gan, riGan: data44.ri.gan });
     tests.push(eq('v0.152z:DL刷新日坐大运列=changSheng(日干,午)', rzRows[0].cells[5].textContent, A.changSheng(data44.ri.gan, '午')));
     tests.push(eq('v0.152z:DL刷新日坐流年列=changSheng(日干,子)', rzRows[0].cells[6].textContent, A.changSheng(data44.ri.gan, '子')));
@@ -5258,10 +5279,10 @@ function captureScreenshot() {
     tests.push(eq('SD T2:坐流年列=changSheng(年干,流支)', zl.cells[1].textContent, A.changSheng(data139.nian.gan, lnGz139.zhi)));
     tests.push(eq('SD T2:坐流大运列=changSheng(运干,流支)', zl.cells[5].textContent, A.changSheng(dyGz139.gan, lnGz139.zhi)));
     tests.push(eq('SD T2:坐流流年列=changSheng(流干,流支)', zl.cells[6].textContent, A.changSheng(lnGz139.gan, lnGz139.zhi)));
-    tests.push(eq('SD T2:三垣坐运胎年列=changSheng(胎年干,运支)', zySy.cells[4].textContent, A.changSheng(data139.taiNian.gan, dyGz139.zhi)));
-    tests.push(eq('SD T2:三垣坐运身宫列=changSheng(身宫干,运支)', zySy.cells[3].textContent, A.changSheng(data139.shen.gan, dyGz139.zhi)));
-    tests.push(eq('SD T2:三垣坐流胎元列=changSheng(胎元干,流支)', zlSy.cells[1].textContent, A.changSheng(data139.tai.gan, lnGz139.zhi)));
-    tests.push(eq('SD T2:三垣坐流命宫列=changSheng(命宫干,流支)', zlSy.cells[2].textContent, A.changSheng(data139.ming.gan, lnGz139.zhi)));
+    tests.push(eq('SD T2:三垣坐运胎年列=changSheng(胎年干,运支)', zySy.cells[1].textContent, A.changSheng(data139.taiNian.gan, dyGz139.zhi)));
+    tests.push(eq('SD T2:三垣坐运身宫列=changSheng(身宫干,运支)', zySy.cells[4].textContent, A.changSheng(data139.shen.gan, dyGz139.zhi)));
+    tests.push(eq('SD T2:三垣坐流胎元列=changSheng(胎元干,流支)', zlSy.cells[2].textContent, A.changSheng(data139.tai.gan, lnGz139.zhi)));
+    tests.push(eq('SD T2:三垣坐流命宫列=changSheng(命宫干,流支)', zlSy.cells[3].textContent, A.changSheng(data139.ming.gan, lnGz139.zhi)));
 
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊', xy:'', zz:'' }, { zhi:'子', gan:'壬', xy:'', zz:'' }, true,
       { nian: data139.nian.gan, yue: data139.yue.gan, riGan: data139.ri.gan, shi: data139.shi.gan,
@@ -5299,7 +5320,7 @@ function captureScreenshot() {
     var ztg = tbl.querySelectorAll('tr[data-row-type~="zuotaiGen"]');
     tests.push(eq('SG T1:坐胎根四柱版标签', ztg[0].cells[0].textContent.trim(), '坐胎根'));
     tests.push(eq('SG T1:坐胎根四柱版年列=tongGen(年干,胎元支)', ztg[0].cells[1].textContent, A.tongGen(data152.nian.gan, data152.tai.zhi)));
-    tests.push(eq('SG T1:坐胎根三垣版命宫列=tongGen(命宫干,胎元支)', ztg[1].cells[2].textContent, A.tongGen(data152.ming.gan, data152.tai.zhi)));
+    tests.push(eq('SG T1:坐胎根三垣版命宫列=tongGen(命宫干,胎元支)', ztg[1].cells[3].textContent, A.tongGen(data152.ming.gan, data152.tai.zhi)));
     var zyg = tbl.querySelectorAll('tr[data-row-type~="zuoyunGen"]');
     tests.push(eq('SG T1:坐运根四柱版大运列有值', zyg[0].cells[5].textContent.length > 0 ? 'Y' : 'N', 'Y'));
     tests.push(eq('SG T1:坐运根三垣版身宫列有值', zyg[1].cells[4].textContent.length > 0 ? 'Y' : 'N', 'Y'));
@@ -5427,7 +5448,7 @@ function captureScreenshot() {
     tests.push(eq('GT T2:坐运根运列=tongGen(运干,运支)', zyG.cells[5].textContent, A.tongGen(dyGz141.gan, dyGz141.zhi)));
     var zmSy = tbl.querySelector('tr[data-sec~="sanyuan"][data-row-type~="zuomingGen"]');
     var syGanR = tbl.querySelector('tr[data-row-type~="sy-gan"]'), syZhiR = tbl.querySelector('tr[data-row-type~="sy-zhi"]');
-    tests.push(eq('GT T2:三垣坐命根胎年列=tongGen(胎年干,命宫支)', zmSy ? zmSy.cells[4].textContent : '', A.tongGen(pureCellText(syGanR.cells[4]), pureCellText(syZhiR.cells[2]))));
+    tests.push(eq('GT T2:三垣坐命根胎年列=tongGen(胎年干,命宫支)', zmSy ? zmSy.cells[1].textContent : '', A.tongGen(pureCellText(syGanR.cells[1]), pureCellText(syZhiR.cells[3]))));
     tests.push(eq('GT T2:值域四层词', ['本根','中根','余根','无根'].indexOf(rg.cells[1].textContent) >= 0 ? 'Y' : 'N', 'Y'));
 
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊', xy:'', zz:'' }, { zhi:'子', gan:'壬', xy:'', zz:'' }, true,
@@ -5515,9 +5536,9 @@ function captureScreenshot() {
     var syG142 = [data142.taiNian.gan, data142.tai.gan, data142.ming.gan, data142.shen.gan];
     tests.push(eq('WS T4:三垣行7列', (wys && wus && wls && wys.cells.length === 7 && wus.cells.length === 7 && wls.cells.length === 7) ? 'Y' : 'N', 'Y'));
     tests.push(eq('WS T4:三垣行标签', (wys && wus && wls) ? wys.cells[0].textContent.trim() + '/' + wus.cells[0].textContent.trim() + '/' + wls.cells[0].textContent.trim() : '', '日月旺衰/日运旺衰/日流旺衰'));
-    tests.push(eq('WS T4:日月旺衰三垣四列', wys ? [4,1,2,3].map(function(i){ return wys.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, data142.yue.zhi); }).join(',')));
-    tests.push(eq('WS T4:日运旺衰三垣四列', wus ? [4,1,2,3].map(function(i){ return wus.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, dyGz142.zhi); }).join(',')));
-    tests.push(eq('WS T4:日流旺衰三垣四列', wls ? [4,1,2,3].map(function(i){ return wls.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, lnGz142.zhi); }).join(',')));
+    tests.push(eq('WS T4:日月旺衰三垣四列', wys ? [1,2,3,4].map(function(i){ return wys.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, data142.yue.zhi); }).join(',')));
+    tests.push(eq('WS T4:日运旺衰三垣四列', wus ? [1,2,3,4].map(function(i){ return wus.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, dyGz142.zhi); }).join(',')));
+    tests.push(eq('WS T4:日流旺衰三垣四列', wls ? [1,2,3,4].map(function(i){ return wls.cells[i].textContent; }).join(',') : '', syG142.map(function(g){ return A.wangXuaiSi(g, lnGz142.zhi); }).join(',')));
     tests.push(eq('WS T4:三垣行尾占位空', (wys && wls && wys.cells[5].textContent === '' && wys.cells[6].textContent === '' && wls.cells[5].textContent === '' && wls.cells[6].textContent === '') ? 'Y' : 'N', 'Y'));
 
     R._applyDLUpdates(tbl, { zhi:'午', gan:'戊', xy:'', zz:'' }, { zhi:'子', gan:'壬', xy:'', zz:'' }, true,
@@ -5603,12 +5624,12 @@ function captureScreenshot() {
     tests.push(eq('KWZ T4:在哪空大运列', zaRows[0].cells[5].innerHTML, exp104(cross.zaiNa.dy, 'zai')));
     tests.push(eq('KWZ T4:在此空时列', ciRows[0].cells[4].innerHTML, exp104(cross.zaiCi.shi, 'ci')));
     var zaSy = tbl.querySelectorAll('tr[data-row-type~="zainakong"]')[1];
-    tests.push(eq('KWZ T4:三垣在哪空胎元列', zaSy.cells[1].innerHTML, exp104(cross.zaiNa.tai, 'zai')));
+    tests.push(eq('KWZ T4:三垣在哪空胎元列', zaSy.cells[2].innerHTML, exp104(cross.zaiNa.tai, 'zai')));
 
     // v0.104.2 裁决：胎年出池——互见两行不得出现任何胎年标签，三垣胎年格保留为空
     var ciSy104 = tbl.querySelectorAll('tr[data-row-type~="zaicikong"]')[1];
-    tests.push(eq('KWZ T7:三垣在哪空胎年格为空', zaSy.cells[4].innerHTML, ''));
-    tests.push(eq('KWZ T7:三垣在此空胎年格为空', ciSy104.cells[4].innerHTML, ''));
+    tests.push(eq('KWZ T7:三垣在哪空胎年格为空', zaSy.cells[1].innerHTML, ''));
+    tests.push(eq('KWZ T7:三垣在此空胎年格为空', ciSy104.cells[1].innerHTML, ''));
     tests.push(eq('KWZ T7:主表在哪空行无胎年标签', zaRows[0].textContent.indexOf('胎年') >= 0, false));
     tests.push(eq('KWZ T7:主表在此空行无胎年标签', ciRows[0].textContent.indexOf('胎年') >= 0, false));
 
@@ -5684,7 +5705,7 @@ function captureScreenshot() {
       var gotCols = [1,2,3,4,5,6].map(function(i) { return gr.cells[i] ? gr.cells[i].textContent : ''; });
       tests.push(eq('TG T4:年月日时+大运+流年卦名逐列一致', gotCols.join('|'), expCols.join('|')));
       tests.push(eq('TG T4:三垣卦理行胎元/命宫/身宫一致',
-        [sy.cells[1], sy.cells[2], sy.cells[3]].map(function(c) { return c ? c.textContent : ''; }).join('|'),
+        [sy.cells[2], sy.cells[3], sy.cells[4]].map(function(c) { return c ? c.textContent : ''; }).join('|'),
         [P.tai, P.ming, P.shen].map(function(p) { return strip(A.guaNames(p.gan, p.zhi)); }).join('|')));
       // T6 v0.134.0 易理扩展：天干×全部藏干（本气/中气/余气）逐一成卦，<br> 换行
       tests.push(eq('TG T6:甲戌藏干三卦', A.guaNames('甲','戌'), '雷山小过<br>雷泽归妹<br>雷火丰'));
@@ -5724,13 +5745,13 @@ function captureScreenshot() {
     tests.push(eq('TG T7:坐日卦年列=年干×日干', cgZr7 ? cgZr7.cells[1].innerHTML : '', A.guaPair(P.nian.gan, P.ri.gan)));
     tests.push(eq('TG T7:坐日卦日列空置(本柱)', cgZr7 ? cgZr7.cells[3].innerHTML : '', ''));
     var cgZrSy7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:ri"][data-sec="sanyuan"]') : null;
-    tests.push(eq('TG T7:坐日卦三垣段身列=身干×日干', cgZrSy7 ? cgZrSy7.cells[3].innerHTML : '', A.guaPair(P.shen.gan, P.ri.gan)));
+    tests.push(eq('TG T7:坐日卦三垣段身列=身干×日干', cgZrSy7 ? cgZrSy7.cells[4].innerHTML : '', A.guaPair(P.shen.gan, P.ri.gan)));
     var cgRz7 = tbl132 ? tbl132.querySelector('tr[data-cg="zuo:ri"]:not([data-sec])') : null;
     tests.push(eq('TG T7:日坐卦行标签', cgRz7 ? cgRz7.cells[0].textContent.trim() : '', '日坐卦'));
     tests.push(eq('TG T7:日坐卦月列=日干×月干', cgRz7 ? cgRz7.cells[2].innerHTML : '', A.guaPair(P.ri.gan, P.yue.gan)));
     tests.push(eq('TG T7:日坐卦日列空置(本柱)', cgRz7 ? cgRz7.cells[3].innerHTML : '', ''));
     var cgZsh7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:shen"][data-sec="sanyuan"]') : null;
-    tests.push(eq('TG T7:坐身卦三垣段身宫列空置(本柱)', cgZsh7 ? cgZsh7.cells[3].innerHTML : '', ''));
+    tests.push(eq('TG T7:坐身卦三垣段身宫列空置(本柱)', cgZsh7 ? cgZsh7.cells[4].innerHTML : '', ''));
     var cgZshM7 = tbl132 ? tbl132.querySelector('tr[data-cg="sit:shen"]:not([data-sec])') : null;
     tests.push(eq('TG T7:坐身卦四柱段年列=年干×身干', cgZshM7 ? cgZshM7.cells[1].innerHTML : '', A.guaPair(P.nian.gan, P.shen.gan)));
     tests.push(eq('TG T7:出厂隐藏', cgZr7 ? cgZr7.style.display : '', 'none'));
@@ -7562,7 +7583,7 @@ function captureScreenshot() {
       var syCntL = tblL.querySelectorAll('tr[data-sec="sanyuan"][data-row-type~="naWangYun"], tr[data-sec="sanyuan"][data-row-type~="naWangLiu"]').length;
       tests.push(eq('NWL T4:三垣区纳运/纳流行各1条', syCntL, 2));
       var mys = tblL.querySelector('tr[data-sec="sanyuan"][data-row-type~="naWangYun"]');
-      tests.push(eq('NWL T4:三垣纳运行四列=纳音×运支', mys ? [4,1,2,3].map(function(i){ return mys.cells[i].textContent.trim(); }).join(',') : '', [pdl.taiNian, pdl.tai, pdl.ming, pdl.shen].map(function(c){ return A.nayinWang(window.CONST.NAYIN[c.gan + c.zhi], dyGzL.zhi); }).join(',')));
+      tests.push(eq('NWL T4:三垣纳运行四列=纳音×运支', mys ? [1,2,3,4].map(function(i){ return mys.cells[i].textContent.trim(); }).join(',') : '', [pdl.taiNian, pdl.tai, pdl.ming, pdl.shen].map(function(c){ return A.nayinWang(window.CONST.NAYIN[c.gan + c.zhi], dyGzL.zhi); }).join(',')));
       R.setLevelPreset(0);
       R.setRowVisible('naWangYun', true);
       R.setRowVisible('naWangLiu', true);
@@ -8888,18 +8909,18 @@ function captureScreenshot() {
       var mingGan2 = d.ming.gan;
       A.setTaiji(mingGan2, 'ming', 'gan');
       R.renderChart(d, 1, 'taijiTestHost');
-      tests.push(eq(sec + ' TJ27: 命宫干设点后胎元主星换中心', syRs()[1].textContent, A.shiShen(mingGan2, d.tai.gan, false)));
+      tests.push(eq(sec + ' TJ27: 命宫干设点后胎元主星换中心', syRs()[2].textContent, A.shiShen(mingGan2, d.tai.gan, false)));
       tests.push(eq(sec + ' TJ28: 三垣设点主表日柱同步换中心', rsTds()[3].textContent, A.shiShen(mingGan2, riGan, false)));
-      tests.push(eq(sec + ' TJ29: 命宫干格套五行色圆圈', (syGanRow().cells[2].querySelector('.taiji-ring') || {}).textContent || '', mingGan2));
+      tests.push(eq(sec + ' TJ29: 命宫干格套五行色圆圈', (syGanRow().cells[3].querySelector('.taiji-ring') || {}).textContent || '', mingGan2));
       A.clearTaiji();
       R.renderChart(d, 1, 'taijiTestHost');
-      syGanRow().cells[2].click();
+      syGanRow().cells[3].click();
       var menu3 = document.getElementById('taijiMenu');
       tests.push(eq(sec + ' TJ30: 点击命宫干弹「设为新太极点（命宫干）」', menu3 ? (menu3.textContent.indexOf('设为新太极点') >= 0 && menu3.textContent.indexOf('命宫干') >= 0 ? 'Y' : 'N') : 'N', 'Y'));
       if (menu3) menu3.querySelectorAll('button')[0].click();
       tests.push(eq(sec + ' TJ31: 三垣弹窗按钮设点生效', (A.getTaiji().gan === d.ming.gan && A.getTaiji().col === 'ming' && A.getTaiji().kind === 'gan') ? 'Y' : 'N', 'Y'));
       R.renderChart(d, 1, 'taijiTestHost');
-      syGanRow().cells[2].click();
+      syGanRow().cells[3].click();
       var menu4 = document.getElementById('taijiMenu');
       tests.push(eq(sec + ' TJ32: 三垣再点同位弹「恢复日主太极点」', menu4 ? (menu4.textContent.indexOf('恢复日主太极点') >= 0 ? 'Y' : 'N') : 'N', 'Y'));
       if (menu4) menu4.querySelectorAll('button')[0].click();
@@ -8911,7 +8932,7 @@ function captureScreenshot() {
       tests.push(eq(sec + ' TJ34: 三垣藏干设点后身宫主星换中心', syRs()[4].textContent, A.shiShen(syCgGan, d.shen.gan, false)));
       A.clearTaiji();
       R.renderChart(d, 1, 'taijiTestHost');
-      tests.push(eq(sec + ' TJ35: 三垣主星还原', syRs()[1].textContent, A.shiShen(riGan, d.tai.gan, false)));
+      tests.push(eq(sec + ' TJ35: 三垣主星还原', syRs()[2].textContent, A.shiShen(riGan, d.tai.gan, false)));
     } finally {
       A.clearTaiji();
       var m = document.getElementById('taijiMenu');
@@ -9094,7 +9115,7 @@ function captureScreenshot() {
     tests.push(eq(sec + ' T18: 三垣天干格首块=天干字', syGanCell && syGanCell.querySelector('.ssh-g-g') ? syGanCell.querySelector('.ssh-g-g').textContent : '', syTaiNian ? syTaiNian.gan : ''));
     var expectSyRs = syTaiNian ? S.mapName(grp, A.shiShen(pd.ri.gan, syTaiNian.gan, false)) : '';
     tests.push(eq(sec + ' T19: 三垣胎年列组名映射', syGanCell && syGanCell.querySelector('.ssh-g-n') ? syGanCell.querySelector('.ssh-g-n').textContent : '', expectSyRs));
-    var syCgCell = host.querySelector('tr[data-row-type="sy-cg"] td:nth-child(5)');
+    var syCgCell = host.querySelector('tr[data-row-type="sy-cg"] td:nth-child(2)');
     var syLyN = syTaiNian && CONST.CANG_GAN[syTaiNian.zhi] ? CONST.CANG_GAN[syTaiNian.zhi].filter(function(l) { return l; }).length : 0;
     tests.push(eq(sec + ' T20: 三垣藏气行span数=非空层数', syCgCell ? syCgCell.querySelectorAll('.ssh-cg-g').length : 0, syLyN));
     tests.push(eq(sec + ' T21: 三垣对应名数=非空层数×组数', syCgCell ? syCgCell.querySelectorAll('.ssh-cg-n').length : 0, syLyN * 1));
@@ -9162,7 +9183,7 @@ function captureScreenshot() {
     tests.push(eq(sec + ' C05: 日柱余气干未丢失', riText.indexOf(riLy[2] || '∅') >= 0 ? 'Y' : 'N', 'Y'));
 
     var syRow = hostC.querySelector('tr[data-row-type="sy-cg"]');
-    var mingCell = syRow ? syRow.cells[2] : null;
+    var mingCell = syRow ? syRow.cells[3] : null;
     tests.push(eq(sec + ' C06: 勾主题后命宫竖排层数=藏干层数', mingCell ? mingCell.querySelectorAll('.ssh-cg-l').length : 0, mingLy.length));
     var mingText = mingCell ? mingCell.textContent : '';
     tests.push(eq(sec + ' C07: 命宫中气干未丢失', mingText.indexOf(mingLy[1] || '∅') >= 0 ? 'Y' : 'N', 'Y'));
