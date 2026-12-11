@@ -11386,6 +11386,24 @@ function captureScreenshot() {
         return getComputedStyle(sec).maxHeight === '0px' && sec.getBoundingClientRect().height === 0;
       })(), true));
       tests.push(eq('藏录:ZL06 标签行 sticky', getComputedStyle(document.getElementById('bzTabBar')).position === 'sticky', true));
+      tests.push(eq('藏录:ZL09 录入栏滚出视口浮出常驻入口', (function(){
+        var sec = document.querySelector('.input-section');
+        var fab = document.getElementById('bzInputFab');
+        if (!sec || !fab) return 'no-el';
+        window.bzCangLu(false);
+        var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (maxY < 120) return 'page-short:' + maxY;
+        window.scrollTo(0, maxY);
+        window.dispatchEvent(new Event('scroll'));
+        void sec.offsetHeight;
+        var shown = getComputedStyle(fab).display !== 'none';
+        var offTop = sec.getBoundingClientRect().bottom <= 0;
+        window.scrollTo(0, 0);
+        window.dispatchEvent(new Event('scroll'));
+        void sec.offsetHeight;
+        var gone = getComputedStyle(fab).display === 'none';
+        return shown && offTop && gone;
+      })(), true));
       var zlSec = document.querySelector('.input-section');
       zlSec.style.transition = '';
       window.bzCangLu(false);
