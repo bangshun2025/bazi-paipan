@@ -7701,6 +7701,69 @@ function captureScreenshot() {
     }
   })();
 
+  // ===== v0.157.7 HC: 横排列宽均等（大运/流年与四柱同宽 112）+ 横排分析记录可开合 =====
+  (function() {
+    tests.push({ section:'横排列宽与分析记录(v0.157.7)' });
+    var R = window.RENDER;
+    var outC = document.getElementById('output');
+    if (!R || typeof R.toggleLayoutMode !== 'function' || typeof R.toggleRecMode !== 'function' || !outC) {
+      tests.push(fail('HC 前置: RENDER 接口', '缺失'));
+      return;
+    }
+    var savedLayC = localStorage.getItem('bz_layout_h');
+    var savedRecC = localStorage.getItem('bz_rec_mode');
+    var savedTnC = window.GONGWEI ? GONGWEI.getShowTaiNian() : null;
+    var yxOnC = !outC.classList.contains('sec-yunxiang-off');
+    function colWsC(t) {
+      var hd = t ? t.querySelector('tr.hd') : null;
+      if (!hd) return [];
+      return [].slice.call(hd.cells).filter(function(c) { return getComputedStyle(c).display !== 'none'; }).map(function(c) { return Math.round(c.getBoundingClientRect().width); });
+    }
+    try {
+      if (!R.isLayoutH()) R.toggleLayoutMode();
+      if (savedTnC === false && window.GONGWEI) GONGWEI.toggleShowTaiNian(true);
+      var ppC = outC.querySelector('table.pillar-table');
+      var colsC = ppC ? ppC.querySelectorAll('colgroup > col') : [];
+      tests.push(eq('HC01: 横排右表在位', !!ppC, true));
+      tests.push(eq('HC02: 右表 colgroup 六列定宽 112', [].map.call(colsC, function(c) { return c.style.width; }).join('/'), '112px/112px/112px/112px/112px/112px'));
+      var wsC = colWsC(ppC);
+      tests.push(eq('HC03: 六列实测同宽（含大运/流年）', wsC.join('/'), '112/112/112/112/112/112'));
+      tests.push(eq('HC04: 右表宽=六列之和（余量不摊给运流）', Math.abs(Math.round(ppC.getBoundingClientRect().width) - wsC.reduce(function(a, b) { return a + b; }, 0)) <= 2, true));
+      R.setChartSecVisible('yunxiang', false);
+      tests.push(eq('HC05: 运流项关后四柱各 112', colWsC(ppC).join('/'), '112/112/112/112'));
+      tests.push(eq('HC06: 运流项关后右表收到 448', Math.abs(Math.round(ppC.getBoundingClientRect().width) - 448) <= 2, true));
+      tests.push(eq('HC07: 隐藏列 col 同步收起', [].filter.call(ppC.querySelectorAll('colgroup > col'), function(c) { return getComputedStyle(c).display === 'none'; }).length, 2));
+      R.setChartSecVisible('yunxiang', true);
+      tests.push(eq('HC08: 运流项恢复六列 672', colWsC(ppC).length === 6 && Math.abs(Math.round(ppC.getBoundingClientRect().width) - 672) <= 2, true));
+      R.setChartSecVisible('yunxiang', yxOnC);
+
+      var recC = outC.querySelector('.record-panel'), btnC = outC.querySelector('.rec-trigger');
+      var bodyC = outC.querySelector('.body-cols');
+      tests.push(eq('HC09: 横排 body 为 luck-below', !!bodyC && bodyC.classList.contains('luck-below'), true));
+      if (localStorage.getItem('bz_rec_mode') === '1') R.toggleRecMode(false);
+      tests.push(eq('HC10: 面板默认收起 (display:none)', !!recC && recC.classList.contains('open') === false && getComputedStyle(recC).display, 'none'));
+      var sioC = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = function() {};
+      try {
+        btnC.click();
+        tests.push(eq('HC11: 横排点开后面板 open', recC.classList.contains('open'), true));
+        tests.push(eq('HC12: 横排点开后 display flex（不再等重排）', getComputedStyle(recC).display, 'flex'));
+        tests.push(eq('HC13: 按钮转激活 + bz_rec_mode=1', btnC.classList.contains('active') && localStorage.getItem('bz_rec_mode'), '1'));
+        tests.push(eq('HC14: 运流区未被搬动', outC.querySelector('.luck-col').parentElement === bodyC, true));
+        btnC.click();
+        tests.push(eq('HC15: 再点收起 + 开关写 0', recC.classList.contains('open') === false && localStorage.getItem('bz_rec_mode'), '0'));
+      } finally {
+        Element.prototype.scrollIntoView = sioC;
+      }
+    } finally {
+      if (savedTnC === false && window.GONGWEI) GONGWEI.toggleShowTaiNian(false);
+      if (savedRecC === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecC);
+      if (R.isLayoutH() !== (savedLayC === '1')) R.toggleLayoutMode();
+      if (savedLayC === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayC);
+      tests.push(eq('HC 现场还原: 布局/记录/胎年已复位', R.isLayoutH() === (savedLayC === '1') && localStorage.getItem('bz_rec_mode') === savedRecC, true));
+    }
+  })();
+
   // ===== v0.129.1 流年左键纯切换不弹框、右键弹记录菜单（LP） =====
   (function() {
     tests.push({ section:'流年点击交互(v0.129.1)' });

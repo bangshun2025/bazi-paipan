@@ -1,3 +1,27 @@
+## 横排运流项列宽均等 + 横排分析记录可开合（v0.157.7，2026-12-12）
+
+**现象**（邦顺）：「横排时，时柱右边的大运流年区占的空间太大，要调均匀。」「横排时，点击分析记录不生效，请修复。」
+
+**根因**
+- ①横排右表 `.pillar-table` 走 `flex:1 1 0`（`min-width:680px`）撑满 `chart-h-row` 余宽，而 `H_CG6` 只给四柱定 112px，大运/流年两列无宽 → 余量全落在这一对列上（1600 视口实测：四柱 112×4，大运/流年各 349，右表 1147）。
+- ②`toggleRecMode()` 的开合逻辑整段包在 `if (body && !body.classList.contains('luck-below'))` 里。横排（及多选）body 恰是 `luck-below` → 只写了 `bz_rec_mode` 和按钮高亮，`.record-panel` 没拿到 `open`，面板 `display:none` 不变，要等下一次重排才冒出来。
+
+**改法**
+- `render.js H_CG6` 六列全部定宽 112px；CSS（index/standalone/standalone-split 各一处）`.chart-h-row .pillar-table` 改 `flex:0 0 auto; width:auto; min-width:0`，右表不再撑满。
+- `syncHRowHeights()` 加列宽同步：按右表表头可见格数 ×112 写 `table.style.width`（`table-layout:fixed` 只认显式 width，给 `auto` 会退回自动布局）；运流项关时同步隐藏对应 `<col>`——col 带上宽度后固定布局不随格子 `display:none` 收拢，实测右表停在 672 留两条空白列。
+- `toggleRecMode()` 补 luck-below 分支：只 `rec.classList.toggle('open', on)`，开启时 `recAutogrow` + `scrollIntoView`（横排面板在运流区下方，不滚过去等于没反应），不搬运流区。
+
+**实测**（CDP，1600 视口，1990-6-15 10:30 男）
+- 六列 112/112/112/112/112/112（原 112×4+349×2），右表 672（原 1147），整行左对齐。
+- 胎年开 112×6/672；三垣区关 672；运流项关 → 四柱 112×4、右表 448、2 个 col 收起（改前该态右表仍撑满 1035，时柱右侧空 587）。
+- 4 张不同盘格内溢出 0 处（fixed 112 不夹字）。
+- 横排点「分析记录」→ `display:flex`、按钮激活、`bz_rec_mode=1`、页面滚到面板（top 404）；再点收起 `display:none`、写 0。
+
+**断言**（+16，回归 2893 全绿）
+- HC01–HC08 列宽：colgroup 六列 112、六列实测同宽、右表宽=六列之和、运流项关后 448 且 2 col 收起、恢复 672。
+- HC09–HC15 分析记录：luck-below 判定、默认收起、点开 open/flex/按钮+落盘、运流区未被搬动、再点收起写 0；末条现场还原。
+- 变异验证：`H_CG6` 尾两列去掉定宽 → HC02 红；`toggleRecMode` 退回首版判断（luck-below 分支空转）→ HC11/HC12 红。
+
 ## 隐私开关即时重排盘面 + 截图去功能键行（v0.157.6，2026-12-12）
 
 **现象**（邦顺）：「我点隐私功能时，已打开的盘面没有同步调整出生的年月日等。要调整。」「截图功能，不需要显示功能键的内容，比如，简分，星耀，档案，agent 这一行的内容。」

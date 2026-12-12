@@ -776,6 +776,16 @@ function syncHRowHeights() {
   document.querySelectorAll('.chart-h-row').forEach(function(wrap) {
     var tabs = wrap.querySelectorAll('table.chart');
     if (tabs.length !== 2) return;
+    // 右表定宽=可见列数×112（table-layout:fixed 下 width:auto 不生效；运流项关时两列 display:none，
+    // 定宽表会把余量均摊给四柱）；<col> 带宽时固定布局不随格隐藏收拢，须同步隐藏
+    var hdB = tabs[1].querySelector('tr.hd'), nCol = 0;
+    var colsB = tabs[1].querySelectorAll('colgroup > col');
+    if (hdB) [].forEach.call(hdB.cells, function(c, i) {
+      var hidden = getComputedStyle(c).display === 'none';
+      if (colsB[i]) colsB[i].style.display = hidden ? 'none' : '';
+      if (!hidden) nCol++;
+    });
+    tabs[1].style.width = nCol ? (nCol * 112) + 'px' : '';
     var rowsA = [].slice.call(tabs[0].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var rowsB = [].slice.call(tabs[1].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var i = 0, j = 0;
@@ -1678,7 +1688,8 @@ function renderChart(data, twin, targetId, opts) {
   // v0.146.0 右表去行头列（重复的行头保留左三垣表），H_CG6 不再含 47px 首列；左表胎元空时去胎元列
   const H_CG5 = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
   const H_CG5NT = '<colgroup><col style="width:47px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
-  const H_CG6 = '<colgroup><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col><col></colgroup>';
+  // v0.157.7 运流项两列同定 112：原先无宽，右表 flex:1 撑满时余量全给大运/流年（宽屏下 349px）
+  const H_CG6 = '<colgroup><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"><col style="width:112px"></colgroup>';
   const RL_CELL_RE = /^<tr([^>]*)><t([dh]) class="rl">[\s\S]*?<\/t\2>/;
   function hDelCellIdx(row, idx) { // sy 行结构固定 [rl,taiNian,tai,ming,shen,...]；胎元列=idx2（部分行胎元格无 data-pk，按索引删）
     var i = -1;
@@ -4301,10 +4312,18 @@ function toggleRecMode(force, root) {
   try { localStorage.setItem(LS_REC_MODE, on ? '1' : '0'); } catch (e) {}
   var out = root || (document.getElementById('output'));
   var body = out && out.querySelector ? out.querySelector('.body-cols') : null;
-  if (body && !body.classList.contains('luck-below')) {
+  var rec = body ? body.querySelector('.record-panel') : null;
+  if (body && body.classList.contains('luck-below')) {
+    // 横排/多选：运流区已在下方无需搬，只开合面板（原先整段跳过，点了没反应）
+    if (rec) rec.classList.toggle('open', on);
+    if (rec && on) {
+      var taH = rec.querySelector('.rec-text');
+      if (taH) recAutogrow(taH);
+      if (!root && rec.scrollIntoView) rec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  } else if (body) {
     var main = body.querySelector('.main-col');
     var luck = body.querySelector('.luck-col');
-    var rec = body.querySelector('.record-panel');
     if (main && luck && rec) {
       if (on) {
         rec.classList.add('open');
