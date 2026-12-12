@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.4 | 2026-12-11 -->
+<!-- 八字排盘 ·  从真版 v0.157.5 | 2026-12-12 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
@@ -26999,6 +26999,18 @@ function resetScreenshotBtn() {
   }
 }
 
+// v0.157.5 截图口径：大运/流年的红色块状高亮不上图，只清克隆体（屏幕高亮不动，红字标注保留）
+// .sep 的 inset 阴影会被 html2canvas 画成整格实色块，必须一并清掉（左边框细线保留）
+function stripShotHighlights(clone) {
+  var tints = clone.querySelectorAll('.col-dy, .col-ln, .luck-table .cell.cc, .luck-table .cell.msel, .luck-table .liu-row .li.msel');
+  for (var i = 0; i < tints.length; i++) {
+    tints[i].style.backgroundColor = 'transparent';
+    tints[i].style.boxShadow = 'none';
+  }
+  var seps = clone.querySelectorAll('.chart .sep');
+  for (var j = 0; j < seps.length; j++) seps[j].style.boxShadow = 'none';
+}
+
 // 排盘结果一键截图：克隆 #output → 离屏渲染 → PNG 长图下载
 function captureScreenshot() {
   var output = document.getElementById('output');
@@ -27038,6 +27050,7 @@ function captureScreenshot() {
         + 'width:' + ((output.offsetWidth || 1300) + SHOT_PAD * 2) + 'px;'
         + 'background:var(--c-paper);';
       var clone = output.cloneNode(true);
+      stripShotHighlights(clone);
       clone.style.padding = '0 ' + SHOT_PAD + 'px';
       holder.appendChild(clone);
       document.body.appendChild(holder);
@@ -28651,6 +28664,120 @@ function captureScreenshot() {
     tests.push(eq('截图:T06 不抛异常', threw === null, true));
     tests.push(eq('截图:T06 无下载触发', clickCount === 0, true));
     tests.push(eq('截图:T06 无离屏残留', document.getElementById('screenshotHolder') ? '有残留' : '无残留', '无残留'));
+
+    // v0.157.5 T07: 截图克隆体剔除大运/流年红色块（真实渲染结构端到端：桩 html2canvas 截获离屏克隆体）
+    var R7 = window.RENDER;
+    var pd7 = paipan('截图高亮', '男', 1990, 6, 15, 10, 30);
+    var wrap7 = document.createElement('div');
+    wrap7.style.display = 'none';
+    var body7 = document.createElement('div');
+    body7.id = 'tst-shot7';
+    body7.style.display = 'none';
+    wrap7.appendChild(body7);
+    document.body.appendChild(wrap7);
+    var prevReady7 = screenshotEngineReady;
+    var prevH2c7 = window.html2canvas;
+    var prevHtml7 = out ? out.innerHTML : '';
+    var got7 = null, live7 = null, nDy7 = 0, nLn7 = 0, nCc7 = 0, nMs7 = 0, nMl7 = 0, prevMsel7 = null;
+    try {
+      body7._paipanData = pd7;
+      R7.renderChart(pd7, undefined, 'tst-shot7');
+      nDy7 = body7.querySelectorAll('.chart .col-dy').length;
+      nLn7 = body7.querySelectorAll('.chart .col-ln').length;
+      nCc7 = body7.querySelectorAll('.luck-table .cell.cc').length;
+      var cPick7 = body7.querySelector('.luck-table .cell[data-dy]:not(.cc)');
+      var lPick7 = body7.querySelector('.luck-table .liu-row .li[data-di]:not([data-di="-1"]):not(.cur)');
+      prevMsel7 = R7.multiDLState();
+      R7.setMultiDLState({
+        on: true,
+        dys: cPick7 ? [parseInt(cPick7.dataset.dy)] : [],
+        lns: lPick7 ? [pd7.daYun[parseInt(lPick7.dataset.di)].startYear + parseInt(lPick7.dataset.li)] : [],
+        lms: [],
+        lds: []
+      });
+      R7.refreshMselHi(body7);
+      nMs7 = body7.querySelectorAll('.luck-table .cell.msel').length;
+      nMl7 = body7.querySelectorAll('.luck-table .liu-row .li.msel').length;
+      tests.push(eq('截图:T07 前置 真实盘有大运列', nDy7 > 0, true));
+      tests.push(eq('截图:T07 前置 真实盘有流年列', nLn7 > 0, true));
+      tests.push(eq('截图:T07 前置 真实盘有当前大运标亮', nCc7 > 0, true));
+      tests.push(eq('截图:T07 前置 真实盘有当前流年红字', body7.querySelectorAll('.luck-table .liu-row .li.cur').length > 0, true));
+      tests.push(eq('截图:T07 前置 多选态有标亮大运格', nMs7 > 0, true));
+      tests.push(eq('截图:T07 前置 多选态有标亮流年格', nMl7 > 0, true));
+      out.innerHTML = '<div class="person-info">占位</div>' + body7.innerHTML;
+      screenshotEngineReady = true;
+      window.html2canvas = function(el) {
+        function plain7(sel, withBg) {
+          var ns = el.querySelectorAll(sel), ok = ns.length > 0;
+          for (var i = 0; i < ns.length; i++) {
+            var cs = getComputedStyle(ns[i]);
+            if (cs.boxShadow !== 'none' || (withBg && cs.backgroundColor !== 'rgba(0, 0, 0, 0)')) ok = false;
+          }
+          return ok;
+        }
+        var cur7 = el.querySelector('.luck-table .liu-row .li.cur');
+        var cell7 = el.querySelector('.luck-table .cell:not(.cc):not(.msel)');
+        got7 = {
+          dy: el.querySelectorAll('.chart .col-dy').length,
+          ln: el.querySelectorAll('.chart .col-ln').length,
+          cc: el.querySelectorAll('.luck-table .cell.cc').length,
+          dyPlain: plain7('.chart .col-dy', true),
+          lnPlain: plain7('.chart .col-ln', true),
+          sepPlain: plain7('.chart .sep', false),
+          ccPlain: plain7('.luck-table .cell.cc', true),
+          ms: el.querySelectorAll('.luck-table .cell.msel').length,
+          ml: el.querySelectorAll('.luck-table .liu-row .li.msel').length,
+          msPlain: plain7('.luck-table .cell.msel', true),
+          mlPlain: plain7('.luck-table .liu-row .li.msel', true),
+          curKept: !!cur7 && cur7.style.backgroundColor === '' && cur7.style.boxShadow === '',
+          cellKept: !!cell7 && cell7.style.backgroundColor === '' && cell7.style.boxShadow === '',
+          sepBorder: getComputedStyle(el.querySelector('.chart .sep')).borderLeftWidth
+        };
+        return Promise.reject(new Error('T07 桩'));
+      };
+      HTMLAnchorElement.prototype.click = function() {};
+      captureScreenshot();
+      var liveDy7 = out.querySelector('.chart .col-dy');
+      var liveCc7 = out.querySelector('.luck-table .cell.cc');
+      var liveMs7 = out.querySelector('.luck-table .cell.msel');
+      live7 = {
+        inlineKept: !!liveDy7 && liveDy7.style.backgroundColor === '' && !!liveCc7 && liveCc7.style.boxShadow === '',
+        ccBg: liveCc7 ? getComputedStyle(liveCc7).backgroundColor : '',
+        msBg: liveMs7 ? getComputedStyle(liveMs7).backgroundColor : ''
+      };
+    } catch (e7) {
+      tests.push(fail('截图:T07 执行异常', (e7 && e7.message) || String(e7)));
+    } finally {
+      if (prevMsel7) R7.setMultiDLState(prevMsel7);
+      screenshotEngineReady = prevReady7;
+      window.html2canvas = prevH2c7;
+      if (out) out.innerHTML = prevHtml7;
+      var h7 = document.getElementById('screenshotHolder');
+      if (h7 && h7.parentNode) h7.parentNode.removeChild(h7);
+      if (wrap7.parentNode) wrap7.parentNode.removeChild(wrap7);
+    }
+    if (got7) {
+      tests.push(eq('截图:T07 克隆体大运列仍在', got7.dy, nDy7));
+      tests.push(eq('截图:T07 克隆体流年列仍在', got7.ln, nLn7));
+      tests.push(eq('截图:T07 克隆体当前大运格仍在', got7.cc, nCc7));
+      tests.push(eq('截图:T07 克隆体大运列无底色', got7.dyPlain, true));
+      tests.push(eq('截图:T07 克隆体流年列无底色', got7.lnPlain, true));
+      tests.push(eq('截图:T07 克隆体 sep 无内阴影', got7.sepPlain, true));
+      tests.push(eq('截图:T07 克隆体当前大运格无底色无框', got7.ccPlain, true));
+      tests.push(eq('截图:T07 克隆体多选大运格仍在', got7.ms, nMs7));
+      tests.push(eq('截图:T07 克隆体多选流年格仍在', got7.ml, nMl7));
+      tests.push(eq('截图:T07 克隆体多选大运格无底色无框', got7.msPlain, true));
+      tests.push(eq('截图:T07 克隆体多选流年格无底色无框', got7.mlPlain, true));
+      tests.push(eq('截图:T07 克隆体当前流年红字保留', got7.curKept, true));
+      tests.push(eq('截图:T07 克隆体普通格未被改写', got7.cellKept, true));
+      tests.push(eq('截图:T07 克隆体 sep 左边框细线保留', parseFloat(got7.sepBorder) > 0, true));
+    }
+    if (live7) {
+      tests.push(eq('截图:T07 活盘高亮未被改写', live7.inlineKept, true));
+      tests.push(eq('截图:T07 活盘当前大运格仍是红底', live7.ccBg !== 'rgba(0, 0, 0, 0)', true));
+      tests.push(eq('截图:T07 活盘多选大运格仍是红底', live7.msBg !== '' && live7.msBg !== 'rgba(0, 0, 0, 0)', true));
+    }
+    tests.push(eq('截图:T07 无离屏残留', document.getElementById('screenshotHolder') ? '有残留' : '无残留', '无残留'));
   })();
 
   // ===== v0.25.0 宫位配置保护 T01-T06（GONGWEI 纯逻辑，gongwei.js 在 main 前加载可同步断言）=====
