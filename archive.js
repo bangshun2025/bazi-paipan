@@ -382,10 +382,10 @@ function togglePrivacy() {
   refreshArchiveModalIfOpen();
   // 输入框遮罩随开关刷新（v0.106.0）
   if (window.APP && typeof APP.applyInputPrivacy === 'function') APP.applyInputPrivacy();
-  // 对比卡卡头名字随开关刷新。此处曾调 APP.doPaipan() 重排整张盘面（实测 47ms），
-  // 但盘面 header v0.106.0 起固定走 getChartDisplayName（艺名/匿名，不随开关变化），
-  // 这次重排纯属浪费，已删。
+  // 对比卡卡头名字随开关刷新
   if (window.COMPARE && typeof COMPARE.refreshNames === 'function') COMPARE.refreshNames();
+  // header 生辰（bzMetaDate）是渲染期按隐私烘死的，开关后必须重排当前盘，否则屏幕停在旧口径
+  if (window.BZ_TABS && typeof BZ_TABS.rerenderActive === 'function') BZ_TABS.rerenderActive();
 }
 
 // 档案保存后刷新弹窗列表（如果弹窗当前可见）

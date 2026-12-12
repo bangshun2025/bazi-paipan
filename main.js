@@ -1411,6 +1411,13 @@ function stripShotHighlights(clone) {
   }
   var seps = clone.querySelectorAll('.chart .sep');
   for (var j = 0; j < seps.length; j++) seps[j].style.boxShadow = 'none';
+  var bars = clone.querySelectorAll('.top-bar');
+  for (var b = 0; b < bars.length; b++) {
+    var kids = bars[b].children;
+    for (var n = kids.length - 1; n >= 0; n--) {
+      if (!kids[n].classList || !kids[n].classList.contains('person-info')) kids[n].style.display = 'none';
+    }
+  }
 }
 
 // 排盘结果一键截图：克隆 #output → 离屏渲染 → PNG 长图下载
@@ -1739,6 +1746,25 @@ function captureScreenshot() {
     showTab(i);
     renderBar();
     persist();
+  }
+
+  // 隐私开关只重排当前可见盘：header 生辰遮罩是渲染期烘死的，其余标签激活时本就重排
+  function rerenderActive() {
+    var t = tabs[active];
+    if (!t || t.kind || !t.form) return false;
+    ARCHIVE.setFormData(t.form, true);
+    RENDER.doPaipan();
+    if (typeof RENDER.setMultiDLState === 'function') {
+      RENDER.setMultiDLState(t.mdl || { on: false });
+      if (typeof RENDER.syncMultiDLBtn === 'function') RENDER.syncMultiDLBtn();
+      if (typeof RENDER.applyMultiDL === 'function' && el('output')._paipanData) {
+        RENDER.applyMultiDL(el('output'), el('output')._paipanData);
+      }
+      if (typeof RENDER.refreshMselHi === 'function') RENDER.refreshMselHi(el('output'));
+    }
+    if (typeof RENDER.applyLevelRows === 'function') RENDER.applyLevelRows();
+    snapshot();
+    return true;
   }
 
   // 按「姓名+性别+公历生日」认领档案编号；同名同性别但生日不同的档案绝不互相认领
@@ -2078,7 +2104,7 @@ function captureScreenshot() {
     for (var i = 0; i < tabs.length; i++) { titles.push(tabs[i].title); ids.push(tabs[i].id); }
     return { count: tabs.length, active: active, titles: titles, ids: ids };
   }
-  window.BZ_TABS = { paipanClick: paipanClick, routePaipan: routePaipan, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive, nameFamily: nameFamily, collapseDupTabs: collapseDupTabs };
+  window.BZ_TABS = { paipanClick: paipanClick, routePaipan: routePaipan, openFromArchive: openFromArchive, activate: activate, close: close, info: info, restore: restore, newBlank: newBlank, syncCompare: syncCompare, moveTab: moveTab, snapshotActive: snapshotActive, nameFamily: nameFamily, collapseDupTabs: collapseDupTabs, rerenderActive: rerenderActive };
 })();
 
 // ===== v0.119.0 盘面缩放滑条（拖动即时缩放 50%~100%；v0.119.1 工具栏不动，缩放以 transform:scale 涂顶栏以下子元素，width/负margin 补偿占位；一屏 fit 只算顶栏以下内容）=====
@@ -3080,7 +3106,7 @@ function captureScreenshot() {
     var prevReady7 = screenshotEngineReady;
     var prevH2c7 = window.html2canvas;
     var prevHtml7 = out ? out.innerHTML : '';
-    var got7 = null, live7 = null, nDy7 = 0, nLn7 = 0, nCc7 = 0, nMs7 = 0, nMl7 = 0, prevMsel7 = null;
+    var got7 = null, live7 = null, nDy7 = 0, nLn7 = 0, nCc7 = 0, nMs7 = 0, nMl7 = 0, nTool7 = 0, prevMsel7 = null;
     try {
       body7._paipanData = pd7;
       R7.renderChart(pd7, undefined, 'tst-shot7');
@@ -3106,6 +3132,8 @@ function captureScreenshot() {
       tests.push(eq('截图:T07 前置 真实盘有当前流年红字', body7.querySelectorAll('.luck-table .liu-row .li.cur').length > 0, true));
       tests.push(eq('截图:T07 前置 多选态有标亮大运格', nMs7 > 0, true));
       tests.push(eq('截图:T07 前置 多选态有标亮流年格', nMl7 > 0, true));
+      nTool7 = body7.querySelectorAll('.top-bar > :not(.person-info)').length;
+      tests.push(eq('截图:T07 前置 真实盘有功能键按钮组', nTool7 > 0, true));
       out.innerHTML = '<div class="person-info">占位</div>' + body7.innerHTML;
       screenshotEngineReady = true;
       window.html2canvas = function(el) {
@@ -3133,7 +3161,10 @@ function captureScreenshot() {
           mlPlain: plain7('.luck-table .liu-row .li.msel', true),
           curKept: !!cur7 && cur7.style.backgroundColor === '' && cur7.style.boxShadow === '',
           cellKept: !!cell7 && cell7.style.backgroundColor === '' && cell7.style.boxShadow === '',
-          sepBorder: getComputedStyle(el.querySelector('.chart .sep')).borderLeftWidth
+          sepBorder: getComputedStyle(el.querySelector('.chart .sep')).borderLeftWidth,
+          toolHidden: el.querySelectorAll('.top-bar > :not(.person-info)').length === nTool7
+            && Array.prototype.every.call(el.querySelectorAll('.top-bar > :not(.person-info)'), function(c) { return getComputedStyle(c).display === 'none'; }),
+          piKept: (function() { var p7 = el.querySelector('.top-bar > .person-info'); return !!p7 && getComputedStyle(p7).display !== 'none'; })()
         };
         return Promise.reject(new Error('T07 桩'));
       };
@@ -3145,7 +3176,8 @@ function captureScreenshot() {
       live7 = {
         inlineKept: !!liveDy7 && liveDy7.style.backgroundColor === '' && !!liveCc7 && liveCc7.style.boxShadow === '',
         ccBg: liveCc7 ? getComputedStyle(liveCc7).backgroundColor : '',
-        msBg: liveMs7 ? getComputedStyle(liveMs7).backgroundColor : ''
+        msBg: liveMs7 ? getComputedStyle(liveMs7).backgroundColor : '',
+        toolKept: Array.prototype.every.call(out.querySelectorAll('.top-bar > :not(.person-info)'), function(c) { return c.style.display !== 'none'; })
       };
     } catch (e7) {
       tests.push(fail('截图:T07 执行异常', (e7 && e7.message) || String(e7)));
@@ -3173,11 +3205,14 @@ function captureScreenshot() {
       tests.push(eq('截图:T07 克隆体当前流年红字保留', got7.curKept, true));
       tests.push(eq('截图:T07 克隆体普通格未被改写', got7.cellKept, true));
       tests.push(eq('截图:T07 克隆体 sep 左边框细线保留', parseFloat(got7.sepBorder) > 0, true));
+      tests.push(eq('截图:T07 克隆体功能键按钮组全部隐藏', got7.toolHidden, true));
+      tests.push(eq('截图:T07 克隆体姓名生辰行仍在', got7.piKept, true));
     }
     if (live7) {
       tests.push(eq('截图:T07 活盘高亮未被改写', live7.inlineKept, true));
       tests.push(eq('截图:T07 活盘当前大运格仍是红底', live7.ccBg !== 'rgba(0, 0, 0, 0)', true));
       tests.push(eq('截图:T07 活盘多选大运格仍是红底', live7.msBg !== '' && live7.msBg !== 'rgba(0, 0, 0, 0)', true));
+      tests.push(eq('截图:T07 活盘功能键按钮组未被隐藏', live7.toolKept, true));
     }
     tests.push(eq('截图:T07 无离屏残留', document.getElementById('screenshotHolder') ? '有残留' : '无残留', '无残留'));
   })();
@@ -4569,6 +4604,22 @@ function captureScreenshot() {
     var info3 = BZ_TABS.info();
     tests.push(eq('TF07 改参数排盘开新标签', info3.count, c3 + 1));
     tests.push(eq('TF08 新标签表单为丙盘', document.getElementById('inName').value, '测试丙判重'));
+    // v0.157.6 P06: 隐私开关即时重排当前盘（header 生辰是渲染期烘死的，不重排则停在旧口径）
+    var pvPrev6 = ARCHIVE.getPrivacyMode();
+    function meta6() { var m6 = document.querySelector('#output .person-info .meta'); return m6 ? m6.textContent.trim() : ''; }
+    try {
+      ARCHIVE.setPrivacyMode(false);
+      BZ_TABS.activate(info3.active);
+      tests.push(eq('脱敏:P06 前置 隐私关生辰明文', meta6().indexOf('2001年3月3日') >= 0, true));
+      ARCHIVE.togglePrivacy();
+      tests.push(eq('脱敏:P06 开隐私后当前盘立即遮蔽', meta6().indexOf('****年**月**日') >= 0 && meta6().indexOf('2001') < 0, true));
+      tests.push(eq('脱敏:P06 开隐私后标签未切换', BZ_TABS.info().active, info3.active));
+      ARCHIVE.togglePrivacy();
+      tests.push(eq('脱敏:P06 关隐私后当前盘立即复原', meta6().indexOf('2001年3月3日') >= 0, true));
+    } finally {
+      ARCHIVE.setPrivacyMode(pvPrev6);
+      if (pvPrev6) BZ_TABS.rerenderActive();
+    }
     // v0.131.2 编号判重：同参数不同编号是两个档案各自开标签；档案改内容后编号命中原地刷新
     var archD1 = { id: 'tf90001', name: '测试丁判重', gender: '男', year: 1975, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false };
     var archD2 = { id: 'tf90002', name: '测试丁判重', gender: '男', year: 1975, month: 5, day: 5, hour: 10, min: 0, calendarType: 'solar', useSolar: false };
@@ -4708,6 +4759,21 @@ function captureScreenshot() {
     tests.push(eq('move 后卡序同步翻转', document.querySelector('#cmpTrack .cmp-card').getAttribute('data-key'), 'current'));
     var sil = document.querySelector('#cmpTrack .cmp-card .cmp-card-siling');
     tests.push(eq('对比卡人元司令行存在', sil ? 'Y' : 'N', 'Y'));
+    // v0.157.6 P07: 隐私开关后对比卡生辰随开关刷新（卡头日期是建卡时按隐私烘死的）
+    var pvPrev7 = ARCHIVE.getPrivacyMode();
+    try {
+      var cardMetas7 = document.querySelectorAll('#cmpTrack .cmp-card .cmp-card-meta');
+      tests.push(eq('脱敏:P07 前置 对比卡有生辰行', cardMetas7.length > 0, true));
+      ARCHIVE.setPrivacyMode(false);
+      C.refreshNames();
+      tests.push(eq('脱敏:P07 隐私关 对比卡生辰明文', Array.prototype.every.call(cardMetas7, function(m7c) { return m7c.textContent.indexOf('年') >= 0 && m7c.textContent.indexOf('****') < 0; }), true));
+      ARCHIVE.setPrivacyMode(true);
+      C.refreshNames();
+      tests.push(eq('脱敏:P07 隐私开 对比卡生辰全部遮蔽', Array.prototype.every.call(cardMetas7, function(m7c) { return m7c.textContent.indexOf('****年**月**日') >= 0; }), true));
+    } finally {
+      ARCHIVE.setPrivacyMode(pvPrev7);
+      C.refreshNames();
+    }
     var mSil = ARCHIVE.getFormData();
     tests.push(eq('司令文本与算法一致', sil.textContent, ALGO.renYuanSiLing(mSil.year, mSil.month, mSil.day, mSil.hour, mSil.min || 0)));
     var headEl = sil.closest('.cmp-card-head');

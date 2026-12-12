@@ -7066,6 +7066,8 @@ function cmpRefreshNames() {
     cards[c].setAttribute('data-name', m.name);
     var nameEl = cards[c].querySelector('.cmp-card-name');
     if (nameEl) nameEl.textContent = m.name;
+    var metaEl = cards[c].querySelector('.cmp-card-meta');
+    if (metaEl) metaEl.textContent = bzMetaDate(m.year, m.month, m.day, m.hour, m.min || 0);
   }
 }
 
