@@ -776,16 +776,38 @@ function syncHRowHeights() {
   document.querySelectorAll('.chart-h-row').forEach(function(wrap) {
     var tabs = wrap.querySelectorAll('table.chart');
     if (tabs.length !== 2) return;
-    // 右表定宽=可见列数×112（table-layout:fixed 下 width:auto 不生效；运流项关时两列 display:none，
-    // 定宽表会把余量均摊给四柱）；<col> 带宽时固定布局不随格隐藏收拢，须同步隐藏
-    var hdB = tabs[1].querySelector('tr.hd'), nCol = 0;
-    var colsB = tabs[1].querySelectorAll('colgroup > col');
-    if (hdB) [].forEach.call(hdB.cells, function(c, i) {
-      var hidden = getComputedStyle(c).display === 'none';
-      if (colsB[i]) colsB[i].style.display = hidden ? 'none' : '';
-      if (!hidden) nCol++;
+    // v0.157.8 横排列宽均等填满：三垣表(Na 列，首列盘式行头 47px) + 四柱表(Nb 列) 合成一条等宽网格，
+    // 表宽按可见列数分掉整行余量，右端不留空白（v0.157.7 六列各定 112，时柱右侧空出 474px）。
+    // 坑：table-layout:fixed 只认显式宽度；<col> 带宽后列不随格 display:none 收拢，两处都要同步。
+    var gapW = parseFloat(getComputedStyle(wrap).columnGap) || 0;
+    var needW = wrap.clientWidth - gapW - 8;   // 8≈两表边框余量，防合计超宽把右表挤到下一行
+    var nA = 0, nB = 0, headW = 0, info = [];
+    [0, 1].forEach(function(t) {
+      var hd = tabs[t].querySelector('tr.hd');
+      var cols = tabs[t].querySelectorAll('colgroup > col');
+      var list = [];
+      var tabHidden = getComputedStyle(tabs[t]).display === 'none';
+      if (hd && !tabHidden) [].forEach.call(hd.cells, function(c, i) {
+        var hidden = getComputedStyle(c).display === 'none';
+        if (cols[i]) cols[i].style.display = hidden ? 'none' : '';
+        if (hidden) return;
+        if (t === 0 && i === 0) {   // 盘式行头列保持定宽（读 <col> 声明值，格 rect 还含边框会多算）
+          headW = parseFloat((cols[i] && cols[i].style.width) || '') || c.getBoundingClientRect().width;
+          return;
+        }
+        list.push(i);
+      });
+      info[t] = { cols: cols, list: list };
+      if (t === 0) nA = list.length; else nB = list.length;
     });
-    tabs[1].style.width = nCol ? (nCol * 112) + 'px' : '';
+    var cw = 0;
+    if (nA + nB) cw = Math.max(72, Math.floor((needW - headW) / (nA + nB)));
+    if (cw) {
+      info[0].list.forEach(function(i) { info[0].cols[i].style.width = cw + 'px'; });
+      info[1].list.forEach(function(i) { info[1].cols[i].style.width = cw + 'px'; });
+    }
+    tabs[0].style.width = (nA && cw) ? Math.round(headW + nA * cw) + 'px' : '';
+    tabs[1].style.width = (nB && cw) ? (nB * cw) + 'px' : '';
     var rowsA = [].slice.call(tabs[0].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var rowsB = [].slice.call(tabs[1].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var i = 0, j = 0;
@@ -797,11 +819,19 @@ function syncHRowHeights() {
         var h = Math.max(ha, hb);
         if (h > 0 && Math.abs(ha - hb) > 0.5) { rowsA[i].style.height = h + 'px'; rowsB[j].style.height = h + 'px'; }
         i++; j++;
-      } else if (H_SY_ONLY[ta]) { rowsA[i].style.height = ''; i++; }
+      }       else if (H_SY_ONLY[ta]) { rowsA[i].style.height = ''; i++; }
       else break;
     }
   });
 }
+
+// 列宽按 wrap.clientWidth 现算，窗口变宽/变窄后需重算，否则列宽停在旧值（会留白或挤行）
+var _hWidthTimer = null;
+window.addEventListener('resize', function() {
+  clearTimeout(_hWidthTimer);
+  _hWidthTimer = setTimeout(syncHRowHeights, 120);
+});
+
 
 // ===== v0.48.0 双胞胎卡区显隐（同步对比卡勾选；状态独立于 _cmpSecs，默认全显示） =====
 // 运流项=时柱右侧大运/流年列；运流区/节气区作用于 .bz-twin-shared（luck-section/jieqi-section 在卡外）
@@ -1113,6 +1143,8 @@ function applyTaiNianColumn(root) {
       if (row && row.classList && row.classList.contains('hd')) break;
     }
   }
+  // 胎年列开合改变了可见列数，横排等宽网格要重算（否则列宽停在旧值，两表合计超宽会换行）
+  if (typeof syncHRowHeights === 'function') syncHRowHeights();
 }
 
 // ============ buildPillarRows：抽取四柱+三垣行生成逻辑 ============

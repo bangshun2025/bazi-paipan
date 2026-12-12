@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 八字排盘 ·  从真版 v0.157.7 | 2026-12-12 -->
+<!-- 八字排盘 ·  从真版 v0.157.8 | 2026-12-12 -->
 <!-- v0.156.1: 三垣列序定案 —— 胎年回首位（年柱正下方）不再运行期移位，胎元/命宫/身宫依次对齐月/日/时柱，身宫恒定在时柱下方；关闭「显示胎年」只隐藏格子本身、保留列宽，其余三格位置不动；宫位标签行改为同序（胎年居首）；新增 TN12 三条列对齐断言。断言 2825 全绿。 -->
 <!-- v0.100.4: ✦ Agent 卡片库升级 —— 卡片头带昵称/标签（摘引 80→160 字），同名或同四柱、有记录的重点卡片附「▤ 卡片内容」分析记录全文（单维截 1500 字，总预算 18000 字封顶、至多 12 卡），其余保持一行摘要；上下文条加「全文 N 卡」。断言 +2（AGT T16/T17）。 -->
 <!-- v0.100.3: 热修 —— AGT T10 测试隔离缺陷：AGT 段接管 window._paipanData 时未接管 #output 容器挂载点，而 dataNow() 容器优先，AUD 段渲染后容器有值导致会话键指纹错位（线上 ?test=1 出现第 6 条失败）。修复后 AGT 15 条全绿，回归回到既有 5 条环境失败口径。功能与 v0.100.2 相同。 -->
@@ -15825,16 +15825,38 @@ function syncHRowHeights() {
   document.querySelectorAll('.chart-h-row').forEach(function(wrap) {
     var tabs = wrap.querySelectorAll('table.chart');
     if (tabs.length !== 2) return;
-    // 右表定宽=可见列数×112（table-layout:fixed 下 width:auto 不生效；运流项关时两列 display:none，
-    // 定宽表会把余量均摊给四柱）；<col> 带宽时固定布局不随格隐藏收拢，须同步隐藏
-    var hdB = tabs[1].querySelector('tr.hd'), nCol = 0;
-    var colsB = tabs[1].querySelectorAll('colgroup > col');
-    if (hdB) [].forEach.call(hdB.cells, function(c, i) {
-      var hidden = getComputedStyle(c).display === 'none';
-      if (colsB[i]) colsB[i].style.display = hidden ? 'none' : '';
-      if (!hidden) nCol++;
+    // v0.157.8 横排列宽均等填满：三垣表(Na 列，首列盘式行头 47px) + 四柱表(Nb 列) 合成一条等宽网格，
+    // 表宽按可见列数分掉整行余量，右端不留空白（v0.157.7 六列各定 112，时柱右侧空出 474px）。
+    // 坑：table-layout:fixed 只认显式宽度；<col> 带宽后列不随格 display:none 收拢，两处都要同步。
+    var gapW = parseFloat(getComputedStyle(wrap).columnGap) || 0;
+    var needW = wrap.clientWidth - gapW - 8;   // 8≈两表边框余量，防合计超宽把右表挤到下一行
+    var nA = 0, nB = 0, headW = 0, info = [];
+    [0, 1].forEach(function(t) {
+      var hd = tabs[t].querySelector('tr.hd');
+      var cols = tabs[t].querySelectorAll('colgroup > col');
+      var list = [];
+      var tabHidden = getComputedStyle(tabs[t]).display === 'none';
+      if (hd && !tabHidden) [].forEach.call(hd.cells, function(c, i) {
+        var hidden = getComputedStyle(c).display === 'none';
+        if (cols[i]) cols[i].style.display = hidden ? 'none' : '';
+        if (hidden) return;
+        if (t === 0 && i === 0) {   // 盘式行头列保持定宽（读 <col> 声明值，格 rect 还含边框会多算）
+          headW = parseFloat((cols[i] && cols[i].style.width) || '') || c.getBoundingClientRect().width;
+          return;
+        }
+        list.push(i);
+      });
+      info[t] = { cols: cols, list: list };
+      if (t === 0) nA = list.length; else nB = list.length;
     });
-    tabs[1].style.width = nCol ? (nCol * 112) + 'px' : '';
+    var cw = 0;
+    if (nA + nB) cw = Math.max(72, Math.floor((needW - headW) / (nA + nB)));
+    if (cw) {
+      info[0].list.forEach(function(i) { info[0].cols[i].style.width = cw + 'px'; });
+      info[1].list.forEach(function(i) { info[1].cols[i].style.width = cw + 'px'; });
+    }
+    tabs[0].style.width = (nA && cw) ? Math.round(headW + nA * cw) + 'px' : '';
+    tabs[1].style.width = (nB && cw) ? (nB * cw) + 'px' : '';
     var rowsA = [].slice.call(tabs[0].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var rowsB = [].slice.call(tabs[1].rows).filter(function(tr) { return tr.offsetParent !== null; });
     var i = 0, j = 0;
@@ -15846,11 +15868,19 @@ function syncHRowHeights() {
         var h = Math.max(ha, hb);
         if (h > 0 && Math.abs(ha - hb) > 0.5) { rowsA[i].style.height = h + 'px'; rowsB[j].style.height = h + 'px'; }
         i++; j++;
-      } else if (H_SY_ONLY[ta]) { rowsA[i].style.height = ''; i++; }
+      }       else if (H_SY_ONLY[ta]) { rowsA[i].style.height = ''; i++; }
       else break;
     }
   });
 }
+
+// 列宽按 wrap.clientWidth 现算，窗口变宽/变窄后需重算，否则列宽停在旧值（会留白或挤行）
+var _hWidthTimer = null;
+window.addEventListener('resize', function() {
+  clearTimeout(_hWidthTimer);
+  _hWidthTimer = setTimeout(syncHRowHeights, 120);
+});
+
 
 // ===== v0.48.0 双胞胎卡区显隐（同步对比卡勾选；状态独立于 _cmpSecs，默认全显示） =====
 // 运流项=时柱右侧大运/流年列；运流区/节气区作用于 .bz-twin-shared（luck-section/jieqi-section 在卡外）
@@ -16162,6 +16192,8 @@ function applyTaiNianColumn(root) {
       if (row && row.classList && row.classList.contains('hd')) break;
     }
   }
+  // 胎年列开合改变了可见列数，横排等宽网格要重算（否则列宽停在旧值，两表合计超宽会换行）
+  if (typeof syncHRowHeights === 'function') syncHRowHeights();
 }
 
 // ============ buildPillarRows：抽取四柱+三垣行生成逻辑 ============
@@ -33322,7 +33354,7 @@ function captureScreenshot() {
 
   // ===== v0.157.7 HC: 横排列宽均等（大运/流年与四柱同宽 112）+ 横排分析记录可开合 =====
   (function() {
-    tests.push({ section:'横排列宽与分析记录(v0.157.7)' });
+    tests.push({ section:'横排列宽填满与分析记录(v0.157.8)' });
     var R = window.RENDER;
     var outC = document.getElementById('output');
     if (!R || typeof R.toggleLayoutMode !== 'function' || typeof R.toggleRecMode !== 'function' || !outC) {
@@ -33340,21 +33372,41 @@ function captureScreenshot() {
     }
     try {
       if (!R.isLayoutH()) R.toggleLayoutMode();
-      if (savedTnC === false && window.GONGWEI) GONGWEI.toggleShowTaiNian(true);
+      if (savedTnC !== false && window.GONGWEI) GONGWEI.toggleShowTaiNian(false);   // 基准态：胎年关（9 列网格）
       var ppC = outC.querySelector('table.pillar-table');
+      var syC = outC.querySelector('table.sy-table');
       var colsC = ppC ? ppC.querySelectorAll('colgroup > col') : [];
       tests.push(eq('HC01: 横排右表在位', !!ppC, true));
-      tests.push(eq('HC02: 右表 colgroup 六列定宽 112', [].map.call(colsC, function(c) { return c.style.width; }).join('/'), '112px/112px/112px/112px/112px/112px'));
+      tests.push(eq('HC02: 右表六列 col 同宽且已写死（不靠 112 常量）', [].map.call(colsC, function(c) { return c.style.width; }).filter(function(v, i, a) { return v && v === a[0]; }).length, 6));
       var wsC = colWsC(ppC);
-      tests.push(eq('HC03: 六列实测同宽（含大运/流年）', wsC.join('/'), '112/112/112/112/112/112'));
-      tests.push(eq('HC04: 右表宽=六列之和（余量不摊给运流）', Math.abs(Math.round(ppC.getBoundingClientRect().width) - wsC.reduce(function(a, b) { return a + b; }, 0)) <= 2, true));
+      tests.push(eq('HC03: 六列实测同宽（含大运/流年）', wsC.length === 6 && Math.max.apply(null, wsC) - Math.min.apply(null, wsC) <= 1, true));
+      var rowC = outC.querySelector('.chart-h-row');
+      var syWsC = colWsC(syC).slice(1);
+      var allWsC = syWsC.concat(wsC);
+      tests.push(eq('HC04: 左右两表可见列全等宽（一条网格）', allWsC.length === 9 && Math.max.apply(null, allWsC) - Math.min.apply(null, allWsC) <= 2, true));
+      tests.push(eq('HC05: 行尾不留空白（右表贴到行末 ≤20px）', (function() { var g = Math.round(rowC.getBoundingClientRect().right - ppC.getBoundingClientRect().right); return g >= 0 && g <= 20; })(), true));
       R.setChartSecVisible('yunxiang', false);
-      tests.push(eq('HC05: 运流项关后四柱各 112', colWsC(ppC).join('/'), '112/112/112/112'));
-      tests.push(eq('HC06: 运流项关后右表收到 448', Math.abs(Math.round(ppC.getBoundingClientRect().width) - 448) <= 2, true));
-      tests.push(eq('HC07: 隐藏列 col 同步收起', [].filter.call(ppC.querySelectorAll('colgroup > col'), function(c) { return getComputedStyle(c).display === 'none'; }).length, 2));
+      var wsOffC = colWsC(ppC);
+      tests.push(eq('HC06: 运流项关后四列仍等宽', wsOffC.length === 4 && Math.max.apply(null, wsOffC) - Math.min.apply(null, wsOffC) <= 1, true));
+      tests.push(eq('HC07: 运流项关后列变宽顶到行末（不留白也不撑裂）', (function() { var g = Math.round(rowC.getBoundingClientRect().right - ppC.getBoundingClientRect().right); return g >= 0 && g <= 20 && wsOffC[0] > wsC[0]; })(), true));
+      tests.push(eq('HC07b: 隐藏列 col 同步收起', [].filter.call(ppC.querySelectorAll('colgroup > col'), function(c) { return getComputedStyle(c).display === 'none'; }).length, 2));
       R.setChartSecVisible('yunxiang', true);
-      tests.push(eq('HC08: 运流项恢复六列 672', colWsC(ppC).length === 6 && Math.abs(Math.round(ppC.getBoundingClientRect().width) - 672) <= 2, true));
+      var wsBackC = colWsC(ppC);
+      tests.push(eq('HC08: 运流项恢复六列等宽', wsBackC.length === 6 && wsBackC.join('/') === wsC.join('/'), true));
       R.setChartSecVisible('yunxiang', yxOnC);
+
+      if (window.GONGWEI && typeof GONGWEI.toggleShowTaiNian === 'function') {
+        GONGWEI.toggleShowTaiNian(true);
+        var wsTnBC = colWsC(ppC), syTnAC = colWsC(syC).slice(1), allTnC = syTnAC.concat(wsTnBC);
+        tests.push(eq('HC08b: 胎年开 10 列仍全等宽', syTnAC.length === 4 && wsTnBC.length === 6 && Math.max.apply(null, allTnC) - Math.min.apply(null, allTnC) <= 2, true));
+        tests.push(eq('HC08c: 胎年开两表不换行（右表仍在左表右侧）', Math.round(ppC.getBoundingClientRect().left) > Math.round(syC.getBoundingClientRect().right), true));
+        GONGWEI.toggleShowTaiNian(!!savedTnC);
+      }
+      var sanyuanOnC = !outC.classList.contains('sec-sanyuan-off');
+      R.setChartSecVisible('sanyuan', false);
+      var wsSyOffC = colWsC(ppC);
+      tests.push(eq('HC08d: 三垣区关右表六列撑满整行', wsSyOffC.length === 6 && Math.round(rowC.getBoundingClientRect().right - ppC.getBoundingClientRect().right) <= 20, true));
+      R.setChartSecVisible('sanyuan', sanyuanOnC);
 
       var recC = outC.querySelector('.record-panel'), btnC = outC.querySelector('.rec-trigger');
       var bodyC = outC.querySelector('.body-cols');
@@ -33375,11 +33427,11 @@ function captureScreenshot() {
         Element.prototype.scrollIntoView = sioC;
       }
     } finally {
-      if (savedTnC === false && window.GONGWEI) GONGWEI.toggleShowTaiNian(false);
+      if (window.GONGWEI && savedTnC !== null) GONGWEI.toggleShowTaiNian(!!savedTnC);
       if (savedRecC === null) localStorage.removeItem('bz_rec_mode'); else localStorage.setItem('bz_rec_mode', savedRecC);
       if (R.isLayoutH() !== (savedLayC === '1')) R.toggleLayoutMode();
       if (savedLayC === null) localStorage.removeItem('bz_layout_h'); else localStorage.setItem('bz_layout_h', savedLayC);
-      tests.push(eq('HC 现场还原: 布局/记录/胎年已复位', R.isLayoutH() === (savedLayC === '1') && localStorage.getItem('bz_rec_mode') === savedRecC, true));
+      tests.push(eq('HC 现场还原: 布局/记录/胎年已复位', R.isLayoutH() === (savedLayC === '1') && localStorage.getItem('bz_rec_mode') === savedRecC && (!window.GONGWEI || GONGWEI.getShowTaiNian() === savedTnC), true));
     }
   })();
 
@@ -33758,10 +33810,10 @@ function captureScreenshot() {
         if (alignedH) {
           for (var i = 1; i < 5; i++) colW.push(Math.round(sh.children[i].getBoundingClientRect().width));
           for (var j = 0; j < 4; j++) colW.push(Math.round(ph.children[j].getBoundingClientRect().width));
-          alignedH = colW.every(function(w) { return Math.abs(w - 112) <= 1; });
+          alignedH = colW.every(function(w) { return Math.abs(w - colW[0]) <= 1; });   // v0.157.8 列宽随行宽等分，不再固定 112
         }
       }
-      tests.push(eq('HA01: 两表数据列同宽 112px(±1)', alignedH ? 'Y' : ('N:' + colW.join('/')), 'Y'));
+      tests.push(eq('HA01: 两表数据列同宽（等分网格 ±1）', alignedH ? 'Y' : ('N:' + colW.join('/')), 'Y'));
       tests.push(eq('HA02: 双表 fixed 布局', syT && ppT && getComputedStyle(syT).tableLayout === 'fixed' && getComputedStyle(ppT).tableLayout === 'fixed', true));
       tests.push(eq('HA03: colgroup 列数 5+6(右表行头列已去)', !!syT && !!ppT && syT.querySelectorAll('colgroup col').length === 5 && ppT.querySelectorAll('colgroup col').length === 6, true));
     } finally {
